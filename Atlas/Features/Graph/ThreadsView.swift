@@ -261,43 +261,59 @@ struct ThreadsView: View {
         return ([node], partners, edges)
     }
 
+    private struct CanvasLayout {
+        var placements: [Placement]
+        var leftYs: [CGFloat]
+        var rightYs: [CGFloat]
+        var leftIndex: [String: Int]
+        var rightIndex: [String: Int]
+        var leftCX: CGFloat
+        var rightCX: CGFloat
+        var leftW: CGFloat
+        var rightW: CGFloat
+    }
+
+    private func layout(
+        left: [GraphNode],
+        right: [GraphNode],
+        width: CGFloat,
+        height: CGFloat
+    ) -> CanvasLayout {
+        let leftW = width * 0.42
+        let rightW = width * 0.46
+        let leftCX = width * 0.21
+        let rightCX = width - rightW / 2
+        let leftYs = distribute(count: left.count, height: height, inset: 32)
+        let rightYs = distribute(count: right.count, height: height, inset: 30)
+
+        var placements: [Placement] = []
+        for (index, node) in left.enumerated() {
+            placements.append(Placement(id: node.id, node: node, x: leftCX, y: y(leftYs, index), width: leftW))
+        }
+        for (index, node) in right.enumerated() {
+            placements.append(Placement(id: node.id, node: node, x: rightCX, y: y(rightYs, index), width: rightW))
+        }
+
+        return CanvasLayout(
+            placements: placements,
+            leftYs: leftYs,
+            rightYs: rightYs,
+            leftIndex: Dictionary(uniqueKeysWithValues: left.enumerated().map { ($0.element.id, $0.offset) }),
+            rightIndex: Dictionary(uniqueKeysWithValues: right.enumerated().map { ($0.element.id, $0.offset) }),
+            leftCX: leftCX,
+            rightCX: rightCX,
+            leftW: leftW,
+            rightW: rightW
+        )
+    }
+
     private var pairCanvas: some View {
         let data = pairData
         let rowCount = max(data.left.count, data.right.count)
         let height = max(CGFloat(rowCount) * 58 + 44, 240)
 
         return GeometryReader { geo in
-            let width = geo.size.width
-            let leftW = width * 0.42
-            let rightW = width * 0.46
-            let leftCX = width * 0.21
-            let rightCX = width - rightW / 2
-
-            let leftYs = distribute(count: data.left.count, height: height, inset: 32)
-            let rightYs = distribute(count: data.right.count, height: height, inset: 30)
-
-            var placements: [Placement] = []
-            for (index, node) in data.left.enumerated() {
-                placements.append(Placement(
-                    id: node.id,
-                    node: node,
-                    x: leftCX,
-                    y: y(leftYs, index),
-                    width: leftW
-                ))
-            }
-            for (index, node) in data.right.enumerated() {
-                placements.append(Placement(
-                    id: node.id,
-                    node: node,
-                    x: rightCX,
-                    y: y(rightYs, index),
-                    width: rightW
-                ))
-            }
-
-            let leftIndex = Dictionary(uniqueKeysWithValues: data.left.enumerated().map { ($0.element.id, $0.offset) })
-            let rightIndex = Dictionary(uniqueKeysWithValues: data.right.enumerated().map { ($0.element.id, $0.offset) })
+            let L = layout(left: data.left, right: data.right, width: geo.size.width, height: height)
 
             ZStack(alignment: .topLeading) {
                 Color.clear
@@ -307,11 +323,11 @@ struct ThreadsView: View {
                     }
 
                 ForEach(data.edges) { edge in
-                    if let li = leftIndex[edge.from], let ri = rightIndex[edge.to] {
-                        let y1 = y(leftYs, li)
-                        let y2 = y(rightYs, ri)
-                        let x1 = leftCX + leftW / 2 + 3
-                        let x2 = rightCX - rightW / 2 - 3
+                    if let li = L.leftIndex[edge.from], let ri = L.rightIndex[edge.to] {
+                        let y1 = y(L.leftYs, li)
+                        let y2 = y(L.rightYs, ri)
+                        let x1 = L.leftCX + L.leftW / 2 + 3
+                        let x2 = L.rightCX - L.rightW / 2 - 3
                         let mid = (x1 + x2) / 2
 
                         Path { path in
@@ -328,7 +344,7 @@ struct ThreadsView: View {
                     }
                 }
 
-                ForEach(placements) { placement in
+                ForEach(L.placements) { placement in
                     nodeView(placement.node, width: placement.width)
                         .position(x: placement.x, y: placement.y)
                         .transition(.opacity)
@@ -717,5 +733,6 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 

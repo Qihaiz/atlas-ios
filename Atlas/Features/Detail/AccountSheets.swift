@@ -149,7 +149,7 @@ struct AccountDetailSheet: View {
                         if (account.credVault ?? .none).storesSecret {
                             if let secret = account.secret, !secret.isEmpty {
                                 SheetDivider()
-                                secretRow(secret)
+                                SecretRow(secret: secret)
                             }
                         } else if let item = account.credItem, !item.isEmpty {
                             SheetDivider()
@@ -215,44 +215,6 @@ struct AccountDetailSheet: View {
     }
 }
 
-    private func secretRow(_ secret: String) -> some View {
-        HStack(spacing: 8) {
-            Text("密码")
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-
-            Spacer(minLength: 6)
-
-            Text(revealed ? secret : "••••••••••")
-                .font(.system(size: 15, design: .monospaced))
-                .foregroundStyle(revealed ? AtlasColor.label : AtlasColor.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            Button {
-                Task {
-                    if revealed {
-                        withAnimation(AtlasMotion.quick) { revealed = false }
-                        return
-                    }
-                    if await Biometrics.authenticate() {
-                        withAnimation(AtlasMotion.bounce) { revealed = true }
-                        try? await Task.sleep(nanoseconds: 20_000_000_000)
-                        withAnimation(AtlasMotion.quick) { revealed = false }
-                    }
-                }
-            } label: {
-                Image(systemName: revealed ? "eye.slash.fill" : "faceid")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AtlasColor.tint)
-                    .frame(width: 34, height: 34)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
-    }
 // MARK: - 账户编辑器
 
 struct AccountEditor: View {
@@ -468,3 +430,59 @@ struct AccountEditor: View {
     }
 }
 
+
+/// 保存的密码：点 Face ID 才显示，20 秒后自动收回
+struct SecretRow: View {
+    let secret: String
+    @State private var revealed = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("密码")
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+
+            Spacer(minLength: 6)
+
+            Text(revealed ? secret : "••••••••••")
+                .font(.system(size: 15, design: .monospaced))
+                .foregroundStyle(revealed ? AtlasColor.label : AtlasColor.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Button {
+                Task {
+                    if revealed {
+                        withAnimation(AtlasMotion.quick) { revealed = false }
+                        return
+                    }
+                    if await Biometrics.authenticate() {
+                        withAnimation(AtlasMotion.bounce) { revealed = true }
+                        try? await Task.sleep(nanoseconds: 20_000_000_000)
+                        withAnimation(AtlasMotion.quick) { revealed = false }
+                    }
+                }
+            } label: {
+                Image(systemName: revealed ? "eye.slash.fill" : "faceid")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(AtlasColor.tint)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                UIPasteboard.general.string = secret
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 14))
+                    .foregroundStyle(AtlasColor.tint)
+                    .frame(width: 28, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
+}
