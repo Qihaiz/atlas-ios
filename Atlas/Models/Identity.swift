@@ -22,64 +22,205 @@ enum IdentityKind: String, CaseIterable, Identifiable {
 }
 
 struct LinkedApp: Identifiable, Hashable {
-    let id = UUID()
-    let name: String
-    let hex: UInt32
+    let id: UUID
+    var name: String
+    var domain: String
+    var hex: UInt32
+    var category: String
+    var note: String
+    var createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        domain: String = "",
+        hex: UInt32,
+        category: String = "其他",
+        note: String = "",
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.domain = domain
+        self.hex = hex
+        self.category = category
+        self.note = note
+        self.createdAt = createdAt
+    }
+
+    var color: Color { Color(hex: hex) }
+
+    init(from preset: AppPreset) {
+        self.init(
+            name: preset.name,
+            domain: preset.domain,
+            hex: preset.hex,
+            category: preset.category
+        )
+    }
+}
+
+struct Identity: Identifiable, Hashable {
+    let id: UUID
+    var kind: IdentityKind
+    var value: String
+    var label: String
+    var skin: AtlasSkin
+    var note: String
+    var linked: [LinkedApp]
+
+    init(
+        id: UUID = UUID(),
+        kind: IdentityKind,
+        value: String,
+        label: String,
+        skin: AtlasSkin,
+        note: String = "",
+        linked: [LinkedApp] = []
+    ) {
+        self.id = id
+        self.kind = kind
+        self.value = value
+        self.label = label
+        self.skin = skin
+        self.note = note
+        self.linked = linked
+    }
+}
+
+/// 卡片 / 服务器 / 订阅 等非账号类实体（v0.1 用统一结构承载）
+struct EntityRecord: Identifiable, Hashable {
+    let id: UUID
+    var group: String
+    var title: String
+    var subtitle: String
+    var hex: UInt32
+    var symbol: String
+    var note: String
+
+    init(
+        id: UUID = UUID(),
+        group: String,
+        title: String,
+        subtitle: String = "",
+        hex: UInt32,
+        symbol: String,
+        note: String = ""
+    ) {
+        self.id = id
+        self.group = group
+        self.title = title
+        self.subtitle = subtitle
+        self.hex = hex
+        self.symbol = symbol
+        self.note = note
+    }
 
     var color: Color { Color(hex: hex) }
 }
 
-struct Identity: Identifiable, Hashable {
-    let id = UUID()
-    let kind: IdentityKind
-    let value: String
-    let label: String
-    let skin: AtlasSkin
-    let note: String
-    let linked: [LinkedApp]
-}
+// MARK: - 示例数据（v0.1 内存态）
 
 extension Identity {
-    static let samples: [Identity] = [
-        Identity(
-            kind: .email,
-            value: "me@gmail.com",
-            label: "主力邮箱",
-            skin: .deepSea,
-            note: "已开两步验证",
-            linked: [
-                LinkedApp(name: "GitHub", hex: 0x6E40C9),
-                LinkedApp(name: "Claude", hex: 0xD97757),
-                LinkedApp(name: "ChatGPT", hex: 0x10A37F),
-                LinkedApp(name: "Notion", hex: 0x6B6B6B),
-                LinkedApp(name: "Vercel", hex: 0x555555),
-                LinkedApp(name: "Figma", hex: 0xA259FF)
-            ]
-        ),
-        Identity(
-            kind: .email,
-            value: "dev@outlook.com",
-            label: "开发专用",
-            skin: .aurora,
-            note: "只收验证码",
-            linked: [
-                LinkedApp(name: "Cloudflare", hex: 0xF38020),
-                LinkedApp(name: "Hugging Face", hex: 0xFFB000),
-                LinkedApp(name: "npm", hex: 0xCB3837)
-            ]
-        ),
-        Identity(
-            kind: .phone,
-            value: "+86 138 0000 1234",
-            label: "主力手机号",
-            skin: .lime,
-            note: "中国移动 · 已实名",
-            linked: [
-                LinkedApp(name: "微信", hex: 0x07C160),
-                LinkedApp(name: "支付宝", hex: 0x1677FF),
-                LinkedApp(name: "Binance", hex: 0xF0B90B),
-                LinkedApp(name: "AWS", hex: 0xFF9900)
-            ]
-        )
-    ]
+    static func samples() -> [Identity] {
+        [
+            Identity(
+                kind: .email,
+                value: "me@gmail.com",
+                label: "主力邮箱",
+                skin: .deepSea,
+                note: "已开两步验证",
+                linked: [
+                    LinkedApp.preset("GitHub"),
+                    LinkedApp.preset("Claude"),
+                    LinkedApp.preset("ChatGPT"),
+                    LinkedApp.preset("Notion"),
+                    LinkedApp.preset("Vercel"),
+                    LinkedApp.preset("Figma")
+                ]
+            ),
+            Identity(
+                kind: .email,
+                value: "dev@outlook.com",
+                label: "开发专用",
+                skin: .aurora,
+                note: "只收验证码",
+                linked: [
+                    LinkedApp.preset("Cloudflare"),
+                    LinkedApp.preset("Hugging Face"),
+                    LinkedApp.preset("npm")
+                ]
+            ),
+            Identity(
+                kind: .phone,
+                value: "+86 138 0000 1234",
+                label: "主力手机号",
+                skin: .lime,
+                note: "中国移动 · 已实名",
+                linked: [
+                    LinkedApp.preset("微信"),
+                    LinkedApp.preset("支付宝"),
+                    LinkedApp.preset("Binance"),
+                    LinkedApp.preset("Telegram")
+                ]
+            )
+        ]
+    }
+}
+
+extension EntityRecord {
+    static func samples() -> [EntityRecord] {
+        [
+            EntityRecord(
+                group: "卡片",
+                title: "OneKey · 4321",
+                subtitle: "Visa 虚拟卡 · 2028/09",
+                hex: 0xFF9F0A,
+                symbol: "creditcard.fill",
+                note: "扣 Claude / ChatGPT 订阅"
+            ),
+            EntityRecord(
+                group: "服务器",
+                title: "Lightsail 东京",
+                subtitle: "AWS · Linux/2GB · 节点 A",
+                hex: 0xFF9900,
+                symbol: "server.rack",
+                note: "注册邮箱 me@gmail.com"
+            ),
+            EntityRecord(
+                group: "服务器",
+                title: "Lightsail 新加坡",
+                subtitle: "AWS · Linux/1GB · 节点 B",
+                hex: 0xFF9900,
+                symbol: "server.rack",
+                note: "注册邮箱 me@gmail.com"
+            ),
+            EntityRecord(
+                group: "服务器",
+                title: "Lightsail 首尔",
+                subtitle: "AWS · Linux/2GB · 节点 C",
+                hex: 0xFF9900,
+                symbol: "server.rack",
+                note: "注册邮箱 dev@outlook.com"
+            ),
+            EntityRecord(
+                group: "订阅",
+                title: "Claude Pro",
+                subtitle: "USD 20 / 月 · 下次 12/03",
+                hex: 0xD97757,
+                symbol: "arrow.triangle.2.circlepath",
+                note: "扣款卡 OneKey 4321"
+            )
+        ]
+    }
+}
+
+extension LinkedApp {
+    /// 安全取预设：找不到时退化成灰色占位，不崩。
+    static func preset(_ name: String) -> LinkedApp {
+        if let preset = AppPreset.all.first(where: { $0.name == name }) {
+            return LinkedApp(from: preset)
+        }
+        return LinkedApp(name: name, hex: 0x8E8E93)
+    }
 }

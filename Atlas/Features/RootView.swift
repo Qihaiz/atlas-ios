@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
+    @StateObject private var store = Store()
     @State private var selection: Int = 0
 
     var body: some View {
@@ -15,6 +16,7 @@ struct RootView: View {
                 ThreadsView()
             }
         }
+        .environmentObject(store)
         .tint(AtlasColor.tint)
     }
 }

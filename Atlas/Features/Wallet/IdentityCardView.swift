@@ -155,11 +155,24 @@ struct IdentityCardView: View {
     }
 
     private var stackedIcons: some View {
-        HStack(spacing: -7) {
-            ForEach(Array(identity.linked.prefix(4))) { app in
-                RoundedRectangle(cornerRadius: AtlasRadius.stack, style: .continuous)
-                    .fill(app.color)
+        HStack(spacing: -8) {
+            if identity.linked.count > 4 {
+                Text("+\(identity.linked.count - 4)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
+                    .background(
+                        Color.black.opacity(0.4),
+                        in: RoundedRectangle(cornerRadius: AtlasRadius.stack, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: AtlasRadius.stack, style: .continuous)
+                            .strokeBorder(identity.skin.color.opacity(0.75), lineWidth: 1.5)
+                    }
+            }
+
+            ForEach(Array(identity.linked.prefix(4))) { app in
+                AppTile(app: app, size: 26)
                     .overlay {
                         RoundedRectangle(cornerRadius: AtlasRadius.stack, style: .continuous)
                             .strokeBorder(identity.skin.color.opacity(0.75), lineWidth: 1.5)
