@@ -27,6 +27,7 @@ struct LinkedApp: Identifiable, Hashable {
     var domain: String
     var hex: UInt32
     var category: String
+    var handle: String
     var note: String
     var createdAt: Date
 
@@ -36,6 +37,7 @@ struct LinkedApp: Identifiable, Hashable {
         domain: String = "",
         hex: UInt32,
         category: String = "其他",
+        handle: String = "",
         note: String = "",
         createdAt: Date = Date()
     ) {
@@ -44,6 +46,7 @@ struct LinkedApp: Identifiable, Hashable {
         self.domain = domain
         self.hex = hex
         self.category = category
+        self.handle = handle
         self.note = note
         self.createdAt = createdAt
     }
@@ -86,6 +89,11 @@ struct Identity: Identifiable, Hashable {
         self.note = note
         self.linked = linked
     }
+}
+
+/// 站点分类（对应 app.js CATS）
+enum AppCategory {
+    static let all = ["社交", "购物", "支付金融", "开发", "AI", "娱乐", "游戏", "出行", "工具", "加密", "其他"]
 }
 
 /// 卡片 / 服务器 / 订阅 等非账号类实体（v0.1 用统一结构承载）
@@ -224,3 +232,4 @@ extension LinkedApp {
         return LinkedApp(name: name, hex: 0x8E8E93)
     }
 }
+

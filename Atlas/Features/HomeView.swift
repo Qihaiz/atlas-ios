@@ -203,7 +203,7 @@ struct KindSwitch: View {
         HStack(spacing: 0) {
             ForEach(IdentityKind.allCases) { item in
                 Button {
-                    withAnimation(AtlasMotion.bounce) { kind = item }
+                    kind = item
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: item.symbol)
@@ -233,6 +233,7 @@ struct KindSwitch: View {
             AtlasColor.fill,
             in: RoundedRectangle(cornerRadius: AtlasRadius.icon, style: .continuous)
         )
+        .animation(AtlasMotion.bounce, value: kind)
         .padding(.horizontal, AtlasSpace.gutter)
     }
 }

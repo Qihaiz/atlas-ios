@@ -93,4 +93,69 @@ final class Store: ObservableObject {
     func delete(_ record: EntityRecord) {
         records.removeAll { $0.id == record.id }
     }
+
+    // MARK: - 身份
+
+    func deleteIdentity(_ identity: Identity) {
+        identities.removeAll { $0.id == identity.id }
+    }
+
+    // MARK: - 网站 / App（按名称合并操作）
+
+    func deleteApp(named name: String) {
+        for index in identities.indices {
+            identities[index].linked.removeAll { $0.name == name }
+        }
+    }
+
+    /// 谁绑定了这个 App
+    func bindings(of appName: String) -> Set<UUID> {
+        var result: Set<UUID> = []
+        for identity in identities {
+            if identity.linked.contains(where: { $0.name == appName }) {
+                result.insert(identity.id)
+            }
+        }
+        return result
+    }
+
+    func updateApp(
+        originalName: String,
+        name: String,
+        domain: String,
+        category: String,
+        handle: String,
+        note: String
+    ) {
+        for identityIndex in identities.indices {
+            for appIndex in identities[identityIndex].linked.indices
+            where identities[identityIndex].linked[appIndex].name == originalName {
+                identities[identityIndex].linked[appIndex].name = name
+                identities[identityIndex].linked[appIndex].domain = domain
+                identities[identityIndex].linked[appIndex].category = category
+                identities[identityIndex].linked[appIndex].handle = handle
+                identities[identityIndex].linked[appIndex].note = note
+            }
+        }
+    }
+
+    /// 打开 / 关闭某个身份对这个 App 的绑定
+    func setBinding(appName: String, template: LinkedApp, identityID: UUID, isOn: Bool) {
+        guard let index = identities.firstIndex(where: { $0.id == identityID }) else { return }
+        let already = identities[index].linked.contains { $0.name == appName }
+        if isOn, !already {
+            identities[index].linked.append(
+                LinkedApp(
+                    name: template.name,
+                    domain: template.domain,
+                    hex: template.hex,
+                    category: template.category,
+                    handle: template.handle,
+                    note: template.note
+                )
+            )
+        } else if !isOn, already {
+            identities[index].linked.removeAll { $0.name == appName }
+        }
+    }
 }

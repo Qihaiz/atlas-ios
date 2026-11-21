@@ -53,6 +53,7 @@ struct WalletView: View {
             .scrollPosition(id: $currentID)
             .scrollIndicators(.hidden)
             .frame(height: height)
+            .transaction { transaction in transaction.animation = nil }
             .sensoryFeedback(.selection, trigger: currentID)
 
             Dots(count: identities.count, index: currentIndex)

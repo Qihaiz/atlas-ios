@@ -6,6 +6,7 @@ struct EntitiesView: View {
     @State private var selectedRecord: EntityRecord?
     @State private var selectedApp: LinkedApp?
     @State private var selectedIdentity: Identity?
+    @State private var showAdd = false
 
     private struct RecordGroup: Identifiable {
         var id: String { title }
@@ -91,15 +92,20 @@ struct EntitiesView: View {
             .navigationTitle("实体")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("卡片") { store.addRecord(group: "卡片") }
-                        Button("服务器") { store.addRecord(group: "服务器") }
-                        Button("订阅") { store.addRecord(group: "订阅") }
-                        Button("其他") { store.addRecord(group: "其他") }
+                    Button {
+                        showAdd = true
                     } label: {
                         Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
                     }
                 }
+            }
+            .confirmationDialog("添加到", isPresented: $showAdd, titleVisibility: .visible) {
+                Button("卡片") { store.addRecord(group: "卡片") }
+                Button("服务器") { store.addRecord(group: "服务器") }
+                Button("订阅") { store.addRecord(group: "订阅") }
+                Button("其他") { store.addRecord(group: "其他") }
+                Button("取消", role: .cancel) {}
             }
         }
         .sheet(item: $selectedRecord) { record in
