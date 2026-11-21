@@ -6,6 +6,8 @@ struct IdentityEditSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let original: Identity
+    private let isNew: Bool
+    private let onFinish: () -> Void
 
     @State private var kind: IdentityKind
     @State private var value: String
@@ -13,8 +15,10 @@ struct IdentityEditSheet: View {
     @State private var skin: AtlasSkin
     @State private var notes: String
 
-    init(identity: Identity) {
+    init(identity: Identity, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
         self.original = identity
+        self.isNew = isNew
+        self.onFinish = onFinish
         _kind = State(initialValue: identity.kind)
         _value = State(initialValue: identity.value)
         _label = State(initialValue: identity.label)
@@ -82,7 +86,7 @@ struct IdentityEditSheet: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .navigationTitle(original.label.isEmpty ? "编辑身份" : "编辑 \(original.label)")
+            .navigationTitle(isNew ? "新建\(kind.title)" : (original.label.isEmpty ? "编辑身份" : "编辑 \(original.label)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -109,8 +113,12 @@ struct IdentityEditSheet: View {
         updated.label = label.trimmingCharacters(in: .whitespaces)
         updated.skin = skin
         updated.note = notes
-        store.update(updated)
-        dismiss()
+        if isNew {
+            store.add(updated)
+        } else {
+            store.update(updated)
+        }
+        onFinish()
     }
 }
 
@@ -208,3 +216,4 @@ struct NotesEditor: View {
         }
     }
 }
+

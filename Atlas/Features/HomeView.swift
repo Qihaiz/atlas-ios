@@ -8,6 +8,8 @@ struct HomeView: View {
     @State private var selectedIdentity: Identity?
     @State private var selectedApp: LinkedApp?
     @State private var appOwner: String = ""
+    @State private var showAdd = false
+    @State private var showSettings = false
 
     private var shown: [Identity] {
         store.identities.filter { $0.kind == kind }
@@ -29,9 +31,7 @@ struct HomeView: View {
     }
 
     private var summary: String {
-        let emails = counts[.email] ?? 0
-        let phones = counts[.phone] ?? 0
-        return "\(emails) 个邮箱、\(phones) 个手机号，关联着 \(store.appsCount) 个网站与 App"
+        "\(counts[.email] ?? 0) 个邮箱、\(counts[.phone] ?? 0) 个手机号 · \(store.appsCount) 个网站"
     }
 
     private var boundApps: [LinkedApp] {
@@ -50,10 +50,16 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         header
                             .padding(.horizontal, AtlasSpace.gutter)
-                            .padding(.top, 10)
+                            .padding(.top, 4)
+
+                        if !store.dueThisWeek.isEmpty {
+                            dueBanner
+                                .padding(.horizontal, AtlasSpace.gutter)
+                                .padding(.top, 14)
+                        }
 
                         KindSwitch(kind: $kind, counts: counts)
-                            .padding(.top, 20)
+                            .padding(.top, 14)
 
                         WalletView(
                             identities: shown,
@@ -62,12 +68,12 @@ struct HomeView: View {
                         ) { identity in
                             selectedIdentity = identity
                         }
-                        .padding(.top, 10)
+                        .padding(.top, 8)
 
                         boundSection
-                            .padding(.top, 22)
+                            .padding(.top, 18)
                     }
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 130)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -81,52 +87,114 @@ struct HomeView: View {
         .sheet(item: $selectedApp) { app in
             AppDetailSheet(app: app, owner: appOwner)
         }
+        .sheet(isPresented: $showAdd) { AddSheet() }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
+    // MARK: 头部
+
     private var header: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("账号")
-                .font(AtlasFont.display)
-                .tracking(-0.85)
-                .foregroundStyle(AtlasColor.label)
-            Text(summary)
-                .font(.system(size: 15))
-                .foregroundStyle(AtlasColor.secondary)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("账号")
+                    .font(AtlasFont.display)
+                    .tracking(-0.7)
+                    .foregroundStyle(AtlasColor.label)
+                Text(summary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(AtlasColor.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 8) {
+                roundButton(symbol: "plus") { showAdd = true }
+                roundButton(symbol: "ellipsis") { showSettings = true }
+            }
+            .padding(.top, 2)
         }
     }
 
-    // MARK: 绑定的网站（跟随当前卡片）
+    private func roundButton(symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AtlasColor.label)
+                .frame(width: 34, height: 34)
+                .contentShape(Circle())
+        }
+        .atlasGlass(cornerRadius: 17)
+    }
+
+    // MARK: 到期提醒条
+
+    private var dueBanner: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AtlasColor.orange)
+                Text("\(store.dueThisWeek.count) 项需要处理")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(AtlasColor.label)
+                Spacer(minLength: 0)
+            }
+
+            ForEach(store.dueThisWeek.prefix(2)) { entity in
+                HStack(spacing: 8) {
+                    Text(entity.name)
+                        .font(.system(size: 13))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+                    Spacer(minLength: 6)
+                    StatusBadge(state: entity.expiryState)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AtlasColor.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AtlasColor.orange.opacity(0.25), lineWidth: 0.5)
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+        .animation(AtlasMotion.smooth, value: store.dueThisWeek.count)
+    }
+
+    // MARK: 绑定的网站
 
     private var boundSection: some View {
         VStack(alignment: .leading, spacing: AtlasSpace.headGap) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("绑定的网站")
                     .font(AtlasFont.h2)
-                    .tracking(-0.44)
+                    .tracking(-0.35)
                     .foregroundStyle(AtlasColor.label)
                 Text("· \(boundApps.count)")
                     .font(AtlasFont.h2)
-                    .tracking(-0.44)
+                    .tracking(-0.35)
                     .foregroundStyle(AtlasColor.tertiary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, AtlasSpace.gutter)
 
             if boundApps.isEmpty {
-                Text("还没有记录。右上角 + 添加。")
-                    .font(.system(size: 15))
+                Text("还没有记录。点右上角 + 添加。")
+                    .font(.system(size: 14))
                     .foregroundStyle(AtlasColor.secondary)
                     .padding(.horizontal, AtlasSpace.gutter)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 6)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(boundApps) { app in
+                SheetGroup {
+                    ForEach(Array(boundApps.enumerated()), id: \.element.id) { index, app in
+                        if index > 0 { SheetDivider(inset: 62) }
                         Button {
                             appOwner = current?.label ?? ""
                             selectedApp = app
                         } label: {
-                            HStack(spacing: 13) {
-                                AppTile(app: app, size: 44)
+                            HStack(spacing: 12) {
+                                AppTile(app: app, size: 38)
 
                                 Text(app.name)
                                     .font(AtlasFont.cell)
@@ -138,28 +206,16 @@ struct HomeView: View {
                                 IdentityDots(identities: store.identities(boundTo: app.name))
 
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(AtlasColor.tertiary)
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 62)
+                            .frame(minHeight: 56)
                             .contentShape(Rectangle())
-                            .overlay(alignment: .top) {
-                                if app.id != boundApps.first?.id {
-                                    Rectangle()
-                                        .fill(AtlasColor.separator)
-                                        .frame(height: 0.5)
-                                        .padding(.leading, 70)
-                                }
-                            }
                         }
                         .buttonStyle(RowButtonStyle())
                     }
                 }
-                .background(
-                    AtlasColor.surface2,
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                )
                 .padding(.horizontal, AtlasSpace.gutter)
             }
         }
@@ -167,31 +223,22 @@ struct HomeView: View {
     }
 }
 
-/// 一行右侧的身份彩点：这个 App 被哪些身份绑着
+/// 一行右侧的身份彩点
 struct IdentityDots: View {
     let identities: [Identity]
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(Array(identities.prefix(4))) { identity in
                 Circle()
                     .fill(identity.skin.color)
-                    .frame(width: 8, height: 8)
+                    .frame(width: 7, height: 7)
             }
         }
     }
 }
 
-/// 行按压反馈：底色提亮
-struct RowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? AtlasColor.fill : Color.clear)
-            .animation(AtlasMotion.quick, value: configuration.isPressed)
-    }
-}
-
-// MARK: - 邮箱 / 手机号 分段控件
+// MARK: - 分段控件
 
 struct KindSwitch: View {
     @Binding var kind: IdentityKind
@@ -205,18 +252,18 @@ struct KindSwitch: View {
                 Button {
                     kind = item
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                         Text(item.title)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 13, weight: .medium))
                         Text("\(counts[item] ?? 0)")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .opacity(0.55)
                     }
                     .foregroundStyle(kind == item ? Color.white : AtlasColor.secondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 6)
                     .background {
                         if kind == item {
                             RoundedRectangle(cornerRadius: AtlasRadius.chip, style: .continuous)
@@ -229,10 +276,7 @@ struct KindSwitch: View {
             }
         }
         .padding(2)
-        .background(
-            AtlasColor.fill,
-            in: RoundedRectangle(cornerRadius: AtlasRadius.icon, style: .continuous)
-        )
+        .background(AtlasColor.fill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .animation(AtlasMotion.bounce, value: kind)
         .padding(.horizontal, AtlasSpace.gutter)
     }

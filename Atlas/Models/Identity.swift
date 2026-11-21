@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum IdentityKind: String, CaseIterable, Identifiable {
+enum IdentityKind: String, Codable, CaseIterable, Identifiable {
     case email
     case phone
 
@@ -21,15 +21,17 @@ enum IdentityKind: String, CaseIterable, Identifiable {
     }
 }
 
-struct LinkedApp: Identifiable, Hashable {
-    let id: UUID
+struct LinkedApp: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
     var name: String
-    var domain: String
+    var domain: String = ""
     var hex: UInt32
-    var category: String
-    var handle: String
-    var note: String
-    var createdAt: Date
+    var category: String = "其他"
+    var handle: String = ""
+    var note: String = ""
+    var createdAt: Date = Date()
+
+    var color: Color { Color(hex: hex) }
 
     init(
         id: UUID = UUID(),
@@ -51,8 +53,6 @@ struct LinkedApp: Identifiable, Hashable {
         self.createdAt = createdAt
     }
 
-    var color: Color { Color(hex: hex) }
-
     init(from preset: AppPreset) {
         self.init(
             name: preset.name,
@@ -61,16 +61,23 @@ struct LinkedApp: Identifiable, Hashable {
             category: preset.category
         )
     }
+
+    static func preset(_ name: String) -> LinkedApp {
+        if let preset = AppPreset.all.first(where: { $0.name == name }) {
+            return LinkedApp(from: preset)
+        }
+        return LinkedApp(name: name, hex: 0x8E8E93)
+    }
 }
 
-struct Identity: Identifiable, Hashable {
-    let id: UUID
+struct Identity: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
     var kind: IdentityKind
     var value: String
     var label: String
     var skin: AtlasSkin
-    var note: String
-    var linked: [LinkedApp]
+    var note: String = ""
+    var linked: [LinkedApp] = []
 
     init(
         id: UUID = UUID(),
@@ -96,38 +103,7 @@ enum AppCategory {
     static let all = ["社交", "购物", "支付金融", "开发", "AI", "娱乐", "游戏", "出行", "工具", "加密", "其他"]
 }
 
-/// 卡片 / 服务器 / 订阅 等非账号类实体（v0.1 用统一结构承载）
-struct EntityRecord: Identifiable, Hashable {
-    let id: UUID
-    var group: String
-    var title: String
-    var subtitle: String
-    var hex: UInt32
-    var symbol: String
-    var note: String
-
-    init(
-        id: UUID = UUID(),
-        group: String,
-        title: String,
-        subtitle: String = "",
-        hex: UInt32,
-        symbol: String,
-        note: String = ""
-    ) {
-        self.id = id
-        self.group = group
-        self.title = title
-        self.subtitle = subtitle
-        self.hex = hex
-        self.symbol = symbol
-        self.note = note
-    }
-
-    var color: Color { Color(hex: hex) }
-}
-
-// MARK: - 示例数据（v0.1 内存态）
+// MARK: - 示例数据
 
 extension Identity {
     static func samples() -> [Identity] {
@@ -139,12 +115,8 @@ extension Identity {
                 skin: .deepSea,
                 note: "已开两步验证",
                 linked: [
-                    LinkedApp.preset("GitHub"),
-                    LinkedApp.preset("Claude"),
-                    LinkedApp.preset("ChatGPT"),
-                    LinkedApp.preset("Notion"),
-                    LinkedApp.preset("Vercel"),
-                    LinkedApp.preset("Figma")
+                    .preset("GitHub"), .preset("Claude"), .preset("ChatGPT"),
+                    .preset("Notion"), .preset("Vercel"), .preset("Figma")
                 ]
             ),
             Identity(
@@ -153,11 +125,7 @@ extension Identity {
                 label: "开发专用",
                 skin: .aurora,
                 note: "只收验证码",
-                linked: [
-                    LinkedApp.preset("Cloudflare"),
-                    LinkedApp.preset("Hugging Face"),
-                    LinkedApp.preset("npm")
-                ]
+                linked: [.preset("Cloudflare"), .preset("Hugging Face"), .preset("npm")]
             ),
             Identity(
                 kind: .phone,
@@ -165,71 +133,77 @@ extension Identity {
                 label: "主力手机号",
                 skin: .lime,
                 note: "中国移动 · 已实名",
-                linked: [
-                    LinkedApp.preset("微信"),
-                    LinkedApp.preset("支付宝"),
-                    LinkedApp.preset("Binance"),
-                    LinkedApp.preset("Telegram")
-                ]
+                linked: [.preset("微信"), .preset("支付宝"), .preset("Binance"), .preset("Telegram")]
             )
         ]
     }
 }
 
-extension EntityRecord {
-    static func samples() -> [EntityRecord] {
-        [
-            EntityRecord(
-                group: "卡片",
-                title: "OneKey · 4321",
-                subtitle: "Visa 虚拟卡 · 2028/09",
-                hex: 0xFF9F0A,
-                symbol: "creditcard.fill",
-                note: "扣 Claude / ChatGPT 订阅"
-            ),
-            EntityRecord(
-                group: "服务器",
-                title: "Lightsail 东京",
-                subtitle: "AWS · Linux/2GB · 节点 A",
-                hex: 0xFF9900,
-                symbol: "server.rack",
-                note: "注册邮箱 me@gmail.com"
-            ),
-            EntityRecord(
-                group: "服务器",
-                title: "Lightsail 新加坡",
-                subtitle: "AWS · Linux/1GB · 节点 B",
-                hex: 0xFF9900,
-                symbol: "server.rack",
-                note: "注册邮箱 me@gmail.com"
-            ),
-            EntityRecord(
-                group: "服务器",
-                title: "Lightsail 首尔",
-                subtitle: "AWS · Linux/2GB · 节点 C",
-                hex: 0xFF9900,
-                symbol: "server.rack",
-                note: "注册邮箱 dev@outlook.com"
-            ),
-            EntityRecord(
-                group: "订阅",
-                title: "Claude Pro",
-                subtitle: "USD 20 / 月 · 下次 12/03",
-                hex: 0xD97757,
-                symbol: "arrow.triangle.2.circlepath",
-                note: "扣款卡 OneKey 4321"
-            )
-        ]
+extension Entity {
+    static func samples() -> [Entity] {
+        var card = Entity(kind: .card)
+        card.name = "OneKey · 4321"
+        card.platform = "OneKey Card"
+        card.brand = "Visa"
+        card.last4 = "4321"
+        card.expiry = Calendar.current.date(byAdding: .year, value: 2, to: Date())
+        card.amount = "0"
+        card.note = "扣 Claude / ChatGPT 订阅"
+
+        var server = Entity(kind: .server)
+        server.name = "Lightsail 东京"
+        server.platform = "AWS"
+        server.brand = "Lightsail"
+        server.spec = "Linux/2GB"
+        server.region = "🇯🇵 东京"
+        server.expiry = Calendar.current.date(byAdding: .day, value: 12, to: Date())
+        server.amount = "5"
+        var node = ProxyNode()
+        node.protocolName = "vless"
+        node.port = "443"
+        node.note = "主节点"
+        server.nodes = [node]
+
+        var server2 = Entity(kind: .server)
+        server2.name = "Lightsail 新加坡"
+        server2.platform = "AWS"
+        server2.brand = "Lightsail"
+        server2.spec = "Linux/1GB"
+        server2.region = "🇸🇬 新加坡"
+        server2.expiry = Calendar.current.date(byAdding: .day, value: 96, to: Date())
+        server2.amount = "3.5"
+
+        var sub = Entity(kind: .subscription)
+        sub.name = "Claude Pro"
+        sub.serviceName = "Claude"
+        sub.amount = "20"
+        sub.currency = "USD"
+        sub.cycle = "每月"
+        sub.expiry = Calendar.current.date(byAdding: .day, value: 4, to: Date())
+        sub.autoRenew = true
+        sub.cardEntityID = card.id
+
+        var sub2 = Entity(kind: .subscription)
+        sub2.name = "ChatGPT Plus"
+        sub2.serviceName = "ChatGPT"
+        sub2.amount = "20"
+        sub2.currency = "USD"
+        sub2.cycle = "每月"
+        sub2.expiry = Calendar.current.date(byAdding: .day, value: -3, to: Date())
+        sub2.autoRenew = false
+        sub2.cardEntityID = card.id
+
+        var cloud = Entity(kind: .cloudAccount)
+        cloud.name = "AWS"
+        cloud.platform = "Amazon Web Services"
+        cloud.region = "🇯🇵 东京"
+
+        var domain = Entity(kind: .domain)
+        domain.name = "example.com"
+        domain.platform = "Cloudflare"
+        domain.expiry = Calendar.current.date(byAdding: .day, value: 210, to: Date())
+        domain.autoRenew = true
+
+        return [card, server, server2, sub, sub2, cloud, domain]
     }
 }
-
-extension LinkedApp {
-    /// 安全取预设：找不到时退化成灰色占位，不崩。
-    static func preset(_ name: String) -> LinkedApp {
-        if let preset = AppPreset.all.first(where: { $0.name == name }) {
-            return LinkedApp(from: preset)
-        }
-        return LinkedApp(name: name, hex: 0x8E8E93)
-    }
-}
-

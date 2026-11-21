@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 分组容器（对应 .group：14–16 圆角、#2C2C2E 底、0.5px 分隔线）
+// MARK: - 分区容器
 
 struct SheetGroup<Content: View>: View {
     let content: Content
@@ -11,11 +11,8 @@ struct SheetGroup<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(
-                AtlasColor.surface2,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: AtlasRadius.group, style: .continuous))
+            .atlasSurface()
     }
 }
 
@@ -24,10 +21,10 @@ struct SheetHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 13))
+            .font(.system(size: 12.5, weight: .medium))
             .foregroundStyle(AtlasColor.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
     }
 }
 
@@ -44,20 +41,20 @@ struct SheetDivider: View {
 
 // MARK: - 行
 
-/// 文本输入行：左侧标签 + 右侧输入框
 struct EditField: View {
     let label: String
     @Binding var text: String
     var placeholder: String = ""
     var keyboard: UIKeyboardType = .default
     var autocapitalize: TextInputAutocapitalization = .sentences
+    var labelWidth: CGFloat = 70
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Text(label)
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
-                .frame(width: 76, alignment: .leading)
+                .frame(width: labelWidth, alignment: .leading)
 
             TextField(placeholder, text: $text)
                 .font(AtlasFont.cell)
@@ -68,11 +65,10 @@ struct EditField: View {
                 .multilineTextAlignment(.trailing)
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: 54)
+        .frame(minHeight: AtlasSpace.row)
     }
 }
 
-/// 纯标签行（右侧可选值），可点
 struct ValueRow: View {
     let title: String
     var value: String? = nil
@@ -92,12 +88,12 @@ struct ValueRow: View {
     }
 
     private var content: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Text(title)
                 .font(AtlasFont.cell)
                 .foregroundStyle(tint)
             Spacer(minLength: 8)
-            if let value {
+            if let value, !value.isEmpty {
                 Text(value)
                     .font(AtlasFont.cell)
                     .foregroundStyle(AtlasColor.secondary)
@@ -106,17 +102,103 @@ struct ValueRow: View {
             }
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(AtlasColor.tertiary)
             }
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: 54)
+        .frame(minHeight: AtlasSpace.row)
         .contentShape(Rectangle())
     }
 }
 
-/// 号码 / 地址行：可复制
+/// 通用选择行：点开菜单
+struct OptionRow<T: Hashable>: View {
+    let title: String
+    @Binding var selection: T
+    let options: [T]
+    let label: (T) -> String
+    var placeholder: String = "未选择"
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+
+            Spacer(minLength: 8)
+
+            Menu {
+                ForEach(options, id: \.self) { option in
+                    Button {
+                        withAnimation(AtlasMotion.quick) { selection = option }
+                    } label: {
+                        if option == selection {
+                            Label(label(option), systemImage: "checkmark")
+                        } else {
+                            Text(label(option))
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(label(selection).isEmpty ? placeholder : label(selection))
+                        .font(AtlasFont.cell)
+                        .foregroundStyle(label(selection).isEmpty ? AtlasColor.tertiary : AtlasColor.secondary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AtlasColor.tertiary)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
+}
+
+/// 日期行：调用系统 DatePicker（compact）
+struct DateRow: View {
+    let title: String
+    @Binding var date: Date
+    var components: DatePickerComponents = .date
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+            Spacer(minLength: 8)
+            DatePicker("", selection: $date, displayedComponents: components)
+                .labelsHidden()
+                .datePickerStyle(.compact)
+                .environment(\.locale, Locale(identifier: "zh_CN"))
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
+}
+
+struct ToggleRow: View {
+    let title: String
+    @Binding var isOn: Bool
+    var tint: Color = AtlasColor.green
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+            Spacer(minLength: 8)
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .tint(tint)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
+}
+
 struct CopyableValueRow: View {
     let title: String
     let value: String
@@ -124,11 +206,11 @@ struct CopyableValueRow: View {
     var onCopy: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Text(title)
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
-                .frame(width: 76, alignment: .leading)
+                .frame(width: 70, alignment: .leading)
 
             Text(value)
                 .font(AtlasFont.cell)
@@ -138,25 +220,57 @@ struct CopyableValueRow: View {
 
             Spacer(minLength: 8)
 
-            Button {
-                onCopy()
-            } label: {
+            Button(action: onCopy) {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(copied ? AtlasColor.tint : AtlasColor.tint)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(AtlasColor.tint)
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .scaleEffect(copied ? 1.15 : 1)
+            .scaleEffect(copied ? 1.16 : 1)
             .animation(AtlasMotion.bounce, value: copied)
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: 58)
+        .frame(minHeight: 54)
     }
 }
 
-/// 身份图标（圆形彩色底 + 信封/芯片）
+// MARK: - 徽标
+
+struct StatusBadge: View {
+    let state: ExpiryState
+    var showsIcon: Bool = false
+
+    var body: some View {
+        if case .none = state {
+            EmptyView()
+        } else {
+            HStack(spacing: 3) {
+                if showsIcon {
+                    Image(systemName: iconName)
+                        .font(.system(size: 9, weight: .bold))
+                }
+                Text(state.shortTitle)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(state.color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(state.color.opacity(0.15), in: Capsule())
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    private var iconName: String {
+        switch state {
+        case .overdue: return "exclamationmark.triangle.fill"
+        case .urgent: return "clock.fill"
+        default: return "clock"
+        }
+    }
+}
+
 struct IdentityBadge: View {
     let identity: Identity
     var size: CGFloat = 40
@@ -172,28 +286,53 @@ struct IdentityBadge: View {
     }
 }
 
+struct EntityBadge: View {
+    let kind: EntityKind
+    var size: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .fill(kind.color.opacity(0.18))
+            Image(systemName: kind.symbol)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(kind.color)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 // MARK: - Toast
 
 struct ToastBanner: View {
     let text: String?
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
 
     var body: some View {
         VStack {
             Spacer()
             if let text {
-                Text(text)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 11)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5) }
-                    .padding(.bottom, 30)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                HStack(spacing: 14) {
+                    Text(text)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white)
+                    if let actionTitle, let action {
+                        Button(actionTitle, action: action)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AtlasColor.tint)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5) }
+                .padding(.bottom, 26)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(AtlasMotion.bounce, value: text)
-        .allowsHitTesting(false)
+        .allowsHitTesting(action != nil)
     }
 }
 
@@ -208,7 +347,7 @@ func flashToast(_ binding: Binding<String?>, _ text: String) {
     }
 }
 
-// MARK: - 导航栏按钮
+// MARK: - 导航按钮
 
 struct SheetDoneButton: View {
     let title: String
@@ -227,7 +366,7 @@ struct SheetDoneButton: View {
     }
 }
 
-// MARK: - 入场阶梯（40ms 递进，对应 motion-guide §7）
+// MARK: - 入场阶梯
 
 struct StaggerIn: ViewModifier {
     let index: Int
@@ -236,7 +375,7 @@ struct StaggerIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 14)
+            .offset(y: shown ? 0 : 12)
             .onAppear {
                 withAnimation(AtlasMotion.smooth.delay(Double(index) * 0.04)) {
                     shown = true
@@ -251,3 +390,12 @@ extension View {
     }
 }
 
+// MARK: - 行按压反馈
+
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? AtlasColor.fill : Color.clear)
+            .animation(AtlasMotion.quick, value: configuration.isPressed)
+    }
+}

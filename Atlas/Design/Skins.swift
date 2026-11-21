@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// 卡面配色：色值同时驱动卡面渐变、外投影、描边环与关系线。
-struct SkinStop: Hashable {
+struct SkinStop: Hashable, Codable {
     let at: Double
     let hex: UInt32
 }
 
-struct AtlasSkin: Identifiable, Hashable {
+struct AtlasSkin: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     let hex: UInt32
@@ -61,3 +61,4 @@ extension AtlasSkin {
         .glacier, .coral, .indigo, .bay, .obsidian
     ]
 }
+
