@@ -60,7 +60,7 @@ struct SettingsSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             SheetHeader(title: "关于")
                             SheetGroup {
-                                ValueRow(title: "版本", value: "0.5.0")
+                                ValueRow(title: "版本", value: appVersion)
                                 SheetDivider()
                                 ValueRow(title: "数据位置", value: "本机 · App 沙盒")
                                 SheetDivider()
@@ -149,6 +149,12 @@ struct SettingsSheet: View {
         .padding(.top, 6)
     }
 
+    private var appVersion: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
+        return "\(short) (\(build))"
+    }
+
     private var backupLine: String {
         guard let last = store.lastBackup else { return "还没有备份过" }
         let days = Calendar.current.dateComponents([.day], from: last, to: Date()).day ?? 0
@@ -162,3 +168,4 @@ struct SettingsSheet: View {
         return formatter.string(from: Date())
     }
 }
+

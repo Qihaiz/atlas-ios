@@ -50,15 +50,7 @@ struct AppTile: View {
     var body: some View {
         Group {
             if let icon = IconCatalog.image(name: name, domain: domain) {
-                icon
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                    }
+                IconTile(image: icon, size: size)
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -121,3 +113,4 @@ extension UIColor {
         )
     }
 }
+

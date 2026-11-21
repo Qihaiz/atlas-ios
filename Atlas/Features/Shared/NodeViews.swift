@@ -1,5 +1,26 @@
 import SwiftUI
 
+/// 全站统一的图标瓦片：满幅裁切 + 连续圆角 + 一条极细描边。
+/// 规则只有一条——**不套白底、不内缩**，源图自己带背景就直接铺满。
+struct IconTile: View {
+    let image: Image
+    var size: CGFloat
+
+    private var radius: CGFloat { size * 0.225 }
+
+    var body: some View {
+        image
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+            }
+    }
+}
+
 /// 平台图标（域名有内置资源就用，否则首字母）
 struct PlatformTile: View {
     let platform: Platform
@@ -10,15 +31,7 @@ struct PlatformTile: View {
     var body: some View {
         Group {
             if let icon = IconCatalog.image(domain: platform.domain) {
-                icon
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                    }
+                IconTile(image: icon, size: size)
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)

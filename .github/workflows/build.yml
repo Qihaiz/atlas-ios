@@ -54,6 +54,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build 2>&1 | tee build.log | tail -n 60
           echo "--- app bundle ---"
           ls -la build/Build/Products/Release-iphoneos/ || true
@@ -81,3 +82,4 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 7
+

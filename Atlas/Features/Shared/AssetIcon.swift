@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 资产图标：优先用「该资产自己的东西」——
 /// 卡片 → 卡组织；服务器 / 订阅 / 域名 → 关联平台；再不行用域名图标；最后退默认图标。
+/// 所有图标都走同一个 IconTile，观感与平台图标完全一致。
 struct AssetIcon: View {
     @EnvironmentObject private var store: Store
 
@@ -20,31 +21,17 @@ struct AssetIcon: View {
 
     var body: some View {
         Group {
-            if asset.kind == .card, let brandDomain, let icon = IconCatalog.image(domain: brandDomain) {
-                tile(icon)
+            if asset.kind == .card,
+               let brandDomain,
+               let icon = IconCatalog.image(domain: brandDomain) {
+                IconTile(image: icon, size: size)
             } else if let platform = store.platform(asset.platformID) {
                 PlatformTile(platform: platform, size: size)
             } else if asset.kind == .domain, let icon = IconCatalog.image(domain: asset.name) {
-                tile(icon)
+                IconTile(image: icon, size: size)
             } else {
                 EntityBadge(kind: asset.kind, size: size)
             }
-        }
-    }
-
-    private func tile(_ image: Image) -> some View {
-        let radius = size * 0.225
-        return ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white)
-            image
-                .resizable()
-                .scaledToFit()
-                .padding(size * 0.18)
-        }
-        .frame(width: size, height: size)
-        .overlay {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
         }
     }
 }

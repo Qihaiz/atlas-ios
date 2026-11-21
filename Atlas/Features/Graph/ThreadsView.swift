@@ -40,7 +40,7 @@ struct ThreadsView: View {
                         pairBar
                         pairCanvas
                     case 1:
-                        neighborList
+                        neighborGraph
                     default:
                         healthPanel
                     }
@@ -514,93 +514,164 @@ struct ThreadsView: View {
         return store.identities.first.map { .identity($0) }
     }
 
-    private var neighborList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let root = neighborRootNode {
-                SheetGroup {
-                    HStack(spacing: 10) {
-                        LayerTag(node: root)
-                        Text(name(of: root))
-                            .font(AtlasFont.cell)
-                            .foregroundStyle(AtlasColor.label)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 50)
-                }
-                .padding(.horizontal, AtlasSpace.gutter)
+    private struct NeighborItem: Identifiable {
+        let id: String
+        let node: GraphNode
+        let relation: String
+    }
 
-                ForEach(neighbors(of: root), id: \.0.id) { node, relation in
-                    HStack(spacing: 10) {
-                        LayerTag(node: node)
-                        Text(name(of: node))
-                            .font(.system(size: 14))
-                            .foregroundStyle(AtlasColor.label)
-                        Spacer(minLength: 6)
-                        Text(relation)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(AtlasColor.secondary)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 46)
-                    .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.horizontal, AtlasSpace.gutter)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-            }
+    private var neighborItems: [NeighborItem] {
+        guard let root = neighborRootNode else { return [] }
+        return neighbors(of: root).enumerated().map { index, pair in
+            NeighborItem(id: "\(index)-" + pair.0.id, node: pair.0, relation: pair.1)
         }
     }
 
-    private func neighbors(of node: GraphNode) -> [(GraphNode, String)] {
-        var result: [(GraphNode, String)] = []
+    private func placeNodes(center: CGPoint, radius: CGFloat, count: Int) -> [CGPoint] {
+        guard count > 0 else { return [] }
+        if count == 1 {
+            return [CGPoint(x: center.x, y: center.y - radius)]
+        }
+        let step = 2 * Double.pi / Double(count)
+        return (0..<count).map { index in
+            let angle = -Double.pi / 2 + step * Double(index)
+            return CGPoint(
+                x: center.x + CGFloat(cos(angle)) * radius,
+                y: center.y + CGFloat(sin(angle)) * radius
+            )
+        }
+    }
+
+    private func edgePath(from: CGPoint, to: CGPoint) -> Path {
+        Path { path in
+            path.move(to: from)
+            let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+            let dx = -(to.y - from.y)
+            let dy = to.x - from.x
+            let norm = max(sqrt(dx * dx + dy * dy), 1)
+            path.addQuadCurve(
+                to: to,
+                control: CGPoint(x: mid.x + dx / norm * 16, y: mid.y + dy / norm * 16)
+            )
+        }
+    }
+
+    /// 星图式邻居：中心是选中节点，四周是它牵出的一切，按层着色
+    private var neighborGraph: some View {
+        let items = neighborItems
+        let size: CGFloat = 340
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let center = CGPoint(x: w / 2, y: h / 2)
+            let radius = min(w, h) * 0.38
+            let points = placeNodes(center: center, radius: radius, count: items.count)
+
+            ZStack {
+                ForEach(items.indices, id: \.self) { index in
+                    edgePath(from: center, to: points[index])
+                        .trim(from: 0, to: phase)
+                        .stroke(
+                            items[index].node.layerColor.opacity(0.55),
+                            style: StrokeStyle(lineWidth: 1.4, lineCap: .round)
+                        )
+                        .animation(.easeOut(duration: 0.5).delay(Double(index) * 0.04), value: phase)
+                }
+
+                ForEach(items.indices, id: \.self) { index in
+                    neighborPill(items[index])
+                        .position(points[index])
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+
+                if let root = neighborRootNode {
+                    centerNode(root)
+                        .position(center)
+                }
+            }
+            .animation(AtlasMotion.cover, value: neighborRoot)
+            .animation(AtlasMotion.cover, value: items.count)
+        }
+        .frame(height: size)
+        .padding(.horizontal, 6)
+        .onChange(of: neighborRoot) { _, _ in replay() }
+    }
+
+    private func neighborPill(_ item: NeighborItem) -> some View {
+        Button {
+            withAnimation(AtlasMotion.cover) {
+                neighborRoot = item.node.id
+            }
+        } label: {
+            VStack(spacing: 3) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(item.node.layerColor)
+                        .frame(width: 6, height: 6)
+                    Text(name(of: item.node))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+                }
+                Text(item.relation)
+                    .font(.system(size: 9))
+                    .foregroundStyle(AtlasColor.tertiary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                AtlasColor.surface2,
+                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(item.node.layerColor.opacity(0.35), lineWidth: 0.6)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func centerNode(_ node: GraphNode) -> some View {
+        Button {
+            openDetail(node)
+        } label: {
+            VStack(spacing: 5) {
+                LayerTag(node: node)
+                Text(name(of: node))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AtlasColor.label)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                Text("点开详情")
+                    .font(.system(size: 9))
+                    .foregroundStyle(AtlasColor.tertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(width: 132)
+            .background(
+                node.layerColor.opacity(0.16),
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(node.layerColor.opacity(0.55), lineWidth: 1)
+            }
+            .shadow(color: node.layerColor.opacity(0.3), radius: 14, y: 6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openDetail(_ node: GraphNode) {
         switch node {
-        case .identity(let identity):
-            for account in store.accounts(ofIdentity: identity.id) {
-                result.append((.account(account), "账户"))
-                if let platform = store.platform(account.platformID) {
-                    result.append((.platform(platform), "在 \(platform.name)"))
-                }
-            }
-        case .account(let account):
-            for identity in store.identities(ofAccount: account) {
-                result.append((.identity(identity), "绑定"))
-            }
-            if let platform = store.platform(account.platformID) {
-                result.append((.platform(platform), "平台"))
-            }
-            for asset in store.assets(ofAccount: account.id) {
-                result.append((.asset(asset), "资产"))
-            }
-        case .platform(let platform):
-            for account in store.accounts(ofPlatform: platform.id) {
-                result.append((.account(account), "账户"))
-            }
-            for asset in store.assets(ofPlatform: platform.id) {
-                result.append((.asset(asset), "资产"))
-            }
-        case .asset(let asset):
-            if let platform = store.platform(asset.platformID) {
-                result.append((.platform(platform), "平台"))
-            }
-            if let account = store.account(asset.accountID) {
-                result.append((.account(account), "账户"))
-            }
-            if let card = store.asset(asset.cardAssetID) {
-                result.append((.asset(card), "扣款卡"))
-            }
-        }
-        return result
-    }
-
-    private func name(of node: GraphNode) -> String {
-        switch node {
-        case .identity(let value): return value.label.isEmpty ? value.value : value.label
-        case .account(let value): return value.username.isEmpty ? "未命名账户" : value.username
-        case .platform(let value): return value.name
-        case .asset(let value): return value.name
+        case .identity(let value): detailIdentity = value
+        case .account(let value): detailAccount = AccountRef(id: value.id)
+        case .platform(let value): detailPlatform = PlatformRef(id: value.id)
+        case .asset(let value): detailAsset = AssetRef(id: value.id)
         }
     }
-
     // MARK: - 体检
 
     private var healthPanel: some View {
@@ -733,6 +804,7 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 
 
