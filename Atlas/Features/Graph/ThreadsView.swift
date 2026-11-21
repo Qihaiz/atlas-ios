@@ -297,10 +297,11 @@ struct ThreadsView: View {
             }
         }
 
-        if case .app(let app) = focus {
-            for (index, identity) in app.identities.enumerated() {
+        if case .app(let appName) = focus,
+           let node = appNodes.first(where: { $0.name == appName }) {
+            for (index, identity) in node.identities.enumerated() {
                 links.append(Link(
-                    id: "\(app.name)-\(identity.id)",
+                    id: "\(appName)-\(identity.id)",
                     from: CGPoint(x: startX, y: y(leftYs, 0)),
                     to: CGPoint(x: endX, y: y(rightYs, index)),
                     color: identity.skin.color.opacity(0.7)
