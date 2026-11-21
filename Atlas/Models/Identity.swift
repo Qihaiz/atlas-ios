@@ -147,17 +147,21 @@ extension Entity {
         card.brand = "Visa"
         card.last4 = "4321"
         card.expiry = Calendar.current.date(byAdding: .year, value: 2, to: Date())
-        card.amount = "0"
         card.note = "扣 Claude / ChatGPT 订阅"
+
+        var cloud = Entity(kind: .cloudAccount)
+        cloud.name = "AWS"
+        cloud.platform = "Amazon Web Services"
+        cloud.region = "🇯🇵 东京"
 
         var server = Entity(kind: .server)
         server.name = "Lightsail 东京"
-        server.platform = "AWS"
         server.brand = "Lightsail"
         server.spec = "Linux/2GB"
         server.region = "🇯🇵 东京"
         server.expiry = Calendar.current.date(byAdding: .day, value: 12, to: Date())
         server.amount = "5"
+        server.cloudAccountID = cloud.id
         var node = ProxyNode()
         node.protocolName = "vless"
         node.port = "443"
@@ -166,12 +170,16 @@ extension Entity {
 
         var server2 = Entity(kind: .server)
         server2.name = "Lightsail 新加坡"
-        server2.platform = "AWS"
         server2.brand = "Lightsail"
         server2.spec = "Linux/1GB"
         server2.region = "🇸🇬 新加坡"
         server2.expiry = Calendar.current.date(byAdding: .day, value: 96, to: Date())
         server2.amount = "3.5"
+        server2.cloudAccountID = cloud.id
+        var node2 = ProxyNode()
+        node2.protocolName = "trojan"
+        node2.port = "8443"
+        server2.nodes = [node2]
 
         var sub = Entity(kind: .subscription)
         sub.name = "Claude Pro"
@@ -193,17 +201,12 @@ extension Entity {
         sub2.autoRenew = false
         sub2.cardEntityID = card.id
 
-        var cloud = Entity(kind: .cloudAccount)
-        cloud.name = "AWS"
-        cloud.platform = "Amazon Web Services"
-        cloud.region = "🇯🇵 东京"
-
         var domain = Entity(kind: .domain)
         domain.name = "example.com"
         domain.platform = "Cloudflare"
         domain.expiry = Calendar.current.date(byAdding: .day, value: 210, to: Date())
         domain.autoRenew = true
 
-        return [card, server, server2, sub, sub2, cloud, domain]
+        return [card, cloud, server, server2, sub, sub2, domain]
     }
 }

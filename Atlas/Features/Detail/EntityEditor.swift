@@ -34,7 +34,7 @@ struct AddSheet: View {
                 if let entityKind = kind.entityKind {
                     EntityEditor(entity: Entity(kind: entityKind), isNew: true) { dismiss() }
                 } else {
-                    IdentityEditSheet(
+                    IdentityEditorBody(
                         identity: Identity(
                             kind: kind == .email ? .email : .phone,
                             value: "",
@@ -337,13 +337,13 @@ struct EntityEditor: View {
                 .foregroundStyle(AtlasColor.label)
             Spacer(minLength: 8)
             Menu {
-                Button("不关联") { draft.platform = "" }
+                Button("不关联") { draft.cloudAccountID = nil }
                 ForEach(store.cloudAccounts) { account in
-                    Button(account.name) { draft.platform = account.name }
+                    Button(account.name) { draft.cloudAccountID = account.id }
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text(draft.platform.isEmpty ? "不关联" : draft.platform)
+                    Text(cloudLabel)
                         .font(AtlasFont.cell)
                         .foregroundStyle(AtlasColor.secondary)
                     Image(systemName: "chevron.up.chevron.down")
@@ -354,6 +354,11 @@ struct EntityEditor: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: AtlasSpace.row)
+    }
+
+    private var cloudLabel: String {
+        guard let account = store.entity(draft.cloudAccountID) else { return "不关联" }
+        return account.name
     }
 
     private var identityPickerRow: some View {
@@ -564,5 +569,7 @@ struct EntityEditor: View {
         onFinish()
     }
 }
+
+
 
 

@@ -169,6 +169,7 @@ struct Entity: Identifiable, Codable, Hashable {
 
     // 服务器 / 云账户
     var accountIdentityID: UUID?
+    var cloudAccountID: UUID?
 
     // 服务器节点
     var nodes: [ProxyNode] = []
@@ -309,3 +310,4 @@ struct RegionOption: Identifiable, Hashable {
         RegionOption(flag: "🇿🇦", name: "约翰内斯堡")
     ]
 }
+

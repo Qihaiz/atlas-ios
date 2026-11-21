@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 编辑身份：类型 / 号码地址 / 标签 / 卡面配色 / 备注
-struct IdentityEditSheet: View {
+/// 编辑身份的内容体（可被 push 或包在 sheet 里）
+struct IdentityEditorBody: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -31,79 +31,87 @@ struct IdentityEditSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                AtlasColor.bg.ignoresSafeArea()
+        ZStack {
+            AtlasColor.bg.ignoresSafeArea()
 
-                ScrollView {
-                    VStack(spacing: 22) {
-                        IdentityCardView(
-                            identity: Identity(
-                                kind: kind,
-                                value: value.isEmpty ? "name@example.com" : value,
-                                label: label,
-                                skin: skin,
-                                note: notes,
-                                linked: original.linked
-                            ),
-                            width: 300,
-                            focused: false
-                        )
-                        .padding(.top, 4)
-                        .animation(AtlasMotion.smooth, value: skin)
-                        .animation(AtlasMotion.smooth, value: kind)
+            ScrollView {
+                VStack(spacing: 20) {
+                    IdentityCardView(
+                        identity: Identity(
+                            kind: kind,
+                            value: value.isEmpty ? (kind == .email ? "name@example.com" : "+86 138 0000 0000") : value,
+                            label: label,
+                            skin: skin,
+                            note: notes,
+                            linked: original.linked
+                        ),
+                        width: 290,
+                        focused: false
+                    )
+                    .padding(.top, 4)
+                    .animation(AtlasMotion.smooth, value: skin)
+                    .staggerIn(0)
 
+                    // 只有「新建」时才让你选类型；编辑时类型固定
+                    if isNew {
                         KindPicker(kind: $kind)
+                            .staggerIn(1)
+                    }
 
+                    SheetGroup {
+                        EditField(
+                            label: kind == .email ? "地址" : "号码",
+                            text: $value,
+                            placeholder: kind == .email ? "name@example.com" : "+86 138 0000 0000",
+                            keyboard: kind == .email ? .emailAddress : .phonePad,
+                            autocapitalize: .never
+                        )
+                        SheetDivider()
+                        EditField(label: "标签", text: $label, placeholder: "主力、小号、工作…")
+                    }
+                    .staggerIn(2)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "卡面")
                         SheetGroup {
-                            EditField(
-                                label: kind == .email ? "地址" : "号码",
-                                text: $value,
-                                placeholder: kind == .email ? "name@example.com" : "+86 138 0000 0000",
-                                keyboard: kind == .email ? .emailAddress : .phonePad
-                            )
-                            SheetDivider()
-                            EditField(label: "标签", text: $label, placeholder: "主力、小号、工作…")
-                        }
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            SheetHeader(title: "卡面")
-                            SheetGroup {
-                                SkinPicker(skin: $skin)
-                                    .padding(.vertical, 14)
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            SheetHeader(title: "备注")
-                            SheetGroup {
-                                NotesEditor(text: $notes, placeholder: "运营商、是否实名、找回方式")
-                            }
+                            SkinPicker(skin: $skin)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 14)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 40)
+                    .staggerIn(3)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "备注")
+                        SheetGroup {
+                            NotesEditor(text: $notes, placeholder: "运营商、是否实名、找回方式")
+                        }
+                    }
+                    .staggerIn(4)
                 }
-                .scrollIndicators(.hidden)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 40)
             }
-            .navigationTitle(isNew ? "新建\(kind.title)" : (original.label.isEmpty ? "编辑身份" : "编辑 \(original.label)"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(AtlasColor.secondary)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    SheetDoneButton(title: "保存", action: save)
-                        .disabled(!canSave)
-                        .opacity(canSave ? 1 : 0.4)
-                }
+            .scrollIndicators(.hidden)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("取消") { dismiss() }
+                    .foregroundStyle(AtlasColor.secondary)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                SheetDoneButton(title: "保存", action: save)
+                    .disabled(!canSave)
+                    .opacity(canSave ? 1 : 0.4)
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(AtlasRadius.sheet)
-        .presentationBackground(AtlasColor.bg)
+    }
+
+    private var title: String {
+        if isNew { return "新建\(kind.title)" }
+        return original.label.isEmpty ? "编辑身份" : "编辑 \(original.label)"
     }
 
     private func save() {
@@ -122,7 +130,24 @@ struct IdentityEditSheet: View {
     }
 }
 
-// MARK: - 类型切换（原生分段 + 滑块）
+/// 以 sheet 形式打开时的外壳
+struct IdentityEditSheet: View {
+    let identity: Identity
+    var isNew: Bool = false
+    var onFinish: () -> Void = {}
+
+    var body: some View {
+        NavigationStack {
+            IdentityEditorBody(identity: identity, isNew: isNew, onFinish: onFinish)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(AtlasRadius.sheet)
+        .presentationBackground(AtlasColor.bg)
+    }
+}
+
+// MARK: - 类型切换
 
 struct KindPicker: View {
     @Binding var kind: IdentityKind
@@ -134,15 +159,15 @@ struct KindPicker: View {
                 Button {
                     withAnimation(AtlasMotion.bounce) { kind = item }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                         Text(item.title)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 13, weight: .medium))
                     }
                     .foregroundStyle(kind == item ? Color.white : AtlasColor.secondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 7)
                     .background {
                         if kind == item {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -159,20 +184,22 @@ struct KindPicker: View {
     }
 }
 
-// MARK: - 卡面配色
+// MARK: - 卡面配色（网格，绝不溢出）
 
 struct SkinPicker: View {
     @Binding var skin: AtlasSkin
 
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 5)
+
     var body: some View {
-        HStack(spacing: 12) {
+        LazyVGrid(columns: columns, spacing: 14) {
             ForEach(AtlasSkin.all) { item in
                 Button {
                     withAnimation(AtlasMotion.bounce) { skin = item }
                 } label: {
                     Circle()
                         .fill(item.gradient)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 34, height: 34)
                         .overlay {
                             Circle()
                                 .strokeBorder(
@@ -181,16 +208,15 @@ struct SkinPicker: View {
                                 )
                                 .padding(-4)
                         }
-                        .scaleEffect(skin.id == item.id ? 1.06 : 1)
+                        .scaleEffect(skin.id == item.id ? 1.05 : 1)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 16)
     }
 }
 
-// MARK: - 备注编辑器（带占位符）
+// MARK: - 备注编辑器
 
 struct NotesEditor: View {
     @Binding var text: String
@@ -203,7 +229,7 @@ struct NotesEditor: View {
                     .font(AtlasFont.cell)
                     .foregroundStyle(AtlasColor.tertiary)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 16)
+                    .padding(.vertical, 14)
                     .allowsHitTesting(false)
             }
             TextEditor(text: $text)
@@ -212,8 +238,7 @@ struct NotesEditor: View {
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .frame(minHeight: 110)
+                .frame(minHeight: 100)
         }
     }
 }
-

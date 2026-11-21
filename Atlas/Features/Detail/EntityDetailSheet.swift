@@ -199,7 +199,9 @@ struct EntityDetailSheet: View {
             if let identity = store.identities.first(where: { $0.id == entity.accountIdentityID }) {
                 rows.append(("云账户邮箱", identity.value))
             }
-            if !entity.platform.isEmpty { rows.append(("厂商", entity.platform)) }
+            if let account = store.entity(entity.cloudAccountID) {
+                rows.append(("云账户", account.name))
+            }
             if !entity.region.isEmpty { rows.append(("区域", entity.region)) }
             if !entity.brand.isEmpty { rows.append(("实例类型", entity.brand)) }
             if !entity.spec.isEmpty { rows.append(("配置", entity.spec)) }
@@ -230,4 +232,5 @@ struct EntityDetailSheet: View {
         return rows
     }
 }
+
 
