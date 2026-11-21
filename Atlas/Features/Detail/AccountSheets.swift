@@ -1,0 +1,381 @@
+import SwiftUI
+
+// MARK: - 账户详情
+
+struct AccountDetailSheet: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+
+    let accountID: UUID
+    @State private var showEdit = false
+    @State private var confirmDelete = false
+    @State private var selectedAsset: EntityRef?
+    @State private var selectedIdentity: Identity?
+
+    private struct EntityRef: Identifiable { let id: UUID }
+
+    private var account: Account? {
+        store.accounts.first { $0.id == accountID }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let account {
+                    content(account)
+                } else {
+                    Color.clear.onAppear { dismiss() }
+                }
+            }
+            .background(AtlasColor.bg.ignoresSafeArea())
+            .navigationTitle(account?.username.isEmpty == false ? account!.username : "账户")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetDoneButton(title: "完成") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $showEdit) {
+                if let account {
+                    NavigationStack {
+                        AccountEditor(account: account, isNew: false) { showEdit = false }
+                    }
+                }
+            }
+            .sheet(item: $selectedAsset) { ref in
+                EntityDetailSheet(entityID: ref.id)
+            }
+            .sheet(item: $selectedIdentity) { identity in
+                IdentitySheet(identity: identity)
+            }
+            .confirmationDialog("删除这个账户？", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("删除", role: .destructive) {
+                    if let account { store.deleteAccount(account) }
+                    dismiss()
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("绑定的身份不受影响，只是少了一条账户记录。")
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(AtlasRadius.sheet)
+        .presentationBackground(AtlasColor.bg)
+    }
+
+    private func content(_ account: Account) -> some View {
+        let platform = store.platform(account.platformID)
+        let identities = store.identities(ofAccount: account)
+        let assets = store.assets(ofAccount: account.id)
+
+        return ScrollView {
+            VStack(spacing: 20) {
+                VStack(spacing: 10) {
+                    if let platform {
+                        PlatformTile(platform: platform, size: 72)
+                            .shadow(color: platform.color.opacity(0.32), radius: 16, y: 8)
+                    }
+                    Text(account.username.isEmpty ? "未填用户名" : account.username)
+                        .font(AtlasFont.hero)
+                        .tracking(-0.5)
+                        .foregroundStyle(AtlasColor.label)
+                    if let platform {
+                        Text(platform.name)
+                            .font(.system(size: 13))
+                            .foregroundStyle(AtlasColor.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        Image(systemName: account.loginMethod.symbol)
+                            .font(.system(size: 10, weight: .bold))
+                        Text(account.loginMethod.short)
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(AtlasColor.tint)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(AtlasColor.tint.opacity(0.14), in: Capsule())
+                }
+                .padding(.top, 6)
+                .staggerIn(0)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    SheetHeader(title: "绑定的身份 · \(identities.count)")
+                    SheetGroup {
+                        if identities.isEmpty {
+                            Text("还没有绑定任何身份")
+                                .font(AtlasFont.cell)
+                                .foregroundStyle(AtlasColor.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                        } else {
+                            ForEach(Array(identities.enumerated()), id: \.element.id) { index, identity in
+                                if index > 0 { SheetDivider(inset: 58) }
+                                Button { selectedIdentity = identity } label: {
+                                    HStack(spacing: 10) {
+                                        IdentityBadge(identity: identity, size: 32)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(identity.label.isEmpty ? identity.value : identity.label)
+                                                .font(AtlasFont.cell)
+                                                .foregroundStyle(AtlasColor.label)
+                                            Text(identity.value)
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(AtlasColor.secondary)
+                                        }
+                                        Spacer(minLength: 6)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(AtlasColor.tertiary)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 52)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(RowButtonStyle())
+                            }
+                        }
+                    }
+                }
+                .staggerIn(1)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    SheetHeader(title: "资料")
+                    SheetGroup {
+                        ValueRow(title: "登录方式", value: account.loginMethod.title)
+                        if !account.credIn.isEmpty {
+                            SheetDivider()
+                            ValueRow(title: "密码在", value: account.credIn)
+                        }
+                        if !account.totpIn.isEmpty {
+                            SheetDivider()
+                            ValueRow(title: "2FA 在", value: account.totpIn)
+                        }
+                        if !account.recoveryIn.isEmpty {
+                            SheetDivider()
+                            ValueRow(title: "恢复码在", value: account.recoveryIn)
+                        }
+                        SheetDivider()
+                        ValueRow(title: "状态", value: account.status.title)
+                    }
+                }
+                .staggerIn(2)
+
+                if !assets.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "这个账户下的资产 · \(assets.count)")
+                        SheetGroup {
+                            ForEach(Array(assets.enumerated()), id: \.element.id) { index, asset in
+                                if index > 0 { SheetDivider(inset: 16) }
+                                Button { selectedAsset = EntityRef(id: asset.id) } label: {
+                                    HStack(spacing: 10) {
+                                        EntityBadge(kind: asset.kind, size: 30)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(asset.name)
+                                                .font(AtlasFont.cell)
+                                                .foregroundStyle(AtlasColor.label)
+                                            Text(asset.subtitle)
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(AtlasColor.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer(minLength: 6)
+                                        StatusBadge(state: asset.expiryState)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 52)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(RowButtonStyle())
+                            }
+                        }
+                    }
+                    .staggerIn(3)
+                }
+
+                SheetGroup {
+                    ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
+                    SheetDivider()
+                    ValueRow(title: "删除", tint: AtlasColor.danger) { confirmDelete = true }
+                }
+                .staggerIn(4)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+// MARK: - 账户编辑器
+
+struct AccountEditor: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var draft: Account
+    private let isNew: Bool
+    private let onFinish: () -> Void
+    @State private var bound: Set<UUID>
+
+    init(account: Account, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
+        _draft = State(initialValue: account)
+        self.isNew = isNew
+        self.onFinish = onFinish
+        _bound = State(initialValue: Set(account.identityIDs))
+    }
+
+    private var platform: Platform? { store.platform(draft.platformID) }
+
+    var body: some View {
+        ZStack {
+            AtlasColor.bg.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 20) {
+                    VStack(spacing: 10) {
+                        if let platform {
+                            PlatformTile(platform: platform, size: 68)
+                                .shadow(color: platform.color.opacity(0.3), radius: 14, y: 6)
+                        }
+                        Text(draft.username.isEmpty ? "新账户" : draft.username)
+                            .font(AtlasFont.h2)
+                            .foregroundStyle(draft.username.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
+                        if let platform {
+                            Text(platform.name)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(AtlasColor.secondary)
+                        }
+                    }
+                    .padding(.top, 6)
+
+                    SheetGroup {
+                        platformRow
+                        SheetDivider()
+                        EditField(
+                            label: "用户名",
+                            text: $draft.username,
+                            placeholder: "账号名 / UID / 邮箱",
+                            autocapitalize: .never
+                        )
+                        SheetDivider()
+                        OptionRow(
+                            title: "登录方式",
+                            selection: $draft.loginMethod,
+                            options: LoginMethod.allCases,
+                            label: { $0.title }
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "绑定到")
+                        SheetGroup {
+                            if store.identities.isEmpty {
+                                Text("还没有身份")
+                                    .font(AtlasFont.cell)
+                                    .foregroundStyle(AtlasColor.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(16)
+                            } else {
+                                ForEach(Array(store.identities.enumerated()), id: \.element.id) { index, identity in
+                                    if index > 0 { SheetDivider(inset: 58) }
+                                    HStack(spacing: 10) {
+                                        IdentityBadge(identity: identity, size: 32)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(identity.label.isEmpty ? identity.value : identity.label)
+                                                .font(AtlasFont.cell)
+                                                .foregroundStyle(AtlasColor.label)
+                                            Text(identity.value)
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(AtlasColor.secondary)
+                                        }
+                                        Spacer(minLength: 6)
+                                        Toggle("", isOn: Binding(
+                                            get: { bound.contains(identity.id) },
+                                            set: { value in
+                                                withAnimation(AtlasMotion.bounce) {
+                                                    if value { bound.insert(identity.id) }
+                                                    else { bound.remove(identity.id) }
+                                                }
+                                            }
+                                        ))
+                                        .labelsHidden()
+                                        .tint(AtlasColor.green)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 52)
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "凭据位置")
+                        SheetGroup {
+                            EditField(label: "密码在", text: $draft.credIn, placeholder: "1Password / Bitwarden")
+                            SheetDivider()
+                            EditField(label: "2FA 在", text: $draft.totpIn, placeholder: "哪个 App，或「未开」")
+                            SheetDivider()
+                            EditField(label: "恢复码", text: $draft.recoveryIn, placeholder: "纸质 #3 / 密码本条目")
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "备注")
+                        SheetGroup {
+                            NotesEditor(text: $draft.note, placeholder: "注册日期、注意事项…")
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .navigationTitle(isNew ? "新建账户" : "编辑账户")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("取消") { dismiss() }
+                    .foregroundStyle(AtlasColor.secondary)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                SheetDoneButton(title: "保存", action: save)
+                    .disabled(platform == nil)
+                    .opacity(platform == nil ? 0.4 : 1)
+            }
+        }
+    }
+
+    private var platformRow: some View {
+        HStack(spacing: 10) {
+            Text("平台")
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+            Spacer(minLength: 8)
+            Menu {
+                ForEach(store.platforms) { item in
+                    Button(item.name) { draft.platformID = item.id }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(platform?.name ?? "选择平台")
+                        .font(AtlasFont.cell)
+                        .foregroundStyle(platform == nil ? AtlasColor.tertiary : AtlasColor.secondary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AtlasColor.tertiary)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
+
+    private func save() {
+        var result = draft
+        result.identityIDs = Array(bound)
+        result.username = result.username.trimmingCharacters(in: .whitespaces)
+        store.upsert(result)
+        onFinish()
+    }
+}

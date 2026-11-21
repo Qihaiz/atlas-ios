@@ -3,18 +3,19 @@ import SwiftUI
 struct EntitiesView: View {
     @EnvironmentObject private var store: Store
 
+    @State private var segment = 0   // 0 平台 / 1 账户 / 2 资产
     @State private var showAdd = false
-    @State private var selectedIdentity: Identity?
-    @State private var selectedEntity: EntityRef?
+    @State private var showLibrary = false
+    @State private var selectedPlatform: PlatformRef?
+    @State private var selectedAccount: AccountRef?
+    @State private var selectedAsset: AssetRef?
 
-    private struct EntityRef: Identifiable {
-        let id: UUID
-    }
+    private struct PlatformRef: Identifiable { let id: UUID }
+    private struct AccountRef: Identifiable { let id: UUID }
+    private struct AssetRef: Identifiable { let id: UUID }
 
     private var summary: String {
-        var parts = ["\(store.identities.count) 个身份", "\(store.entities.count) 个条目"]
-        if store.warningCount > 0 { parts.append("\(store.warningCount) 个待处理") }
-        return parts.joined(separator: " · ")
+        "\(store.platforms.count) 平台 · \(store.accounts.count) 账户 · \(store.assets.count) 资产"
     }
 
     var body: some View {
@@ -22,52 +23,44 @@ struct EntitiesView: View {
             ZStack(alignment: .top) {
                 AtlasColor.bg.ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        header
-                            .padding(.horizontal, AtlasSpace.gutter)
-                            .padding(.top, 6)
+                VStack(spacing: 0) {
+                    header
+                        .padding(.horizontal, AtlasSpace.gutter)
+                        .padding(.top, 4)
 
-                        identitiesSection.staggerIn(0)
+                    segmentBar
+                        .padding(.horizontal, AtlasSpace.gutter)
+                        .padding(.top, 14)
 
-                        ForEach(Array(EntityKind.allCases.enumerated()), id: \.element.id) { index, kind in
-                            let items = store.entities(of: kind)
-                            if !items.isEmpty {
-                                entitySection(kind, items)
-                                    .staggerIn(index + 1)
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            switch segment {
+                            case 0: platformList
+                            case 1: accountList
+                            default: assetList
                             }
                         }
-
-                        if store.entities.isEmpty {
-                            emptyState
-                        }
+                        .padding(.top, 16)
+                        .padding(.bottom, 130)
                     }
-                    .padding(.bottom, 130)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
             .navigationTitle("实体")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAdd = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .semibold))
+                    Button { showAdd = true } label: {
+                        Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
                     }
                 }
             }
         }
-        .sheet(isPresented: $showAdd) {
-            AddSheet()
-        }
-        .sheet(item: $selectedIdentity) { identity in
-            IdentitySheet(identity: identity)
-        }
-        .sheet(item: $selectedEntity) { ref in
-            EntityDetailSheet(entityID: ref.id)
-        }
+        .sheet(isPresented: $showAdd) { AddSheet() }
+        .sheet(isPresented: $showLibrary) { PlatformLibraryView() }
+        .sheet(item: $selectedPlatform) { ref in PlatformDetailSheet(platformID: ref.id) }
+        .sheet(item: $selectedAccount) { ref in AccountDetailSheet(accountID: ref.id) }
+        .sheet(item: $selectedAsset) { ref in EntityDetailSheet(entityID: ref.id) }
     }
 
     private var header: some View {
@@ -83,117 +76,210 @@ struct EntitiesView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "square.stack.3d.up")
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(AtlasColor.tertiary)
-            Text("还没有条目")
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.secondary)
-            Button {
-                showAdd = true
-            } label: {
-                Text("添加第一个")
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+    private var segmentBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["平台", "账户", "资产"].enumerated()), id: \.offset) { index, title in
+                Button {
+                    withAnimation(AtlasMotion.bounce) { segment = index }
+                } label: {
+                    Text(title)
+                        .font(.system(size: 13, weight: segment == index ? .semibold : .regular))
+                        .foregroundStyle(segment == index ? Color.white : AtlasColor.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background {
+                            if segment == index {
+                                RoundedRectangle(cornerRadius: AtlasRadius.chip, style: .continuous)
+                                    .fill(Color(hex: 0x636366))
+                                    .matchedGeometryEffect(id: "segThumb", in: segNS)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
             }
-            .atlasGlass(cornerRadius: 999, tint: AtlasColor.tint)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 60)
+        .padding(2)
+        .background(AtlasColor.fill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
-    private var identitiesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SheetHeader(title: "身份")
+    @Namespace private var segNS
+
+    // MARK: 平台
+
+    private var platformList: some View {
+        VStack(spacing: 12) {
+            Button {
+                showLibrary = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "square.grid.2x2.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AtlasColor.orange)
+                    Text("平台库 · \(PlatformPreset.all.count) 个预置")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AtlasColor.tertiary)
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 50)
+                .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(RowButtonStyle())
+            .padding(.horizontal, AtlasSpace.gutter)
+
             SheetGroup {
-                ForEach(Array(store.identities.enumerated()), id: \.element.id) { index, identity in
-                    if index > 0 { SheetDivider(inset: 60) }
+                ForEach(Array(store.platforms.enumerated()), id: \.element.id) { index, platform in
+                    if index > 0 { SheetDivider(inset: 62) }
                     Button {
-                        selectedIdentity = identity
+                        selectedPlatform = PlatformRef(id: platform.id)
                     } label: {
                         HStack(spacing: 12) {
-                            IdentityBadge(identity: identity, size: 34)
+                            PlatformTile(platform: platform, size: 38)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(identity.value)
+                                Text(platform.name)
                                     .font(AtlasFont.cell)
                                     .foregroundStyle(AtlasColor.label)
-                                    .lineLimit(1)
-                                Text("\(identity.label) · \(identity.linked.count) 个网站")
+                                Text(platform.domain.isEmpty ? platform.category : platform.domain)
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(AtlasColor.secondary)
+                                    .lineLimit(1)
                             }
                             Spacer(minLength: 8)
+                            Text("\(store.accounts(ofPlatform: platform.id).count)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(AtlasColor.secondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(AtlasColor.surface, in: Capsule())
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AtlasColor.tertiary)
                         }
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 54)
+                        .frame(minHeight: 56)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(RowButtonStyle())
                 }
             }
+            .padding(.horizontal, AtlasSpace.gutter)
+
+            if store.platforms.isEmpty {
+                empty("还没有平台", "从平台库挑，或者右上角 +")
+            }
         }
-        .padding(.horizontal, AtlasSpace.gutter)
     }
 
-    private func entitySection(_ kind: EntityKind, _ items: [Entity]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SheetHeader(title: "\(kind.title) · \(items.count)")
+    // MARK: 账户
+
+    private var accountList: some View {
+        VStack(spacing: 12) {
             SheetGroup {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, entity in
-                    if index > 0 { SheetDivider(inset: 60) }
+                ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, account in
+                    if index > 0 { SheetDivider(inset: 62) }
                     Button {
-                        selectedEntity = EntityRef(id: entity.id)
+                        selectedAccount = AccountRef(id: account.id)
                     } label: {
                         HStack(spacing: 12) {
-                            badge(for: entity)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entity.name)
+                            if let platform = store.platform(account.platformID) {
+                                PlatformTile(platform: platform, size: 38)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(store.platform(account.platformID)?.name ?? "未知平台")
                                     .font(AtlasFont.cell)
                                     .foregroundStyle(AtlasColor.label)
+                                Text(account.username.isEmpty ? account.loginMethod.title : account.username)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(AtlasColor.secondary)
                                     .lineLimit(1)
-                                if !entity.subtitle.isEmpty {
-                                    Text(entity.subtitle)
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(AtlasColor.secondary)
-                                        .lineLimit(1)
-                                }
                             }
-                            Spacer(minLength: 6)
-                            if kind.hasExpiry {
-                                StatusBadge(state: entity.expiryState)
-                            }
+                            Spacer(minLength: 8)
+                            IdentityDots(identities: store.identities(ofAccount: account))
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AtlasColor.tertiary)
                         }
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 58)
+                        .frame(minHeight: 56)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(RowButtonStyle())
                 }
             }
+            .padding(.horizontal, AtlasSpace.gutter)
+
+            if store.accounts.isEmpty {
+                empty("还没有账户", "点 + 新建，先选平台")
+            }
         }
-        .padding(.horizontal, AtlasSpace.gutter)
     }
 
-    @ViewBuilder
-    private func badge(for entity: Entity) -> some View {
-        if entity.kind == .server, let flag = entity.region.split(separator: " ").first {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(AtlasColor.surface2)
-                Text(String(flag)).font(.system(size: 18))
+    // MARK: 资产
+
+    private var assetList: some View {
+        VStack(spacing: 16) {
+            ForEach(EntityKind.allCases) { kind in
+                let items = store.assets(ofKind: kind)
+                if !items.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SheetHeader(title: "\(kind.title) · \(items.count)")
+                        SheetGroup {
+                            ForEach(Array(items.enumerated()), id: \.element.id) { index, asset in
+                                if index > 0 { SheetDivider(inset: 62) }
+                                Button {
+                                    selectedAsset = AssetRef(id: asset.id)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        EntityBadge(kind: asset.kind, size: 34)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(asset.name)
+                                                .font(AtlasFont.cell)
+                                                .foregroundStyle(AtlasColor.label)
+                                            Text(asset.subtitle.isEmpty ? (store.platform(asset.platformID)?.name ?? "") : asset.subtitle)
+                                                .font(.system(size: 12.5))
+                                                .foregroundStyle(AtlasColor.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer(minLength: 6)
+                                        StatusBadge(state: asset.expiryState)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(AtlasColor.tertiary)
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .frame(minHeight: 58)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(RowButtonStyle())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, AtlasSpace.gutter)
+                }
             }
-            .frame(width: 34, height: 34)
-        } else {
-            EntityBadge(kind: entity.kind, size: 34)
+
+            if store.assets.isEmpty {
+                empty("还没有资产", "卡片、服务器、订阅、域名都在这里")
+            }
         }
+    }
+
+    private func empty(_ title: String, _ hint: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "tray")
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(AtlasColor.tertiary)
+            Text(title)
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.secondary)
+            Text(hint)
+                .font(.system(size: 12.5))
+                .foregroundStyle(AtlasColor.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 50)
     }
 }

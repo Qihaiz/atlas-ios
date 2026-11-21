@@ -1,12 +1,11 @@
 import SwiftUI
 
-// MARK: - 实体类型
+// MARK: - 资产类型
 
 enum EntityKind: String, Codable, CaseIterable, Identifiable {
     case card
     case server
     case subscription
-    case cloudAccount
     case domain
 
     var id: String { rawValue }
@@ -16,7 +15,6 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .card: return "卡片"
         case .server: return "服务器"
         case .subscription: return "订阅"
-        case .cloudAccount: return "云账户"
         case .domain: return "域名"
         }
     }
@@ -26,7 +24,6 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .card: return "creditcard.fill"
         case .server: return "server.rack"
         case .subscription: return "arrow.triangle.2.circlepath"
-        case .cloudAccount: return "cloud.fill"
         case .domain: return "globe.asia.australia.fill"
         }
     }
@@ -36,19 +33,13 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .card: return 0xFF9F0A
         case .server: return 0xFF9900
         case .subscription: return 0xD97757
-        case .cloudAccount: return 0x5E9CFF
         case .domain: return 0x30D158
         }
     }
 
     var color: Color { Color(hex: hex) }
 
-    var hasExpiry: Bool {
-        switch self {
-        case .card, .server, .subscription, .domain: return true
-        case .cloudAccount: return false
-        }
-    }
+    var hasExpiry: Bool { true }
 
     var expiryLabel: String {
         switch self {
@@ -56,19 +47,19 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .server: return "到期日"
         case .subscription: return "下次扣款"
         case .domain: return "到期日"
-        case .cloudAccount: return "创建日期"
         }
     }
 }
 
-/// 「新增」里能选的类型：邮箱 / 手机号 也在其中
+/// 「新增」里能选的类型
 enum NewKind: String, CaseIterable, Identifiable {
     case email
     case phone
+    case platform
+    case account
     case card
     case server
     case subscription
-    case cloudAccount
     case domain
 
     var id: String { rawValue }
@@ -77,7 +68,12 @@ enum NewKind: String, CaseIterable, Identifiable {
         switch self {
         case .email: return "邮箱"
         case .phone: return "手机号"
-        default: return entityKind?.title ?? ""
+        case .platform: return "平台"
+        case .account: return "账户"
+        case .card: return "卡片"
+        case .server: return "服务器"
+        case .subscription: return "订阅"
+        case .domain: return "域名"
         }
     }
 
@@ -85,6 +81,8 @@ enum NewKind: String, CaseIterable, Identifiable {
         switch self {
         case .email: return "envelope.fill"
         case .phone: return "simcard.fill"
+        case .platform: return "square.grid.2x2.fill"
+        case .account: return "person.crop.circle.fill"
         default: return entityKind?.symbol ?? "square"
         }
     }
@@ -93,23 +91,24 @@ enum NewKind: String, CaseIterable, Identifiable {
         switch self {
         case .email: return 0x0A84FF
         case .phone: return 0x30D158
+        case .platform: return 0xFF9F0A
+        case .account: return 0x30D158
         default: return entityKind?.hex ?? 0x8E8E93
         }
     }
 
     var entityKind: EntityKind? {
         switch self {
-        case .email, .phone: return nil
         case .card: return .card
         case .server: return .server
         case .subscription: return .subscription
-        case .cloudAccount: return .cloudAccount
         case .domain: return .domain
+        default: return nil
         }
     }
 }
 
-// MARK: - 节点（服务器的子项）
+// MARK: - 节点
 
 struct ProxyNode: Identifiable, Codable, Hashable {
     var id: UUID = UUID()
@@ -119,8 +118,6 @@ struct ProxyNode: Identifiable, Codable, Hashable {
 
     static let protocols = ["vless", "vmess", "trojan", "hysteria2", "shadowsocks", "wireguard"]
 }
-
-// MARK: - 实体
 
 enum EntityStatus: String, Codable, CaseIterable, Identifiable {
     case active
@@ -138,7 +135,18 @@ enum EntityStatus: String, Codable, CaseIterable, Identifiable {
         case .closed: return "已注销"
         }
     }
+
+    var color: Color {
+        switch self {
+        case .active: return AtlasColor.green
+        case .idle: return AtlasColor.secondary
+        case .frozen: return AtlasColor.orange
+        case .closed: return AtlasColor.danger
+        }
+    }
 }
+
+// MARK: - 资产
 
 struct Entity: Identifiable, Codable, Hashable {
     var id: UUID = UUID()
@@ -148,62 +156,44 @@ struct Entity: Identifiable, Codable, Hashable {
     var createdAt: Date = Date()
     var status: EntityStatus = .active
 
-    // 通用
     var expiry: Date?
-    var expiryEnabled: Bool = false
+    var expiryEnabled: Bool = true
 
-    // 卡片 / 服务器 / 域名 / 云账户
-    var platform: String = ""      // 发卡平台 / 云厂商 / 注册商
-    var brand: String = ""         // 卡组织 / 实例类型
+    var platformID: UUID?
+    var accountID: UUID?
+
+    var brand: String = ""       // 卡组织 / 实例类型
     var last4: String = ""
-    var spec: String = ""          // 配置
-    var region: String = ""        // "🇯🇵 东京"
+    var spec: String = ""        // 配置
+    var region: String = ""      // "🇯🇵 东京"
 
-    // 订阅
     var amount: String = ""
     var currency: String = "USD"
     var cycle: String = "每月"
     var autoRenew: Bool = true
-    var serviceName: String = ""
-    var cardEntityID: UUID?
+    var cardAssetID: UUID?
 
-    // 服务器 / 云账户
-    var accountIdentityID: UUID?
-    var cloudAccountID: UUID?
-
-    // 服务器节点
     var nodes: [ProxyNode] = []
 
     init(kind: EntityKind) {
         self.kind = kind
-        self.expiryEnabled = kind.hasExpiry
     }
-
-    // MARK: 展示
 
     var subtitle: String {
         switch kind {
         case .card:
             var parts: [String] = []
-            if !platform.isEmpty { parts.append(platform) }
-            if !brand.isEmpty, !last4.isEmpty { parts.append("\(brand) \(last4)") }
-            else if !last4.isEmpty { parts.append("•••• \(last4)") }
-            return parts.joined(separator: " · ")
-        case .server:
-            var parts: [String] = []
-            if !region.isEmpty { parts.append(region) }
             if !brand.isEmpty { parts.append(brand) }
-            if !spec.isEmpty { parts.append(spec) }
-            return parts.joined(separator: " · ")
+            if !last4.isEmpty { parts.append("•••• " + last4) }
+            return parts.joined(separator: " ")
+        case .server:
+            return [region, brand, spec].filter { !$0.isEmpty }.joined(separator: " · ")
         case .subscription:
             var parts: [String] = []
             if !amount.isEmpty { parts.append("\(currency) \(amount) / \(cycle)") }
-            if !serviceName.isEmpty { parts.append(serviceName) }
             return parts.joined(separator: " · ")
-        case .cloudAccount:
-            return [platform, region].filter { !$0.isEmpty }.joined(separator: " · ")
         case .domain:
-            return [platform, region].filter { !$0.isEmpty }.joined(separator: " · ")
+            return [region].filter { !$0.isEmpty }.joined(separator: " · ")
         }
     }
 
@@ -263,9 +253,9 @@ enum ExpiryState {
     var color: Color {
         switch self {
         case .none, .healthy: return AtlasColor.secondary
-        case .soon: return Color(hex: 0xFFD60A)
-        case .urgent: return Color(hex: 0xFF9F0A)
-        case .overdue: return Color(hex: 0xFF453A)
+        case .soon: return AtlasColor.amber
+        case .urgent: return AtlasColor.orange
+        case .overdue: return AtlasColor.danger
         }
     }
 }
@@ -310,4 +300,3 @@ struct RegionOption: Identifiable, Hashable {
         RegionOption(flag: "🇿🇦", name: "约翰内斯堡")
     ]
 }
-

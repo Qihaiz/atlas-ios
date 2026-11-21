@@ -1,85 +1,49 @@
 import SwiftUI
 
-/// 关系图。
-/// - 默认：左列全部身份、右列全部 App（App **按名称排序，不按归属**，所以连线是交织的）
-/// - 点身份：其他身份与无关 App 隐藏，该身份平滑移到第一位，它的 App 一起上移
-/// - 点 App：该 App 移到左侧第一位，它的身份对向移到右列
-/// 所有节点在同一个坐标系里，切换焦点时位置变化由 SwiftUI 平滑补间，
-/// 位移路径额外叠加一条正弦"弓形"，让移动不是直线。
 struct ThreadsView: View {
     @EnvironmentObject private var store: Store
 
-    @State private var focus: Focus = .none
+    @State private var mode = 0        // 0 配对 / 1 邻居 / 2 体检
+    @State private var pairing = 0     // 0 身份·账户 / 1 账户·平台 / 2 平台·资产
+    @State private var selected: String?
+    @State private var neighborRoot: String?
     @State private var phase: Double = 1
+
     @State private var detailIdentity: Identity?
-    @State private var detailApp: LinkedApp?
+    @State private var detailAccount: AccountRef?
+    @State private var detailPlatform: PlatformRef?
+    @State private var detailAsset: AssetRef?
 
-    enum Focus: Equatable {
-        case none
-        case identity(UUID)
-        case app(String)
-    }
+    private struct AccountRef: Identifiable { let id: UUID }
+    private struct PlatformRef: Identifiable { let id: UUID }
+    private struct AssetRef: Identifiable { let id: UUID }
 
-    private enum NodeKind: Equatable {
-        case identity(Identity)
-        case app(AppNode)
+    // MARK: 数据
 
-        var id: String {
-            switch self {
-            case .identity(let value): return "id-" + value.id.uuidString
-            case .app(let value): return "app-" + value.name
-            }
-        }
-    }
-
-    private struct PositionedNode: Identifiable {
-        let kind: NodeKind
-        let point: CGPoint
-        let width: CGFloat
-        var id: String { kind.id }
-    }
-
-    private struct Link: Identifiable {
-        let id: String
-        let from: CGPoint
-        let to: CGPoint
-        let color: Color
-    }
-
-    private var appNodes: [AppNode] {
-        store.appNodes.sorted {
-            $0.name.localizedStandardCompare($1.name) == .orderedAscending
-        }
-    }
-
-    private var summary: String {
-        let multi = appNodes.filter { $0.identities.count > 1 }.count
-        var text = "\(store.identities.count) 个身份，\(appNodes.count) 个网站与 App"
-        if multi > 0 { text += "，\(multi) 个绑了不止一个" }
-        return text
+    private var pairTitle: String {
+        ["身份 · 账户", "账户 · 平台", "平台 · 资产"][pairing]
     }
 
     var body: some View {
         ZStack(alignment: .top) {
             AtlasColor.bg.ignoresSafeArea()
-            GlowBackground(color: focusColor ?? AtlasColor.tint)
+            GlowBackground(color: AtlasColor.tint)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("关系")
-                            .font(AtlasFont.display)
-                            .tracking(-0.85)
-                            .foregroundStyle(AtlasColor.label)
-                        Text(summary)
-                            .font(.system(size: 15))
-                            .foregroundStyle(AtlasColor.secondary)
-                    }
-                    .padding(.horizontal, AtlasSpace.gutter)
-                    .padding(.top, 10)
+                    header
 
-                    canvas
-                        .padding(.horizontal, 12)
+                    modeBar
+
+                    switch mode {
+                    case 0:
+                        pairBar
+                        pairCanvas
+                    case 1:
+                        neighborList
+                    default:
+                        healthPanel
+                    }
 
                     Text(hint)
                         .font(.footnote)
@@ -90,242 +54,220 @@ struct ThreadsView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .onChange(of: focus) { _, _ in
-            phase = 0
-            DispatchQueue.main.async {
-                withAnimation(.easeInOut(duration: 0.55)) { phase = 1 }
+        .onChange(of: mode) { _, _ in
+            selected = nil
+            replay()
+        }
+        .onChange(of: pairing) { _, _ in
+            selected = nil
+            replay()
+        }
+        .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
+        .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
+        .sheet(item: $detailPlatform) { PlatformDetailSheet(platformID: $0.id) }
+        .sheet(item: $detailAsset) { EntityDetailSheet(entityID: $0.id) }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("关系")
+                .font(AtlasFont.display)
+                .tracking(-0.7)
+                .foregroundStyle(AtlasColor.label)
+            Text("\(store.identities.count) 身份 · \(store.accounts.count) 账户 · \(store.platforms.count) 平台 · \(store.assets.count) 资产")
+                .font(.system(size: 13))
+                .foregroundStyle(AtlasColor.secondary)
+        }
+        .padding(.horizontal, AtlasSpace.gutter)
+        .padding(.top, 10)
+    }
+
+    private var modeBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["配对", "邻居", "体检"].enumerated()), id: \.offset) { index, title in
+                Button {
+                    withAnimation(AtlasMotion.bounce) { mode = index }
+                } label: {
+                    Text(title)
+                        .font(.system(size: 13, weight: mode == index ? .semibold : .regular))
+                        .foregroundStyle(mode == index ? Color.white : AtlasColor.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background {
+                            if mode == index {
+                                RoundedRectangle(cornerRadius: AtlasRadius.chip, style: .continuous)
+                                    .fill(Color(hex: 0x636366))
+                                    .matchedGeometryEffect(id: "modeThumb", in: modeNS)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
             }
         }
-        .sheet(item: $detailIdentity) { identity in
-            IdentitySheet(identity: identity)
+        .padding(2)
+        .background(AtlasColor.fill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .padding(.horizontal, AtlasSpace.gutter)
+    }
+
+    @Namespace private var modeNS
+
+    private var pairBar: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<3, id: \.self) { index in
+                Button {
+                    withAnimation(AtlasMotion.quick) { pairing = index }
+                } label: {
+                    Text(["身份·账户", "账户·平台", "平台·资产"][index])
+                        .font(.system(size: 12, weight: pairing == index ? .semibold : .regular))
+                        .foregroundStyle(pairing == index ? Color.black : AtlasColor.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            pairing == index ? Color.white : AtlasColor.surface2,
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .sheet(item: $detailApp) { app in
-            AppDetailSheet(app: app, owner: store.identities(boundTo: app.name).first?.label ?? "")
-        }
+        .padding(.horizontal, AtlasSpace.gutter)
     }
 
     private var hint: String {
-        switch focus {
-        case .none: return "点一个身份或网站，只看它连着的；再点一次打开详情。"
-        case .identity: return "再点一次这张卡打开详情，点空白处返回。"
-        case .app: return "再点一次打开详情，点空白处返回。"
+        switch mode {
+        case 0: return "点一个节点只看它连着的；再点一次打开详情。"
+        case 1: return "选一个节点，看它牵出的所有关系。"
+        default: return "这里看的是结构本身：谁连得最多、谁一丢就连带一片。"
         }
     }
 
-    private var focusColor: Color? {
-        switch focus {
-        case .none:
-            return nil
-        case .identity(let id):
-            return store.identities.first { $0.id == id }?.skin.color
-        case .app(let name):
-            return appNodes.first { $0.name == name }?.color
+    private func replay() {
+        phase = 0
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: 0.55)) { phase = 1 }
         }
     }
 
-    // MARK: - 画布
+    // MARK: - 配对画布
 
-    private var canvas: some View {
-        GeometryReader { geo in
-            let layout = makeLayout(in: geo.size)
+    private struct PairEdge: Identifiable {
+        let id: String
+        let from: String
+        let to: String
+        let color: Color
+    }
+
+    private var pairData: (left: [GraphNode], right: [GraphNode], edges: [PairEdge]) {
+        var left: [GraphNode] = []
+        var right: [GraphNode] = []
+        var edges: [PairEdge] = []
+
+        switch pairing {
+        case 0:
+            left = store.identities.map { .identity($0) }
+            right = store.accounts.map { .account($0) }
+            for account in store.accounts {
+                for identityID in account.identityIDs {
+                    guard let identity = store.identity(identityID) else { continue }
+                    edges.append(PairEdge(
+                        id: "id-\(identity.id)-ac-\(account.id)",
+                        from: "id-" + identity.id.uuidString,
+                        to: "ac-" + account.id.uuidString,
+                        color: identity.skin.color
+                    ))
+                }
+            }
+        case 1:
+            left = store.accounts.map { .account($0) }
+            right = store.platforms.map { .platform($0) }
+            for account in store.accounts {
+                guard let platform = store.platform(account.platformID) else { continue }
+                edges.append(PairEdge(
+                    id: "ac-\(account.id)-pf-\(platform.id)",
+                    from: "ac-" + account.id.uuidString,
+                    to: "pf-" + platform.id.uuidString,
+                    color: platform.color
+                ))
+            }
+        default:
+            left = store.platforms.map { .platform($0) }
+            right = store.assets.map { .asset($0) }
+            for asset in store.assets {
+                guard let platform = store.platform(asset.platformID) else { continue }
+                edges.append(PairEdge(
+                    id: "pf-\(platform.id)-as-\(asset.id)",
+                    from: "pf-" + platform.id.uuidString,
+                    to: "as-" + asset.id.uuidString,
+                    color: platform.color
+                ))
+            }
+        }
+        return (left, right, edges)
+    }
+
+    private var pairCanvas: some View {
+        let data = pairData
+        let rowCount = max(data.left.count, data.right.count)
+        let height = max(CGFloat(rowCount) * 56 + 40, 240)
+
+        return GeometryReader { geo in
+            let width = geo.size.width
+            let leftW = width * 0.42
+            let rightW = width * 0.46
+            let leftCX = width * 0.21
+            let rightCX = width - rightW / 2
+
+            let leftYs = distribute(count: data.left.count, height: height, inset: 32)
+            let rightYs = distribute(count: data.right.count, height: height, inset: 28)
+            let leftIndex = Dictionary(uniqueKeysWithValues: data.left.enumerated().map { ($0.element.id, $0.offset) })
+            let rightIndex = Dictionary(uniqueKeysWithValues: data.right.enumerated().map { ($0.element.id, $0.offset) })
 
             ZStack(alignment: .topLeading) {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        withAnimation(AtlasMotion.cover) { focus = .none }
+                        withAnimation(AtlasMotion.quick) { selected = nil }
                     }
 
-                ForEach(layout.links) { link in
-                    Path { path in
-                        let mid = (link.from.x + link.to.x) / 2
-                        path.move(to: link.from)
-                        path.addCurve(
-                            to: link.to,
-                            control1: CGPoint(x: mid, y: link.from.y),
-                            control2: CGPoint(x: mid, y: link.to.y)
-                        )
-                    }
-                    .stroke(link.color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .transition(.opacity)
-                }
+                ForEach(data.edges) { edge in
+                    if let li = leftIndex[edge.from], let ri = rightIndex[edge.to] {
+                        let y1 = y(leftYs, li)
+                        let y2 = y(rightYs, ri)
+                        let x1 = leftCX + leftW / 2 + 3
+                        let x2 = rightCX - rightW / 2 - 3
+                        let mid = (x1 + x2) / 2
 
-                ForEach(layout.nodes) { item in
-                    nodeView(item, height: geo.size.height)
-                        .position(item.point)
+                        Path { path in
+                            path.move(to: CGPoint(x: x1, y: y1))
+                            path.addCurve(
+                                to: CGPoint(x: x2, y: y2),
+                                control1: CGPoint(x: mid, y: y1),
+                                control2: CGPoint(x: mid, y: y2)
+                            )
+                        }
+                        .trim(from: 0, to: phase)
+                        .stroke(edge.color.opacity(edgeOpacity(edge)), style: StrokeStyle(lineWidth: lineWidth(edge), lineCap: .round))
                         .transition(.opacity)
+                    }
+                }
+
+                ForEach(Array(data.left.enumerated()), id: \.element.id) { index, node in
+                    nodeView(node, width: leftW, column: 0)
+                        .position(x: leftCX, y: y(leftYs, index))
+                        .opacity(nodeOpacity(node.id, side: 0))
+                }
+
+                ForEach(Array(data.right.enumerated()), id: \.element.id) { index, node in
+                    nodeView(node, width: rightW, column: 1)
+                        .position(x: rightCX, y: y(rightYs, index))
+                        .opacity(nodeOpacity(node.id, side: 1))
                 }
             }
-            .animation(AtlasMotion.cover, value: focus)
+            .animation(AtlasMotion.cover, value: pairing)
+            .animation(AtlasMotion.quick, value: selected)
         }
-        .frame(height: canvasHeight)
-    }
-
-    @ViewBuilder
-    private func nodeView(_ item: PositionedNode, height: CGFloat) -> some View {
-        switch item.kind {
-        case .identity(let identity):
-            Button {
-                tapIdentity(identity)
-            } label: {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(identity.skin.color)
-                        .frame(width: 8, height: 8)
-                    Text(identity.label)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(AtlasColor.label)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12)
-                .frame(width: item.width, height: 44)
-                .background(
-                    identity.skin.color.opacity(isFocused(identity) ? 0.26 : 0.14),
-                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(
-                            identity.skin.color.opacity(isFocused(identity) ? 0.95 : 0.34),
-                            lineWidth: isFocused(identity) ? 1.4 : 0.5
-                        )
-                }
-            }
-            .buttonStyle(.plain)
-            .modifier(BowMove(phase: phase, vector: bow(for: identity.id)))
-
-        case .app(let node):
-            Button {
-                tapApp(node)
-            } label: {
-                HStack(spacing: 9) {
-                    AppTile(name: node.name, domain: node.domain, hex: node.hex, size: 26)
-                    Text(node.name)
-                        .font(.system(size: 13))
-                        .foregroundStyle(AtlasColor.label)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 8)
-                .frame(width: item.width, height: 40)
-                .background(
-                    AtlasColor.surface,
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(node.color.opacity(isFocused(node) ? 0.9 : 0), lineWidth: 1.2)
-                }
-            }
-            .buttonStyle(.plain)
-            .modifier(BowMove(phase: phase, vector: bow(for: node.name)))
-        }
-    }
-
-    // MARK: - 布局
-
-    private func makeLayout(in size: CGSize) -> (nodes: [PositionedNode], links: [Link]) {
-        let leftWidth = size.width * 0.40
-        let rightWidth = size.width * 0.42
-        let leftCenterX = leftWidth / 2
-        let rightCenterX = size.width - rightWidth / 2
-
-        var leftItems: [NodeKind] = []
-        var rightItems: [NodeKind] = []
-
-        switch focus {
-        case .none:
-            leftItems = store.identities.map { .identity($0) }
-            rightItems = appNodes.map { .app($0) }
-
-        case .identity(let id):
-            guard let identity = store.identities.first(where: { $0.id == id }) else {
-                return ([], [])
-            }
-            let mine = appNodes.filter { node in
-                node.identities.contains { $0.id == identity.id }
-            }
-            leftItems = [.identity(identity)]
-            rightItems = mine.map { .app($0) }
-
-        case .app(let name):
-            guard let node = appNodes.first(where: { $0.name == name }) else {
-                return ([], [])
-            }
-            leftItems = [.app(node)]
-            rightItems = node.identities.map { .identity($0) }
-        }
-
-        let leftYs = distribute(count: leftItems.count, height: canvasHeight, inset: 40)
-        let rightYs = distribute(count: rightItems.count, height: canvasHeight, inset: 34)
-
-        var nodes: [PositionedNode] = []
-        for (index, item) in leftItems.enumerated() {
-            nodes.append(PositionedNode(
-                kind: item,
-                point: CGPoint(x: leftCenterX, y: y(leftYs, index)),
-                width: leftWidth
-            ))
-        }
-        for (index, item) in rightItems.enumerated() {
-            nodes.append(PositionedNode(
-                kind: item,
-                point: CGPoint(x: rightCenterX, y: y(rightYs, index)),
-                width: rightWidth
-            ))
-        }
-
-        var links: [Link] = []
-        let startX = leftCenterX + leftWidth / 2 + 6
-        let endX = rightCenterX - rightWidth / 2 - 6
-
-        for (rightIndex, rightItem) in rightItems.enumerated() {
-            guard case .app(let app) = rightItem else { continue }
-            let endY = y(rightYs, rightIndex)
-            for identity in app.identities {
-                guard let leftIndex = leftItems.firstIndex(where: {
-                    if case .identity(let candidate) = $0 { return candidate.id == identity.id }
-                    return false
-                }) else { continue }
-                links.append(Link(
-                    id: "\(identity.id)-\(app.name)",
-                    from: CGPoint(x: startX, y: y(leftYs, leftIndex)),
-                    to: CGPoint(x: endX, y: endY),
-                    color: identity.skin.color.opacity(0.55)
-                ))
-            }
-        }
-
-        if case .app(let appName) = focus,
-           let node = appNodes.first(where: { $0.name == appName }) {
-            for (index, identity) in node.identities.enumerated() {
-                links.append(Link(
-                    id: "\(appName)-\(identity.id)",
-                    from: CGPoint(x: startX, y: y(leftYs, 0)),
-                    to: CGPoint(x: endX, y: y(rightYs, index)),
-                    color: identity.skin.color.opacity(0.7)
-                ))
-            }
-        }
-
-        return (nodes, links)
-    }
-
-
-    private var canvasHeight: CGFloat {
-        let count: Int
-        switch focus {
-        case .none:
-            count = max(store.identities.count, appNodes.count)
-        case .identity(let id):
-            count = max(1, appNodes.filter { node in
-                node.identities.contains { $0.id == id }
-            }.count)
-        case .app(let name):
-            count = max(1, appNodes.first { $0.name == name }?.identities.count ?? 1)
-        }
-        return max(CGFloat(count) * 58 + 40, 260)
+        .frame(height: height)
+        .padding(.horizontal, 10)
     }
 
     private func distribute(count: Int, height: CGFloat, inset: CGFloat) -> [CGFloat] {
@@ -340,51 +282,355 @@ struct ThreadsView: View {
         values.indices.contains(index) ? values[index] : 0
     }
 
-    private func bow(for key: Any) -> CGSize {
-        // 由 id 派生一个稳定的伪随机弓形方向，让每次移动的弧线都不一样
+    private func edgeOpacity(_ edge: PairEdge) -> Double {
+        guard let selected else { return 0.55 }
+        return (edge.from == selected || edge.to == selected) ? 0.95 : 0.05
+    }
+
+    private func lineWidth(_ edge: PairEdge) -> CGFloat {
+        guard let selected else { return 1.3 }
+        return (edge.from == selected || edge.to == selected) ? 1.9 : 1.0
+    }
+
+    private func nodeOpacity(_ id: String, side: Int) -> Double {
+        guard let selected else { return 1 }
+        if id == selected { return 1 }
+        let data = pairData
+        return data.edges.contains(where: { $0.from == selected && $0.to == id || $0.to == selected && $0.from == id }) ? 1 : 0.22
+    }
+
+    @ViewBuilder
+    private func nodeView(_ node: GraphNode, width: CGFloat, column: Int) -> some View {
+        Button {
+            tap(node)
+        } label: {
+            switch node {
+            case .identity(let identity):
+                HStack(spacing: 7) {
+                    Circle().fill(identity.skin.color).frame(width: 7, height: 7)
+                    Text(identity.label.isEmpty ? identity.value : identity.label)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .frame(width: width, height: 42)
+                .background(
+                    identity.skin.color.opacity(selected == node.id ? 0.26 : 0.14),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(identity.skin.color.opacity(selected == node.id ? 0.95 : 0.32), lineWidth: selected == node.id ? 1.4 : 0.5)
+                }
+
+            case .account(let account):
+                HStack(spacing: 7) {
+                    if let platform = store.platform(account.platformID) {
+                        PlatformTile(platform: platform, size: 24)
+                    }
+                    Text(account.username.isEmpty ? account.loginMethod.short : account.username)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 7)
+                .frame(width: width, height: 40)
+                .background(AtlasColor.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color(hex: 0x30D158).opacity(selected == node.id ? 0.9 : 0), lineWidth: 1.2)
+                }
+
+            case .platform(let platform):
+                HStack(spacing: 7) {
+                    PlatformTile(platform: platform, size: 24)
+                    Text(platform.name)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 7)
+                .frame(width: width, height: 40)
+                .background(AtlasColor.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color(hex: 0xFF9F0A).opacity(selected == node.id ? 0.9 : 0), lineWidth: 1.2)
+                }
+
+            case .asset(let asset):
+                HStack(spacing: 7) {
+                    EntityBadge(kind: asset.kind, size: 24)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(asset.name)
+                            .font(.system(size: 12))
+                            .foregroundStyle(AtlasColor.label)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    StatusBadge(state: asset.expiryState)
+                }
+                .padding(.horizontal, 7)
+                .frame(width: width, height: 42)
+                .background(AtlasColor.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color(hex: 0xBF5AF2).opacity(selected == node.id ? 0.9 : 0), lineWidth: 1.2)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .modifier(BowMove(phase: phase, vector: bow(for: node.id)))
+    }
+
+    private func bow(for key: String) -> CGSize {
         var hasher = Hasher()
-        hasher.combine(String(describing: key))
+        hasher.combine(key)
         let value = abs(hasher.finalize())
-        let dx = CGFloat((value % 41) - 20)
-        let dy = CGFloat(((value / 41) % 41) - 20)
+        let dx = CGFloat((value % 31) - 15)
+        let dy = CGFloat(((value / 31) % 31) - 15)
         return CGSize(width: dx, height: dy)
     }
 
-    // MARK: - 交互
-
-    private func isFocused(_ identity: Identity) -> Bool {
-        if case .identity(let id) = focus { return id == identity.id }
-        return false
-    }
-
-    private func isFocused(_ node: AppNode) -> Bool {
-        if case .app(let name) = focus { return name == node.name }
-        return false
-    }
-
-    private func tapIdentity(_ identity: Identity) {
-        if case .identity(let id) = focus, id == identity.id {
-            detailIdentity = identity
+    private func tap(_ node: GraphNode) {
+        if selected == node.id {
+            switch node {
+            case .identity(let value): detailIdentity = value
+            case .account(let value): detailAccount = AccountRef(id: value.id)
+            case .platform(let value): detailPlatform = PlatformRef(id: value.id)
+            case .asset(let value): detailAsset = AssetRef(id: value.id)
+            }
         } else {
-            withAnimation(AtlasMotion.cover) { focus = .identity(identity.id) }
+            withAnimation(AtlasMotion.quick) { selected = node.id }
+            neighborRoot = node.id
         }
     }
 
-    private func tapApp(_ node: AppNode) {
-        if case .app(let name) = focus, name == node.name {
-            detailApp = LinkedApp(
-                name: node.name,
-                domain: node.domain,
-                hex: node.hex,
-                category: node.category
-            )
-        } else {
-            withAnimation(AtlasMotion.cover) { focus = .app(node.name) }
+    // MARK: - 邻居
+
+    private var neighborRootNode: GraphNode? {
+        guard let neighborRoot else { return store.identities.first.map { .identity($0) } }
+        if let identity = store.identities.first(where: { "id-" + $0.id.uuidString == neighborRoot }) {
+            return .identity(identity)
         }
+        if let account = store.accounts.first(where: { "ac-" + $0.id.uuidString == neighborRoot }) {
+            return .account(account)
+        }
+        if let platform = store.platforms.first(where: { "pf-" + $0.id.uuidString == neighborRoot }) {
+            return .platform(platform)
+        }
+        if let asset = store.assets.first(where: { "as-" + $0.id.uuidString == neighborRoot }) {
+            return .asset(asset)
+        }
+        return store.identities.first.map { .identity($0) }
+    }
+
+    private var neighborList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let root = neighborRootNode {
+                SheetGroup {
+                    HStack(spacing: 10) {
+                        LayerTag(node: root)
+                        Text(name(of: root))
+                            .font(AtlasFont.cell)
+                            .foregroundStyle(AtlasColor.label)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 50)
+                }
+                .padding(.horizontal, AtlasSpace.gutter)
+
+                ForEach(neighbors(of: root), id: \.0.id) { node, relation in
+                    HStack(spacing: 10) {
+                        LayerTag(node: node)
+                        Text(name(of: node))
+                            .font(.system(size: 14))
+                            .foregroundStyle(AtlasColor.label)
+                        Spacer(minLength: 6)
+                        Text(relation)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(AtlasColor.secondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 46)
+                    .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, AtlasSpace.gutter)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+        }
+    }
+
+    private func neighbors(of node: GraphNode) -> [(GraphNode, String)] {
+        var result: [(GraphNode, String)] = []
+        switch node {
+        case .identity(let identity):
+            for account in store.accounts(ofIdentity: identity.id) {
+                result.append((.account(account), "账户"))
+                if let platform = store.platform(account.platformID) {
+                    result.append((.platform(platform), "在 \(platform.name)"))
+                }
+            }
+        case .account(let account):
+            for identity in store.identities(ofAccount: account) {
+                result.append((.identity(identity), "绑定"))
+            }
+            if let platform = store.platform(account.platformID) {
+                result.append((.platform(platform), "平台"))
+            }
+            for asset in store.assets(ofAccount: account.id) {
+                result.append((.asset(asset), "资产"))
+            }
+        case .platform(let platform):
+            for account in store.accounts(ofPlatform: platform.id) {
+                result.append((.account(account), "账户"))
+            }
+            for asset in store.assets(ofPlatform: platform.id) {
+                result.append((.asset(asset), "资产"))
+            }
+        case .asset(let asset):
+            if let platform = store.platform(asset.platformID) {
+                result.append((.platform(platform), "平台"))
+            }
+            if let account = store.account(asset.accountID) {
+                result.append((.account(account), "账户"))
+            }
+            if let card = store.asset(asset.cardAssetID) {
+                result.append((.asset(card), "扣款卡"))
+            }
+        }
+        return result
+    }
+
+    private func name(of node: GraphNode) -> String {
+        switch node {
+        case .identity(let value): return value.label.isEmpty ? value.value : value.label
+        case .account(let value): return value.username.isEmpty ? "未命名账户" : value.username
+        case .platform(let value): return value.name
+        case .asset(let value): return value.name
+        }
+    }
+
+    // MARK: - 体检
+
+    private var healthPanel: some View {
+        let health = store.health
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                statCard("平台", "\(health.platformCount)", AtlasColor.orange)
+                statCard("账户", "\(health.accountCount)", AtlasColor.green)
+            }
+            .padding(.horizontal, AtlasSpace.gutter)
+            HStack(spacing: 10) {
+                statCard("资产", "\(health.assetCount)", Color(hex: 0xBF5AF2))
+                statCard("身份", "\(health.identityCount)", AtlasColor.tint)
+            }
+            .padding(.horizontal, AtlasSpace.gutter)
+
+            if health.monthlyCost > 0 {
+                HStack {
+                    Text("每月固定支出")
+                        .font(.system(size: 13))
+                        .foregroundStyle(AtlasColor.secondary)
+                    Spacer()
+                    Text(String(format: "≈ %.1f", health.monthlyCost))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AtlasColor.label)
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 50)
+                .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.horizontal, AtlasSpace.gutter)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                SheetHeader(title: "连得最多的平台")
+                SheetGroup {
+                    ForEach(Array(health.topPlatforms.enumerated()), id: \.offset) { index, item in
+                        if index > 0 { SheetDivider(inset: 56) }
+                        HStack(spacing: 10) {
+                            PlatformTile(platform: item.0, size: 28)
+                            Text(item.0.name)
+                                .font(.system(size: 14))
+                                .foregroundStyle(AtlasColor.label)
+                            Spacer()
+                            Text("\(item.1)")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(AtlasColor.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 46)
+                    }
+                }
+                .padding(.horizontal, AtlasSpace.gutter)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                SheetHeader(title: "单点故障身份")
+                SheetGroup {
+                    ForEach(Array(health.singlePointIdentities.enumerated()), id: \.offset) { index, item in
+                        if index > 0 { SheetDivider(inset: 56) }
+                        HStack(spacing: 10) {
+                            IdentityBadge(identity: item.0, size: 28)
+                            Text(item.0.label.isEmpty ? item.0.value : item.0.label)
+                                .font(.system(size: 14))
+                                .foregroundStyle(AtlasColor.label)
+                            Spacer()
+                            Text("\(item.1) 个账户")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(AtlasColor.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 46)
+                    }
+                }
+                .padding(.horizontal, AtlasSpace.gutter)
+            }
+
+            HStack(spacing: 10) {
+                miniStat("未绑身份的账户", "\(health.looseAccounts)")
+                miniStat("非密码登录", "\(health.oauthAccounts)")
+            }
+            .padding(.horizontal, AtlasSpace.gutter)
+        }
+    }
+
+    private func statCard(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value)
+                .font(.system(size: 26, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(color)
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(AtlasColor.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func miniStat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(AtlasColor.label)
+            Text(title)
+                .font(.system(size: 11.5))
+                .foregroundStyle(AtlasColor.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(AtlasColor.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
-/// 弓形位移：phase 0→1 时，先向一侧偏出再回到 0，让位移不是直线。
+/// 弓形位移
 struct BowMove: AnimatableModifier {
     var phase: Double
     let vector: CGSize
@@ -401,4 +647,3 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
-

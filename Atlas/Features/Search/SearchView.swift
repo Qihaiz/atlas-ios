@@ -5,16 +5,16 @@ struct SearchView: View {
 
     @State private var query = ""
     @FocusState private var focused: Bool
-    @State private var selectedIdentity: Identity?
-    @State private var selectedEntity: EntityRef?
-    @State private var selectedApp: LinkedApp?
-    @State private var appOwner = ""
+    @State private var detailIdentity: Identity?
+    @State private var detailAccount: AccountRef?
+    @State private var detailPlatform: PlatformRef?
+    @State private var detailAsset: AssetRef?
 
-    private struct EntityRef: Identifiable { let id: UUID }
+    private struct AccountRef: Identifiable { let id: UUID }
+    private struct PlatformRef: Identifiable { let id: UUID }
+    private struct AssetRef: Identifiable { let id: UUID }
 
-    private var results: Store.SearchResults {
-        store.search(query)
-    }
+    private var results: Store.SearchResults { store.search(query) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -43,9 +43,10 @@ struct SearchView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .sheet(item: $selectedIdentity) { IdentitySheet(identity: $0) }
-        .sheet(item: $selectedEntity) { EntityDetailSheet(entityID: $0.id) }
-        .sheet(item: $selectedApp) { AppDetailSheet(app: $0, owner: appOwner) }
+        .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
+        .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
+        .sheet(item: $detailPlatform) { PlatformDetailSheet(platformID: $0.id) }
+        .sheet(item: $detailAsset) { EntityDetailSheet(entityID: $0.id) }
     }
 
     private var searchField: some View {
@@ -54,7 +55,7 @@ struct SearchView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(AtlasColor.secondary)
 
-            TextField("网站、邮箱、手机号、卡片…", text: $query)
+            TextField("平台、账户、邮箱、卡片…", text: $query)
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
                 .focused($focused)
@@ -92,7 +93,7 @@ struct SearchView: View {
             Text("搜索")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(AtlasColor.label)
-            Text("输入网站名看它用的哪个邮箱\n输入邮箱、号码或卡片尾号，看它关联了什么")
+            Text("输入平台名看它下面有哪些账户\n输入邮箱、号码或卡尾号，看它关联了什么")
                 .font(.system(size: 13))
                 .foregroundStyle(AtlasColor.secondary)
                 .multilineTextAlignment(.center)
@@ -117,34 +118,80 @@ struct SearchView: View {
 
     private var resultSections: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if !results.apps.isEmpty {
-                section("网站与 App", count: results.apps.count) {
-                    ForEach(Array(results.apps.enumerated()), id: \.element.id) { index, node in
-                        if index > 0 { SheetDivider(inset: 60) }
-                        Button {
-                            appOwner = node.identities.first?.label ?? ""
-                            selectedApp = LinkedApp(
-                                name: node.name,
-                                domain: node.domain,
-                                hex: node.hex,
-                                category: node.category
-                            )
-                        } label: {
+            if !results.platforms.isEmpty {
+                section("平台", results.platforms.count) {
+                    ForEach(Array(results.platforms.enumerated()), id: \.element.id) { index, platform in
+                        if index > 0 { SheetDivider(inset: 58) }
+                        Button { detailPlatform = PlatformRef(id: platform.id) } label: {
                             HStack(spacing: 12) {
-                                AppTile(name: node.name, domain: node.domain, hex: node.hex, size: 34)
+                                PlatformTile(platform: platform, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    highlight(node.name)
+                                    highlight(platform.name).font(AtlasFont.cell)
+                                    Text(platform.domain.isEmpty ? platform.category : platform.domain)
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(AtlasColor.secondary)
+                                }
+                                Spacer(minLength: 6)
+                                Text("\(store.accounts(ofPlatform: platform.id).count)")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(AtlasColor.secondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 54)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowButtonStyle())
+                    }
+                }
+            }
+
+            if !results.accounts.isEmpty {
+                section("账户", results.accounts.count) {
+                    ForEach(Array(results.accounts.enumerated()), id: \.element.id) { index, account in
+                        if index > 0 { SheetDivider(inset: 58) }
+                        Button { detailAccount = AccountRef(id: account.id) } label: {
+                            HStack(spacing: 12) {
+                                if let platform = store.platform(account.platformID) {
+                                    PlatformTile(platform: platform, size: 34)
+                                }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    highlight(account.username.isEmpty ? "未命名账户" : account.username)
                                         .font(AtlasFont.cell)
-                                    Text(node.identities.map(\.label).joined(separator: "、"))
+                                    Text(store.platform(account.platformID)?.name ?? "")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(AtlasColor.secondary)
+                                }
+                                Spacer(minLength: 6)
+                                IdentityDots(identities: store.identities(ofAccount: account))
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 54)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowButtonStyle())
+                    }
+                }
+            }
+
+            if !results.assets.isEmpty {
+                section("资产", results.assets.count) {
+                    ForEach(Array(results.assets.enumerated()), id: \.element.id) { index, asset in
+                        if index > 0 { SheetDivider(inset: 58) }
+                        Button { detailAsset = AssetRef(id: asset.id) } label: {
+                            HStack(spacing: 12) {
+                                EntityBadge(kind: asset.kind, size: 34)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    highlight(asset.name).font(AtlasFont.cell)
+                                    Text(asset.subtitle)
                                         .font(.system(size: 12.5))
                                         .foregroundStyle(AtlasColor.secondary)
                                         .lineLimit(1)
                                 }
-                                Spacer(minLength: 8)
-                                IdentityDots(identities: node.identities)
+                                Spacer(minLength: 6)
+                                StatusBadge(state: asset.expiryState)
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 56)
+                            .frame(minHeight: 54)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
@@ -153,57 +200,22 @@ struct SearchView: View {
             }
 
             if !results.identities.isEmpty {
-                section("邮箱与手机号", count: results.identities.count) {
+                section("身份", results.identities.count) {
                     ForEach(Array(results.identities.enumerated()), id: \.element.id) { index, identity in
-                        if index > 0 { SheetDivider(inset: 60) }
-                        Button {
-                            selectedIdentity = identity
-                        } label: {
+                        if index > 0 { SheetDivider(inset: 58) }
+                        Button { detailIdentity = identity } label: {
                             HStack(spacing: 12) {
                                 IdentityBadge(identity: identity, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    highlight(identity.value)
-                                        .font(AtlasFont.cell)
-                                    Text("\(identity.label) · \(identity.linked.count) 个网站")
+                                    highlight(identity.value).font(AtlasFont.cell)
+                                    Text("\(identity.label) · \(store.accounts(ofIdentity: identity.id).count) 个账户")
                                         .font(.system(size: 12.5))
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(AtlasColor.tertiary)
+                                Spacer(minLength: 6)
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 56)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(RowButtonStyle())
-                    }
-                }
-            }
-
-            if !results.entities.isEmpty {
-                section("资产", count: results.entities.count) {
-                    ForEach(Array(results.entities.enumerated()), id: \.element.id) { index, entity in
-                        if index > 0 { SheetDivider(inset: 60) }
-                        Button {
-                            selectedEntity = EntityRef(id: entity.id)
-                        } label: {
-                            HStack(spacing: 12) {
-                                EntityBadge(kind: entity.kind, size: 34)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    highlight(entity.name)
-                                        .font(AtlasFont.cell)
-                                    Text(entity.subtitle)
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(AtlasColor.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 8)
-                                StatusBadge(state: entity.expiryState)
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 56)
+                            .frame(minHeight: 54)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
@@ -215,7 +227,7 @@ struct SearchView: View {
 
     private func section<Content: View>(
         _ title: String,
-        count: Int,
+        _ count: Int,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {

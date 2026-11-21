@@ -7,22 +7,25 @@ struct EntityDetailSheet: View {
     let entityID: UUID
     @State private var showEdit = false
     @State private var confirmDelete = false
+    @State private var selectedAccount: AccountRef?
 
-    private var entity: Entity? {
-        store.entities.first { $0.id == entityID }
+    private struct AccountRef: Identifiable { let id: UUID }
+
+    private var asset: Entity? {
+        store.assets.first { $0.id == entityID }
     }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let entity {
-                    content(entity)
+                if let asset {
+                    content(asset)
                 } else {
                     Color.clear.onAppear { dismiss() }
                 }
             }
             .background(AtlasColor.bg.ignoresSafeArea())
-            .navigationTitle(entity?.name ?? "")
+            .navigationTitle(asset?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -30,15 +33,18 @@ struct EntityDetailSheet: View {
                 }
             }
             .sheet(isPresented: $showEdit) {
-                if let entity {
+                if let asset {
                     NavigationStack {
-                        EntityEditor(entity: entity, isNew: false) { showEdit = false }
+                        EntityEditor(entity: asset, isNew: false) { showEdit = false }
                     }
                 }
             }
-            .confirmationDialog("删除这个条目？", isPresented: $confirmDelete, titleVisibility: .visible) {
+            .sheet(item: $selectedAccount) { ref in
+                AccountDetailSheet(accountID: ref.id)
+            }
+            .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除", role: .destructive) {
-                    if let entity { store.delete(entity) }
+                    if let asset { store.delete(asset) }
                     dismiss()
                 }
                 Button("取消", role: .cancel) {}
@@ -50,30 +56,78 @@ struct EntityDetailSheet: View {
         .presentationBackground(AtlasColor.bg)
     }
 
-    private func content(_ entity: Entity) -> some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                header(entity).staggerIn(0)
+    private func content(_ asset: Entity) -> some View {
+        let platform = store.platform(asset.platformID)
+        let account = store.account(asset.accountID)
 
-                if !infoRows(entity).isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "资料")
-                        SheetGroup {
-                            let rows = infoRows(entity)
-                            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                                if index > 0 { SheetDivider() }
-                                ValueRow(title: row.0, value: row.1)
+        return ScrollView {
+            VStack(spacing: 20) {
+                VStack(spacing: 10) {
+                    if let platform {
+                        PlatformTile(platform: platform, size: 72)
+                            .shadow(color: platform.color.opacity(0.32), radius: 14, y: 6)
+                    } else {
+                        EntityBadge(kind: asset.kind, size: 72)
+                    }
+
+                    Text(asset.name)
+                        .font(AtlasFont.hero)
+                        .tracking(-0.5)
+                        .foregroundStyle(AtlasColor.label)
+
+                    if !asset.subtitle.isEmpty {
+                        Text(asset.subtitle)
+                            .font(.system(size: 13))
+                            .foregroundStyle(AtlasColor.secondary)
+                    }
+
+                    StatusBadge(state: asset.expiryState, showsIcon: true)
+                }
+                .padding(.top, 6)
+                .staggerIn(0)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    SheetHeader(title: "资料")
+                    SheetGroup {
+                        if let platform {
+                            ValueRow(title: "平台", value: platform.name)
+                        }
+                        if let account {
+                            SheetDivider()
+                            Button {
+                                selectedAccount = AccountRef(id: account.id)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text("账户")
+                                        .font(AtlasFont.cell)
+                                        .foregroundStyle(AtlasColor.label)
+                                    Spacer(minLength: 8)
+                                    Text(account.username.isEmpty ? "未命名" : account.username)
+                                        .font(AtlasFont.cell)
+                                        .foregroundStyle(AtlasColor.secondary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(AtlasColor.tertiary)
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: AtlasSpace.row)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(RowButtonStyle())
+                        }
+                        ForEach(Array(infoRows(asset).enumerated()), id: \.offset) { _, row in
+                            SheetDivider()
+                            ValueRow(title: row.0, value: row.1)
                         }
                     }
-                    .staggerIn(1)
                 }
+                .staggerIn(1)
 
-                if entity.kind == .server, !entity.nodes.isEmpty {
+                if asset.kind == .server, !asset.nodes.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "节点 · \(entity.nodes.count)")
+                        SheetHeader(title: "节点 · \(asset.nodes.count)")
                         SheetGroup {
-                            ForEach(Array(entity.nodes.enumerated()), id: \.element.id) { index, node in
+                            ForEach(Array(asset.nodes.enumerated()), id: \.element.id) { index, node in
                                 if index > 0 { SheetDivider() }
                                 HStack(spacing: 10) {
                                     Text(node.protocolName)
@@ -91,18 +145,18 @@ struct EntityDetailSheet: View {
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
                                 .padding(.horizontal, 16)
-                                .frame(minHeight: 50)
+                                .frame(minHeight: 48)
                             }
                         }
                     }
                     .staggerIn(2)
                 }
 
-                if !entity.note.isEmpty {
+                if !asset.note.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         SheetHeader(title: "备注")
                         SheetGroup {
-                            Text(entity.note)
+                            Text(asset.note)
                                 .font(AtlasFont.cell)
                                 .foregroundStyle(AtlasColor.label)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,8 +173,8 @@ struct EntityDetailSheet: View {
                 }
                 .staggerIn(4)
 
-                if entity.kind.hasExpiry, let date = entity.expiry {
-                    Text("\(entity.kind.expiryLabel)：\(expiryText(entity, date))")
+                if let date = asset.expiry {
+                    Text("\(asset.kind.expiryLabel)：\(asset.kind == .card ? monthYear(date) : date.formatted(date: .long, time: .omitted))")
                         .font(.system(size: 12.5))
                         .foregroundStyle(AtlasColor.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,104 +187,40 @@ struct EntityDetailSheet: View {
         .scrollIndicators(.hidden)
     }
 
-    private func header(_ entity: Entity) -> some View {
-        VStack(spacing: 10) {
-            Group {
-                if entity.kind == .server, let flag = entity.region.split(separator: " ").first {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(AtlasColor.surface2)
-                        Text(String(flag)).font(.system(size: 38))
-                    }
-                    .frame(width: 76, height: 76)
-                } else {
-                    EntityBadge(kind: entity.kind, size: 76)
-                }
-            }
-            .shadow(color: entity.kind.color.opacity(0.32), radius: 16, y: 8)
-
-            Text(entity.name)
-                .font(AtlasFont.hero)
-                .tracking(-0.6)
-                .foregroundStyle(AtlasColor.label)
-
-            if !entity.subtitle.isEmpty {
-                Text(entity.subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(AtlasColor.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            if entity.kind.hasExpiry {
-                StatusBadge(state: entity.expiryState, showsIcon: true)
-            } else {
-                Text(entity.status.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(AtlasColor.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(AtlasColor.surface, in: Capsule())
-            }
-        }
-        .padding(.top, 6)
-        .frame(maxWidth: .infinity)
+    private func monthYear(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM/yyyy"
+        return formatter.string(from: date)
     }
 
-    private func expiryText(_ entity: Entity, _ date: Date) -> String {
-        if entity.kind == .card {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "MM/yyyy"
-            return formatter.string(from: date)
-        }
-        return date.formatted(date: .long, time: .omitted)
-    }
-
-    private func infoRows(_ entity: Entity) -> [(String, String)] {
+    private func infoRows(_ asset: Entity) -> [(String, String)] {
         var rows: [(String, String)] = []
 
-        switch entity.kind {
+        switch asset.kind {
         case .card:
-            if !entity.platform.isEmpty { rows.append(("发卡平台", entity.platform)) }
-            if !entity.brand.isEmpty { rows.append(("卡组织", entity.brand)) }
-            if !entity.last4.isEmpty { rows.append(("卡号", "•••• " + entity.last4)) }
-            if !entity.amount.isEmpty { rows.append(("月费", entity.amount)) }
+            if !asset.brand.isEmpty { rows.append(("卡组织", asset.brand)) }
+            if !asset.last4.isEmpty { rows.append(("卡号", "•••• " + asset.last4)) }
+            if !asset.amount.isEmpty { rows.append(("月费", asset.amount)) }
 
         case .server:
-            if let identity = store.identities.first(where: { $0.id == entity.accountIdentityID }) {
-                rows.append(("云账户邮箱", identity.value))
-            }
-            if let account = store.entity(entity.cloudAccountID) {
-                rows.append(("云账户", account.name))
-            }
-            if !entity.region.isEmpty { rows.append(("区域", entity.region)) }
-            if !entity.brand.isEmpty { rows.append(("实例类型", entity.brand)) }
-            if !entity.spec.isEmpty { rows.append(("配置", entity.spec)) }
-            if !entity.amount.isEmpty { rows.append(("月费", entity.amount)) }
-            rows.append(("自动续费", entity.autoRenew ? "开" : "关"))
+            if !asset.region.isEmpty { rows.append(("区域", asset.region)) }
+            if !asset.brand.isEmpty { rows.append(("实例类型", asset.brand)) }
+            if !asset.spec.isEmpty { rows.append(("配置", asset.spec)) }
+            if !asset.amount.isEmpty { rows.append(("月费", asset.amount)) }
+            rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
 
         case .subscription:
-            if !entity.serviceName.isEmpty { rows.append(("服务", entity.serviceName)) }
-            if !entity.amount.isEmpty { rows.append(("金额", "\(entity.currency) \(entity.amount)")) }
-            rows.append(("周期", entity.cycle))
-            if let card = store.entity(entity.cardEntityID) {
+            if !asset.amount.isEmpty { rows.append(("金额", "\(asset.currency) \(asset.amount)")) }
+            rows.append(("周期", asset.cycle))
+            if let card = store.asset(asset.cardAssetID) {
                 rows.append(("扣款卡", card.name))
             }
-            rows.append(("自动续费", entity.autoRenew ? "开" : "关"))
-
-        case .cloudAccount:
-            if !entity.platform.isEmpty { rows.append(("厂商", entity.platform)) }
-            if !entity.region.isEmpty { rows.append(("默认区域", entity.region)) }
-            if let identity = store.identities.first(where: { $0.id == entity.accountIdentityID }) {
-                rows.append(("注册邮箱", identity.value))
-            }
+            rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
 
         case .domain:
-            if !entity.platform.isEmpty { rows.append(("注册商", entity.platform)) }
-            rows.append(("自动续费", entity.autoRenew ? "开" : "关"))
+            rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
         }
 
         return rows
     }
 }
-
-

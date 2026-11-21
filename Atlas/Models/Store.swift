@@ -4,28 +4,64 @@ import Foundation
 @MainActor
 final class Store: ObservableObject {
     @Published var identities: [Identity] = [] { didSet { scheduleSave() } }
-    @Published var entities: [Entity] = [] { didSet { scheduleSave() } }
+    @Published var platforms: [Platform] = [] { didSet { scheduleSave() } }
+    @Published var accounts: [Account] = [] { didSet { scheduleSave() } }
+    @Published var assets: [Entity] = [] { didSet { scheduleSave() } }
     @Published var tab: Int = 0
     @Published var previousTab: Int = 0
     @Published var lastBackup: Date?
 
     private var isLoading = false
     private var saveTask: Task<Void, Never>?
-    private var undoState: (identities: [Identity], entities: [Entity])?
+    private var undoState: Snapshot?
 
-    // MARK: - 生命周期
-
-    init() {
-        load()
+    struct Snapshot {
+        var identities: [Identity]
+        var platforms: [Platform]
+        var accounts: [Account]
+        var assets: [Entity]
     }
+
+    init() { load() }
 
     // MARK: - 存档
 
     struct Archive: Codable {
-        var version: Int = 1
-        var identities: [Identity]
-        var entities: [Entity]
+        var version: Int = 2
+        var identities: [Identity] = []
+        var platforms: [Platform] = []
+        var accounts: [Account] = []
+        var assets: [Entity] = []
         var lastBackup: Date?
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            version = (try? container.decodeIfPresent(Int.self, forKey: .version)) ?? 1
+            identities = (try? container.decodeIfPresent([Identity].self, forKey: .identities)) ?? []
+            platforms = (try? container.decodeIfPresent([Platform].self, forKey: .platforms)) ?? []
+            accounts = (try? container.decodeIfPresent([Account].self, forKey: .accounts)) ?? []
+            // v1 用 entities 这个名字
+            assets = (try? container.decodeIfPresent([Entity].self, forKey: .assets))
+                ?? (try? container.decodeIfPresent([Entity].self, forKey: .entities))
+                ?? []
+            lastBackup = try? container.decodeIfPresent(Date.self, forKey: .lastBackup)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case version, identities, platforms, accounts, assets, entities, lastBackup
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(2, forKey: .version)
+            try container.encode(identities, forKey: .identities)
+            try container.encode(platforms, forKey: .platforms)
+            try container.encode(accounts, forKey: .accounts)
+            try container.encode(assets, forKey: .assets)
+            try container.encodeIfPresent(lastBackup, forKey: .lastBackup)
+        }
     }
 
     static var fileURL: URL {
@@ -43,13 +79,23 @@ final class Store: ObservableObject {
         defer { isLoading = false }
 
         guard let data = try? Data(contentsOf: Self.fileURL),
-              let archive = try? JSONDecoder().decode(Archive.self, from: data) else {
-            identities = Identity.samples()
-            entities = Entity.samples()
+              var archive = try? JSONDecoder().decode(Archive.self, from: data) else {
+            let sample = Store.samples()
+            identities = sample.identities
+            platforms = sample.platforms
+            accounts = sample.accounts
+            assets = sample.assets
             return
         }
+
+        if archive.version < 2 {
+            archive = Store.migrate(archive)
+        }
+
         identities = archive.identities
-        entities = archive.entities
+        platforms = archive.platforms
+        accounts = archive.accounts
+        assets = archive.assets
         lastBackup = archive.lastBackup
     }
 
@@ -64,7 +110,12 @@ final class Store: ObservableObject {
     }
 
     func saveNow() {
-        let archive = Archive(identities: identities, entities: entities, lastBackup: lastBackup)
+        var archive = Archive()
+        archive.identities = identities
+        archive.platforms = platforms
+        archive.accounts = accounts
+        archive.assets = assets
+        archive.lastBackup = lastBackup
         guard let data = try? JSONEncoder().encode(archive) else { return }
         try? data.write(to: Self.fileURL, options: .atomic)
     }
@@ -72,164 +123,74 @@ final class Store: ObservableObject {
     // MARK: - 撤销
 
     func snapshot() {
-        undoState = (identities, entities)
+        undoState = Snapshot(identities: identities, platforms: platforms, accounts: accounts, assets: assets)
     }
 
     func undo() {
         guard let undoState else { return }
         identities = undoState.identities
-        entities = undoState.entities
+        platforms = undoState.platforms
+        accounts = undoState.accounts
+        assets = undoState.assets
         self.undoState = nil
     }
 
-    // MARK: - 身份
+    // MARK: - 查询
+
+    func platform(_ id: UUID?) -> Platform? {
+        guard let id else { return nil }
+        return platforms.first { $0.id == id }
+    }
+
+    func account(_ id: UUID?) -> Account? {
+        guard let id else { return nil }
+        return accounts.first { $0.id == id }
+    }
+
+    func asset(_ id: UUID?) -> Entity? {
+        guard let id else { return nil }
+        return assets.first { $0.id == id }
+    }
+
+    func identity(_ id: UUID?) -> Identity? {
+        guard let id else { return nil }
+        return identities.first { $0.id == id }
+    }
+
+    func accounts(ofIdentity id: UUID) -> [Account] {
+        accounts.filter { $0.identityIDs.contains(id) }
+    }
+
+    func accounts(ofPlatform id: UUID) -> [Account] {
+        accounts.filter { $0.platformID == id }
+    }
+
+    func assets(ofPlatform id: UUID) -> [Entity] {
+        assets.filter { $0.platformID == id }
+    }
+
+    func assets(ofAccount id: UUID) -> [Entity] {
+        assets.filter { $0.accountID == id }
+    }
+
+    func assets(ofKind kind: EntityKind) -> [Entity] {
+        assets.filter { $0.kind == kind }
+    }
+
+    func identities(ofAccount account: Account) -> [Identity] {
+        account.identityIDs.compactMap { identity($0) }
+    }
 
     func count(of kind: IdentityKind) -> Int {
         identities.filter { $0.kind == kind }.count
     }
 
-    var appsCount: Int {
-        identities.reduce(0) { $0 + $1.linked.count }
-    }
+    var cards: [Entity] { assets.filter { $0.kind == .card } }
 
-    func update(_ identity: Identity) {
-        if let index = identities.firstIndex(where: { $0.id == identity.id }) {
-            identities[index] = identity
-        }
-    }
+    var warningCount: Int { assets.filter { $0.expiryState.isWarning }.count }
 
-    func add(_ identity: Identity) {
-        identities.append(identity)
-    }
-
-    func deleteIdentity(_ identity: Identity) {
-        snapshot()
-        identities.removeAll { $0.id == identity.id }
-    }
-
-    func identity(for appID: UUID) -> Identity? {
-        identities.first { $0.linked.contains { $0.id == appID } }
-    }
-
-    // MARK: - App 合并视图
-
-    var appNodes: [AppNode] {
-        var order: [String] = []
-        var map: [String: AppNode] = [:]
-        for identity in identities {
-            for app in identity.linked {
-                if var existing = map[app.name] {
-                    if !existing.identities.contains(where: { $0.id == identity.id }) {
-                        existing.identities.append(identity)
-                    }
-                    map[app.name] = existing
-                } else {
-                    map[app.name] = AppNode(
-                        name: app.name,
-                        domain: app.domain,
-                        hex: app.hex,
-                        category: app.category,
-                        identities: [identity]
-                    )
-                    order.append(app.name)
-                }
-            }
-        }
-        return order.compactMap { map[$0] }
-    }
-
-    func identities(boundTo appName: String) -> [Identity] {
-        identities.filter { identity in
-            identity.linked.contains { $0.name == appName }
-        }
-    }
-
-    func bindings(of appName: String) -> Set<UUID> {
-        var result: Set<UUID> = []
-        for identity in identities where identity.linked.contains(where: { $0.name == appName }) {
-            result.insert(identity.id)
-        }
-        return result
-    }
-
-    func updateApp(
-        originalName: String,
-        name: String,
-        domain: String,
-        category: String,
-        handle: String,
-        note: String
-    ) {
-        for identityIndex in identities.indices {
-            for appIndex in identities[identityIndex].linked.indices
-            where identities[identityIndex].linked[appIndex].name == originalName {
-                identities[identityIndex].linked[appIndex].name = name
-                identities[identityIndex].linked[appIndex].domain = domain
-                identities[identityIndex].linked[appIndex].category = category
-                identities[identityIndex].linked[appIndex].handle = handle
-                identities[identityIndex].linked[appIndex].note = note
-            }
-        }
-    }
-
-    func setBinding(appName: String, template: LinkedApp, identityID: UUID, isOn: Bool) {
-        guard let index = identities.firstIndex(where: { $0.id == identityID }) else { return }
-        let already = identities[index].linked.contains { $0.name == appName }
-        if isOn, !already {
-            identities[index].linked.append(
-                LinkedApp(
-                    name: template.name,
-                    domain: template.domain,
-                    hex: template.hex,
-                    category: template.category,
-                    handle: template.handle,
-                    note: template.note
-                )
-            )
-        } else if !isOn, already {
-            identities[index].linked.removeAll { $0.name == appName }
-        }
-    }
-
-    func deleteApp(named name: String) {
-        snapshot()
-        for index in identities.indices {
-            identities[index].linked.removeAll { $0.name == name }
-        }
-    }
-
-    // MARK: - 实体
-
-    func entity(_ id: UUID?) -> Entity? {
-        guard let id else { return nil }
-        return entities.first { $0.id == id }
-    }
-
-    func entities(of kind: EntityKind) -> [Entity] {
-        entities.filter { $0.kind == kind }
-    }
-
-    func upsert(_ entity: Entity) {
-        if let index = entities.firstIndex(where: { $0.id == entity.id }) {
-            entities[index] = entity
-        } else {
-            entities.append(entity)
-        }
-    }
-
-    func delete(_ entity: Entity) {
-        snapshot()
-        entities.removeAll { $0.id == entity.id }
-    }
-
-    /// 首页 / 角标：30 天内到期或已过期的数量
-    var warningCount: Int {
-        entities.filter { $0.expiryState.isWarning }.count
-    }
-
-    /// 本周（7 天内）要扣费或到期的
     var dueThisWeek: [Entity] {
-        entities.filter {
+        assets.filter {
             switch $0.expiryState {
             case .urgent, .overdue: return true
             default: return false
@@ -238,24 +199,117 @@ final class Store: ObservableObject {
         .sorted { ($0.expiry ?? .distantFuture) < ($1.expiry ?? .distantFuture) }
     }
 
-    /// 实体里被引用最多的「云账户」选项
-    var cloudAccounts: [Entity] {
-        entities.filter { $0.kind == .cloudAccount }
+    var monthlyCost: Double {
+        assets.reduce(0) { partial, asset in
+            let value = Double(asset.amount) ?? 0
+            switch asset.kind {
+            case .subscription:
+                switch asset.cycle {
+                case "每年": return partial + value / 12
+                case "每季": return partial + value / 3
+                default: return partial + value
+                }
+            case .server:
+                return partial + value
+            case .card:
+                return partial + value
+            case .domain:
+                return partial + value / 12
+            }
+        }
     }
 
-    var cards: [Entity] {
-        entities.filter { $0.kind == .card }
+    // MARK: - 写入
+
+    func add(_ identity: Identity) { identities.append(identity) }
+
+    func update(_ identity: Identity) {
+        if let index = identities.firstIndex(where: { $0.id == identity.id }) {
+            identities[index] = identity
+        }
+    }
+
+    func deleteIdentity(_ identity: Identity) {
+        snapshot()
+        identities.removeAll { $0.id == identity.id }
+        for index in accounts.indices {
+            accounts[index].identityIDs.removeAll { $0 == identity.id }
+        }
+    }
+
+    func upsert(_ platform: Platform) {
+        if let index = platforms.firstIndex(where: { $0.id == platform.id }) {
+            platforms[index] = platform
+        } else {
+            platforms.append(platform)
+        }
+    }
+
+    func deletePlatform(_ platform: Platform) {
+        // 不级联删：有子项时由 UI 阻止
+        platforms.removeAll { $0.id == platform.id }
+    }
+
+    func upsert(_ account: Account) {
+        if let index = accounts.firstIndex(where: { $0.id == account.id }) {
+            accounts[index] = account
+        } else {
+            accounts.append(account)
+        }
+    }
+
+    func deleteAccount(_ account: Account) {
+        snapshot()
+        accounts.removeAll { $0.id == account.id }
+        for index in assets.indices where assets[index].accountID == account.id {
+            assets[index].accountID = nil
+        }
+    }
+
+    func upsert(_ asset: Entity) {
+        if let index = assets.firstIndex(where: { $0.id == asset.id }) {
+            assets[index] = asset
+        } else {
+            assets.append(asset)
+        }
+    }
+
+    func delete(_ asset: Entity) {
+        snapshot()
+        assets.removeAll { $0.id == asset.id }
+    }
+
+    /// 按名称找平台，没有就建一个
+    @discardableResult
+    func ensurePlatform(name: String, domain: String = "", category: String = "其他", hex: UInt32? = nil) -> Platform {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if let existing = platforms.first(where: {
+            $0.name.lowercased() == trimmed.lowercased()
+                || (!domain.isEmpty && $0.domain.lowercased() == domain.lowercased())
+        }) {
+            return existing
+        }
+        let preset = PlatformPreset.match(name: trimmed) ?? PlatformPreset.match(domain: domain)
+        let platform = Platform(
+            name: trimmed,
+            domain: domain.isEmpty ? (preset?.domain ?? "") : domain,
+            category: category == "其他" ? (preset?.category ?? "其他") : category,
+            hex: hex ?? preset?.hex ?? 0x8E8E93
+        )
+        platforms.append(platform)
+        return platform
     }
 
     // MARK: - 搜索
 
     struct SearchResults {
         var identities: [Identity] = []
-        var entities: [Entity] = []
-        var apps: [AppNode] = []
+        var accounts: [Account] = []
+        var platforms: [Platform] = []
+        var assets: [Entity] = []
 
         var isEmpty: Bool {
-            identities.isEmpty && entities.isEmpty && apps.isEmpty
+            identities.isEmpty && accounts.isEmpty && platforms.isEmpty && assets.isEmpty
         }
     }
 
@@ -266,27 +320,23 @@ final class Store: ObservableObject {
         func hit(_ text: String) -> Bool {
             let lower = text.lowercased()
             if lower.contains(query) { return true }
-            let latin = Self.latinForm(text)
-            if latin.contains(query) { return true }
-            if Self.initials(text).hasPrefix(query) { return true }
+            if Store.latinForm(text).contains(query) { return true }
+            if Store.initials(text).hasPrefix(query) { return true }
             return false
         }
 
         var results = SearchResults()
-        results.identities = identities.filter {
-            hit($0.value) || hit($0.label) || hit($0.note)
+        results.identities = identities.filter { hit($0.value) || hit($0.label) || hit($0.note) }
+        results.platforms = platforms.filter { hit($0.name) || hit($0.domain) || hit($0.category) }
+        results.accounts = accounts.filter { account in
+            hit(account.username)
+                || hit(platform(account.platformID)?.name ?? "")
+                || hit(account.note)
         }
-        results.entities = entities.filter {
-            hit($0.name) || hit($0.subtitle) || hit($0.note)
-                || hit($0.region) || hit($0.platform)
-        }
-        results.apps = appNodes.filter {
-            hit($0.name) || hit($0.domain) || hit($0.category)
-        }
+        results.assets = assets.filter { hit($0.name) || hit($0.subtitle) || hit($0.note) || hit($0.region) }
         return results
     }
 
-    /// 汉字转拼音（无声调）
     static func latinForm(_ text: String) -> String {
         let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? text
         return latin.folding(options: .diacriticInsensitive, locale: .current)
@@ -294,7 +344,6 @@ final class Store: ObservableObject {
             .lowercased()
     }
 
-    /// 拼音首字母：微信 → wx
     static func initials(_ text: String) -> String {
         let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? ""
         return latin
@@ -306,10 +355,56 @@ final class Store: ObservableObject {
             .lowercased()
     }
 
+    // MARK: - 体检
+
+    struct Health {
+        var platformCount: Int
+        var accountCount: Int
+        var assetCount: Int
+        var identityCount: Int
+        var topPlatforms: [(Platform, Int)]
+        var singlePointIdentities: [(Identity, Int)]
+        var looseAccounts: Int
+        var oauthAccounts: Int
+        var monthlyCost: Double
+    }
+
+    var health: Health {
+        let ranked = platforms.map { platform in
+            (platform, accounts(ofPlatform: platform.id).count + assets(ofPlatform: platform.id).count)
+        }
+        .sorted { $0.1 > $1.1 }
+
+        let single = identities.map { identity in
+            (identity, accounts(ofIdentity: identity.id).count)
+        }
+        .sorted { $0.1 > $1.1 }
+
+        let loose = accounts.filter { $0.identityIDs.isEmpty }.count
+        let oauth = accounts.filter { $0.loginMethod != .password }.count
+
+        return Health(
+            platformCount: platforms.count,
+            accountCount: accounts.count,
+            assetCount: assets.count,
+            identityCount: identities.count,
+            topPlatforms: Array(ranked.prefix(5)),
+            singlePointIdentities: Array(single.prefix(3)),
+            looseAccounts: loose,
+            oauthAccounts: oauth,
+            monthlyCost: monthlyCost
+        )
+    }
+
     // MARK: - 备份
 
     func exportData() -> Data? {
-        let archive = Archive(identities: identities, entities: entities, lastBackup: Date())
+        var archive = Archive()
+        archive.identities = identities
+        archive.platforms = platforms
+        archive.accounts = accounts
+        archive.assets = assets
+        archive.lastBackup = Date()
         guard let data = try? JSONEncoder().encode(archive) else { return nil }
         lastBackup = Date()
         saveNow()
@@ -318,10 +413,13 @@ final class Store: ObservableObject {
 
     @discardableResult
     func importData(_ data: Data) -> Bool {
-        guard let archive = try? JSONDecoder().decode(Archive.self, from: data) else { return false }
+        guard var archive = try? JSONDecoder().decode(Archive.self, from: data) else { return false }
+        if archive.version < 2 { archive = Store.migrate(archive) }
         snapshot()
         identities = archive.identities
-        entities = archive.entities
+        platforms = archive.platforms
+        accounts = archive.accounts
+        assets = archive.assets
         return true
     }
 }

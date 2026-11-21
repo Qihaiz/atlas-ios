@@ -6,15 +6,20 @@ struct AddSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
 
+    private let identityKinds: [NewKind] = [.email, .phone]
+    private let structureKinds: [NewKind] = [.platform, .account]
+    private let assetKinds: [NewKind] = [.card, .server, .subscription, .domain]
+
     var body: some View {
         NavigationStack {
             ZStack {
                 AtlasColor.bg.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 22) {
-                        group("身份", kinds: [.email, .phone], index: 0)
-                        group("资产", kinds: [.card, .server, .subscription, .cloudAccount, .domain], index: 1)
+                    VStack(spacing: 20) {
+                        group("身份", identityKinds, 0)
+                        group("结构", structureKinds, 1)
+                        group("资产", assetKinds, 2)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
@@ -31,19 +36,7 @@ struct AddSheet: View {
                 }
             }
             .navigationDestination(for: NewKind.self) { kind in
-                if let entityKind = kind.entityKind {
-                    EntityEditor(entity: Entity(kind: entityKind), isNew: true) { dismiss() }
-                } else {
-                    IdentityEditorBody(
-                        identity: Identity(
-                            kind: kind == .email ? .email : .phone,
-                            value: "",
-                            label: "",
-                            skin: kind == .email ? .deepSea : .lime
-                        ),
-                        isNew: true
-                    ) { dismiss() }
-                }
+                destination(kind)
             }
         }
         .presentationDetents([.large])
@@ -52,7 +45,37 @@ struct AddSheet: View {
         .presentationBackground(AtlasColor.bg)
     }
 
-    private func group(_ title: String, kinds: [NewKind], index: Int) -> some View {
+    @ViewBuilder
+    private func destination(_ kind: NewKind) -> some View {
+        switch kind {
+        case .email, .phone:
+            IdentityEditorBody(
+                identity: Identity(
+                    kind: kind == .email ? .email : .phone,
+                    value: "",
+                    label: "",
+                    skin: kind == .email ? .deepSea : .lime
+                ),
+                isNew: true
+            ) { dismiss() }
+
+        case .platform:
+            PlatformEditor(platform: Platform(name: "", domain: "")) { dismiss() }
+
+        case .account:
+            AccountEditor(
+                account: Account(platformID: store.platforms.first?.id ?? UUID()),
+                isNew: true
+            ) { dismiss() }
+
+        default:
+            if let entityKind = kind.entityKind {
+                EntityEditor(entity: Entity(kind: entityKind), isNew: true) { dismiss() }
+            }
+        }
+    }
+
+    private func group(_ title: String, _ kinds: [NewKind], _ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SheetHeader(title: title)
             SheetGroup {
@@ -91,7 +114,7 @@ struct AddSheet: View {
     }
 }
 
-// MARK: - 实体编辑器（按类型给不同表单）
+// MARK: - 资产编辑器
 
 struct EntityEditor: View {
     @EnvironmentObject private var store: Store
@@ -102,8 +125,6 @@ struct EntityEditor: View {
     private let onFinish: () -> Void
 
     @State private var confirmDelete = false
-    @State private var newProtocol = "vless"
-    @State private var newPort = ""
 
     init(entity: Entity, isNew: Bool, onFinish: @escaping () -> Void = {}) {
         _draft = State(initialValue: entity)
@@ -120,6 +141,11 @@ struct EntityEditor: View {
             get: { draft.expiry ?? Calendar.current.date(byAdding: .day, value: 30, to: Date()) ?? Date() },
             set: { draft.expiry = $0 }
         )
+    }
+
+    private var platformAccounts: [Account] {
+        guard let id = draft.platformID else { return [] }
+        return store.accounts(ofPlatform: id)
     }
 
     var body: some View {
@@ -153,7 +179,7 @@ struct EntityEditor: View {
                     .opacity(canSave ? 1 : 0.4)
             }
         }
-        .confirmationDialog("删除这个\(draft.kind.title)？", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) {
                 store.delete(draft)
                 onFinish()
@@ -162,27 +188,14 @@ struct EntityEditor: View {
         }
     }
 
-    // MARK: 顶部预览
-
     private var preview: some View {
         VStack(spacing: 10) {
-            Group {
-                if draft.kind == .subscription,
-                   let node = store.appNodes.first(where: { $0.name == draft.serviceName }) {
-                    AppTile(name: node.name, domain: node.domain, hex: node.hex, size: 76)
-                } else if let flag = draft.region.split(separator: " ").first, draft.kind == .server {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(AtlasColor.surface2)
-                        Text(String(flag))
-                            .font(.system(size: 40))
-                    }
-                    .frame(width: 76, height: 76)
-                } else {
-                    EntityBadge(kind: draft.kind, size: 76)
-                }
+            if let platform = store.platform(draft.platformID) {
+                PlatformTile(platform: platform, size: 72)
+                    .shadow(color: platform.color.opacity(0.32), radius: 14, y: 6)
+            } else {
+                EntityBadge(kind: draft.kind, size: 72)
             }
-            .shadow(color: draft.kind.color.opacity(0.35), radius: 16, y: 8)
 
             Text(draft.name.isEmpty ? "未命名" : draft.name)
                 .font(AtlasFont.h2)
@@ -198,23 +211,17 @@ struct EntityEditor: View {
             StatusBadge(state: draft.expiryState, showsIcon: true)
         }
         .padding(.top, 6)
-        .animation(AtlasMotion.smooth, value: draft.kind)
-        .animation(AtlasMotion.smooth, value: draft.region)
+        .animation(AtlasMotion.smooth, value: draft.platformID)
     }
-
-    // MARK: 基础
 
     private var basicSection: some View {
         SheetGroup {
             EditField(label: "名称", text: $draft.name, placeholder: placeholderName)
-            if draft.kind != .subscription {
+            SheetDivider()
+            platformRow
+            if draft.kind == .server || draft.kind == .subscription {
                 SheetDivider()
-                OptionRow(
-                    title: "状态",
-                    selection: $draft.status,
-                    options: EntityStatus.allCases,
-                    label: { $0.title }
-                )
+                accountRow
             }
         }
     }
@@ -224,20 +231,42 @@ struct EntityEditor: View {
         case .card: return "OneKey · 4321"
         case .server: return "Lightsail 东京"
         case .subscription: return "Claude Pro"
-        case .cloudAccount: return "AWS"
         case .domain: return "example.com"
         }
     }
 
-    // MARK: 分类型
+    private var platformRow: some View {
+        menuRow(
+            "平台",
+            store.platform(draft.platformID)?.name ?? "",
+            placeholder: "选择平台"
+        ) {
+            ForEach(store.platforms) { platform in
+                Button(platform.name) { draft.platformID = platform.id }
+            }
+        }
+    }
+
+    private var accountRow: some View {
+        menuRow(
+            "账户",
+            store.account(draft.accountID)?.username ?? "",
+            placeholder: "不关联"
+        ) {
+            Button("不关联") { draft.accountID = nil }
+            ForEach(platformAccounts) { account in
+                Button(account.username.isEmpty ? "未命名账户" : account.username) {
+                    draft.accountID = account.id
+                }
+            }
+        }
+    }
 
     @ViewBuilder
     private var typeSection: some View {
         switch draft.kind {
         case .card:
             SheetGroup {
-                EditField(label: "发卡平台", text: $draft.platform, placeholder: "OneKey / Depay / 招商银行")
-                SheetDivider()
                 OptionRow(
                     title: "卡组织",
                     selection: $draft.brand,
@@ -254,17 +283,15 @@ struct EntityEditor: View {
         case .server:
             VStack(spacing: 20) {
                 SheetGroup {
-                    cloudAccountRow
-                    SheetDivider()
                     OptionRow(
                         title: "区域",
                         selection: $draft.region,
-                        options: ["", ] + RegionOption.all.map(\.label),
+                        options: [""] + RegionOption.all.map(\.label),
                         label: { $0 },
                         placeholder: "选择区域"
                     )
                     SheetDivider()
-                    EditField(label: "实例类型", text: $draft.brand, placeholder: "Lightsail / EC2 / 独立服务器")
+                    EditField(label: "实例类型", text: $draft.brand, placeholder: "Lightsail / EC2")
                     SheetDivider()
                     EditField(label: "配置", text: $draft.spec, placeholder: "Linux / 2GB")
                     SheetDivider()
@@ -277,14 +304,6 @@ struct EntityEditor: View {
 
         case .subscription:
             SheetGroup {
-                OptionRow(
-                    title: "服务",
-                    selection: $draft.serviceName,
-                    options: [""] + store.appNodes.map(\.name),
-                    label: { $0 },
-                    placeholder: "选择网站或 App"
-                )
-                SheetDivider()
                 EditField(label: "金额", text: $draft.amount, placeholder: "20", keyboard: .decimalPad)
                 SheetDivider()
                 OptionRow(
@@ -301,82 +320,41 @@ struct EntityEditor: View {
                     label: { $0 }
                 )
                 SheetDivider()
-                cardPickerRow
+                menuRow("扣款卡", store.asset(draft.cardAssetID)?.name ?? "", placeholder: "不关联") {
+                    Button("不关联") { draft.cardAssetID = nil }
+                    ForEach(store.cards) { card in
+                        Button(card.name) { draft.cardAssetID = card.id }
+                    }
+                }
                 SheetDivider()
                 ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
-            }
-
-        case .cloudAccount:
-            SheetGroup {
-                EditField(label: "厂商", text: $draft.platform, placeholder: "Amazon Web Services")
-                SheetDivider()
-                OptionRow(
-                    title: "区域",
-                    selection: $draft.region,
-                    options: [""] + RegionOption.all.map(\.label),
-                    label: { $0 },
-                    placeholder: "选择区域"
-                )
-                SheetDivider()
-                identityPickerRow
             }
 
         case .domain:
             SheetGroup {
-                EditField(label: "注册商", text: $draft.platform, placeholder: "Cloudflare / Namecheap")
-                SheetDivider()
                 ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
             }
         }
     }
 
-    private var cloudAccountRow: some View {
+    private func menuRow<M: View>(
+        _ title: String,
+        _ value: String,
+        placeholder: String,
+        @ViewBuilder menu: () -> M
+    ) -> some View {
         HStack(spacing: 10) {
-            Text("云账户")
+            Text(title)
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
             Spacer(minLength: 8)
             Menu {
-                Button("不关联") { draft.cloudAccountID = nil }
-                ForEach(store.cloudAccounts) { account in
-                    Button(account.name) { draft.cloudAccountID = account.id }
-                }
+                menu()
             } label: {
                 HStack(spacing: 5) {
-                    Text(cloudLabel)
+                    Text(value.isEmpty ? placeholder : value)
                         .font(AtlasFont.cell)
-                        .foregroundStyle(AtlasColor.secondary)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tertiary)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
-    }
-
-    private var cloudLabel: String {
-        guard let account = store.entity(draft.cloudAccountID) else { return "不关联" }
-        return account.name
-    }
-
-    private var identityPickerRow: some View {
-        HStack(spacing: 10) {
-            Text("注册邮箱")
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-            Spacer(minLength: 8)
-            Menu {
-                Button("不关联") { draft.accountIdentityID = nil }
-                ForEach(store.identities) { identity in
-                    Button(identity.value) { draft.accountIdentityID = identity.id }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(identityLabel)
-                        .font(AtlasFont.cell)
-                        .foregroundStyle(AtlasColor.secondary)
+                        .foregroundStyle(value.isEmpty ? AtlasColor.tertiary : AtlasColor.secondary)
                         .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 10, weight: .semibold))
@@ -387,54 +365,10 @@ struct EntityEditor: View {
         .padding(.horizontal, 16)
         .frame(minHeight: AtlasSpace.row)
     }
-
-    private var identityLabel: String {
-        guard let id = draft.accountIdentityID,
-              let identity = store.identities.first(where: { $0.id == id }) else { return "不关联" }
-        return identity.value
-    }
-
-    private var cardPickerRow: some View {
-        HStack(spacing: 10) {
-            Text("扣款卡")
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-            Spacer(minLength: 8)
-            Menu {
-                Button("不关联") { draft.cardEntityID = nil }
-                ForEach(store.cards) { card in
-                    Button(card.name) { draft.cardEntityID = card.id }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(cardLabel)
-                        .font(AtlasFont.cell)
-                        .foregroundStyle(AtlasColor.secondary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tertiary)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
-    }
-
-    private var cardLabel: String {
-        guard let card = store.entity(draft.cardEntityID) else { return "不关联" }
-        return card.name
-    }
-
-    // MARK: 节点（服务器子项）
 
     private var nodesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SheetHeader(title: "节点 · \(draft.nodes.count)")
-                Spacer()
-            }
-
+            SheetHeader(title: "节点 · \(draft.nodes.count)")
             SheetGroup {
                 ForEach(Array(draft.nodes.enumerated()), id: \.element.id) { index, node in
                     if index > 0 { SheetDivider(inset: 16) }
@@ -458,51 +392,44 @@ struct EntityEditor: View {
                         ))
                         .font(AtlasFont.cell)
                         .keyboardType(.numberPad)
-                        .frame(width: 70)
+                        .frame(width: 64)
 
                         TextField("备注", text: Binding(
                             get: { draft.nodes[index].note },
                             set: { draft.nodes[index].note = $0 }
                         ))
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .foregroundStyle(AtlasColor.secondary)
 
                         Spacer(minLength: 0)
 
                         Button {
-                            withAnimation(AtlasMotion.smooth) {
-                                _ = draft.nodes.remove(at: index)
-                            }
+                            withAnimation(AtlasMotion.smooth) { _ = draft.nodes.remove(at: index) }
                         } label: {
                             Image(systemName: "minus.circle.fill")
-                                .font(.system(size: 18))
+                                .font(.system(size: 17))
                                 .foregroundStyle(AtlasColor.danger.opacity(0.8))
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 16)
-                    .frame(minHeight: 48)
+                    .frame(minHeight: 46)
                 }
 
                 if !draft.nodes.isEmpty { SheetDivider(inset: 16) }
 
                 Button {
-                    withAnimation(AtlasMotion.bounce) {
-                        var node = ProxyNode()
-                        node.protocolName = "vless"
-                        draft.nodes.append(node)
-                    }
+                    withAnimation(AtlasMotion.bounce) { draft.nodes.append(ProxyNode()) }
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "plus.circle.fill")
-                            .foregroundStyle(AtlasColor.tint)
+                        Image(systemName: "plus.circle.fill").foregroundStyle(AtlasColor.tint)
                         Text("添加节点")
                             .font(AtlasFont.cell)
                             .foregroundStyle(AtlasColor.tint)
                         Spacer()
                     }
                     .padding(.horizontal, 16)
-                    .frame(minHeight: 48)
+                    .frame(minHeight: 46)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowButtonStyle())
@@ -510,19 +437,13 @@ struct EntityEditor: View {
         }
     }
 
-    // MARK: 到期
-
     @ViewBuilder
     private var expirySection: some View {
         if draft.kind == .card {
             SheetGroup {
                 DateRow(title: "有效期", date: expiryBinding, components: .date)
-                SheetDivider()
-                if let expiry = draft.expiry {
-                    ValueRow(title: "剩余", value: ExpiryState(date: expiry).title)
-                }
             }
-        } else if draft.kind.hasExpiry {
+        } else {
             SheetGroup {
                 ToggleRow(title: "记录\(draft.kind.expiryLabel)", isOn: $draft.expiryEnabled)
                 if draft.expiryEnabled {
@@ -535,13 +456,11 @@ struct EntityEditor: View {
         }
     }
 
-    // MARK: 备注
-
     private var noteSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SheetHeader(title: "备注")
             SheetGroup {
-                NotesEditor(text: $draft.note, placeholder: "两步验证、到期提醒、找回方式…")
+                NotesEditor(text: $draft.note, placeholder: "两步验证、找回方式、到期提醒…")
             }
         }
     }
@@ -554,22 +473,13 @@ struct EntityEditor: View {
         }
     }
 
-    // MARK: 保存
-
     private func save() {
         var result = draft
         result.name = result.name.trimmingCharacters(in: .whitespaces)
-        if result.kind == .card, result.expiry == nil {
-            result.expiry = Calendar.current.date(byAdding: .year, value: 2, to: Date())
-        }
-        if result.kind.hasExpiry, result.expiry == nil {
+        if result.expiry == nil {
             result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date())
         }
         store.upsert(result)
         onFinish()
     }
 }
-
-
-
-

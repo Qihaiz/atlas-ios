@@ -6,10 +6,11 @@ struct HomeView: View {
     @State private var kind: IdentityKind = .email
     @State private var currentIdentityID: UUID?
     @State private var selectedIdentity: Identity?
-    @State private var selectedApp: LinkedApp?
-    @State private var appOwner: String = ""
+    @State private var selectedAccount: AccountRef?
     @State private var showAdd = false
     @State private var showSettings = false
+
+    private struct AccountRef: Identifiable { let id: UUID }
 
     private var shown: [Identity] {
         store.identities.filter { $0.kind == kind }
@@ -31,12 +32,13 @@ struct HomeView: View {
     }
 
     private var summary: String {
-        "\(counts[.email] ?? 0) 个邮箱、\(counts[.phone] ?? 0) 个手机号 · \(store.appsCount) 个网站"
+        "\(store.platforms.count) 平台 · \(store.accounts.count) 账户 · \(store.assets.count) 资产"
     }
 
-    private var boundApps: [LinkedApp] {
-        (current?.linked ?? []).sorted {
-            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+    private var boundAccounts: [Account] {
+        guard let current else { return [] }
+        return store.accounts(ofIdentity: current.id).sorted {
+            (store.platform($0.platformID)?.name ?? "").localizedStandardCompare(store.platform($1.platformID)?.name ?? "") == .orderedAscending
         }
     }
 
@@ -55,7 +57,7 @@ struct HomeView: View {
                         if !store.dueThisWeek.isEmpty {
                             dueBanner
                                 .padding(.horizontal, AtlasSpace.gutter)
-                                .padding(.top, 14)
+                                .padding(.top, 12)
                         }
 
                         KindSwitch(kind: $kind, counts: counts)
@@ -84,14 +86,12 @@ struct HomeView: View {
         .sheet(item: $selectedIdentity) { identity in
             IdentitySheet(identity: identity)
         }
-        .sheet(item: $selectedApp) { app in
-            AppDetailSheet(app: app, owner: appOwner)
+        .sheet(item: $selectedAccount) { ref in
+            AccountDetailSheet(accountID: ref.id)
         }
         .sheet(isPresented: $showAdd) { AddSheet() }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
-
-    // MARK: 头部
 
     private var header: some View {
         HStack(alignment: .top) {
@@ -126,8 +126,6 @@ struct HomeView: View {
         .atlasGlass(cornerRadius: 17)
     }
 
-    // MARK: 到期提醒条
-
     private var dueBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -139,15 +137,14 @@ struct HomeView: View {
                     .foregroundStyle(AtlasColor.label)
                 Spacer(minLength: 0)
             }
-
-            ForEach(store.dueThisWeek.prefix(2)) { entity in
+            ForEach(store.dueThisWeek.prefix(2)) { asset in
                 HStack(spacing: 8) {
-                    Text(entity.name)
+                    Text(asset.name)
                         .font(.system(size: 13))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
                     Spacer(minLength: 6)
-                    StatusBadge(state: entity.expiryState)
+                    StatusBadge(state: asset.expiryState)
                 }
             }
         }
@@ -162,16 +159,14 @@ struct HomeView: View {
         .animation(AtlasMotion.smooth, value: store.dueThisWeek.count)
     }
 
-    // MARK: 绑定的网站
-
     private var boundSection: some View {
         VStack(alignment: .leading, spacing: AtlasSpace.headGap) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("绑定的网站")
+                Text("绑定的账户")
                     .font(AtlasFont.h2)
                     .tracking(-0.35)
                     .foregroundStyle(AtlasColor.label)
-                Text("· \(boundApps.count)")
+                Text("· \(boundAccounts.count)")
                     .font(AtlasFont.h2)
                     .tracking(-0.35)
                     .foregroundStyle(AtlasColor.tertiary)
@@ -179,31 +174,42 @@ struct HomeView: View {
             }
             .padding(.horizontal, AtlasSpace.gutter)
 
-            if boundApps.isEmpty {
-                Text("还没有记录。点右上角 + 添加。")
+            if boundAccounts.isEmpty {
+                Text("还没有账户。点右上角 + 添加。")
                     .font(.system(size: 14))
                     .foregroundStyle(AtlasColor.secondary)
                     .padding(.horizontal, AtlasSpace.gutter)
                     .padding(.vertical, 6)
             } else {
                 SheetGroup {
-                    ForEach(Array(boundApps.enumerated()), id: \.element.id) { index, app in
+                    ForEach(Array(boundAccounts.enumerated()), id: \.element.id) { index, account in
                         if index > 0 { SheetDivider(inset: 62) }
                         Button {
-                            appOwner = current?.label ?? ""
-                            selectedApp = app
+                            selectedAccount = AccountRef(id: account.id)
                         } label: {
                             HStack(spacing: 12) {
-                                AppTile(app: app, size: 38)
+                                if let platform = store.platform(account.platformID) {
+                                    PlatformTile(platform: platform, size: 38)
+                                }
 
-                                Text(app.name)
-                                    .font(AtlasFont.cell)
-                                    .foregroundStyle(AtlasColor.label)
-                                    .lineLimit(1)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(store.platform(account.platformID)?.name ?? "未知平台")
+                                        .font(AtlasFont.cell)
+                                        .foregroundStyle(AtlasColor.label)
+                                        .lineLimit(1)
+                                    if !account.username.isEmpty {
+                                        Text(account.username)
+                                            .font(.system(size: 12.5))
+                                            .foregroundStyle(AtlasColor.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
 
                                 Spacer(minLength: 8)
 
-                                IdentityDots(identities: store.identities(boundTo: app.name))
+                                Image(systemName: account.loginMethod.symbol)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(AtlasColor.tertiary)
 
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 12, weight: .semibold))

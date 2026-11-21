@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// 身份详情（对应图四）：卡 + 号码/地址（可复制）+ 绑定的网站 + 编辑/删除
 struct IdentitySheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -10,16 +9,21 @@ struct IdentitySheet: View {
 
     @State private var showEdit = false
     @State private var confirmDelete = false
-    @State private var selectedApp: LinkedApp?
+    @State private var selectedAccount: AccountRef?
     @State private var copied = false
     @State private var toastText: String?
+
+    private struct AccountRef: Identifiable { let id: UUID }
 
     private var current: Identity {
         store.identities.first { $0.id == identity.id } ?? identity
     }
 
-    private var boundApps: [LinkedApp] {
-        current.linked.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    private var boundAccounts: [Account] {
+        store.accounts(ofIdentity: current.id).sorted {
+            (store.platform($0.platformID)?.name ?? "")
+                .localizedStandardCompare(store.platform($1.platformID)?.name ?? "") == .orderedAscending
+        }
     }
 
     var body: some View {
@@ -28,8 +32,8 @@ struct IdentitySheet: View {
                 AtlasColor.bg.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 22) {
-                        IdentityCardView(identity: current, width: 300, focused: true)
+                    VStack(spacing: 20) {
+                        IdentityCardView(identity: current, width: 288, focused: true)
                             .padding(.top, 6)
                             .staggerIn(0)
 
@@ -50,33 +54,43 @@ struct IdentitySheet: View {
                         }
                         .staggerIn(1)
 
-                        section("绑定的网站 · \(boundApps.count)") {
-                            if boundApps.isEmpty {
-                                Text("还没有记录")
+                        section("绑定的账户 · \(boundAccounts.count)") {
+                            if boundAccounts.isEmpty {
+                                Text("还没有账户")
                                     .font(AtlasFont.cell)
                                     .foregroundStyle(AtlasColor.secondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 16)
-                                    .frame(height: 54)
+                                    .frame(height: 52)
                             } else {
-                                ForEach(Array(boundApps.enumerated()), id: \.element.id) { index, app in
-                                    if index > 0 { SheetDivider(inset: 68) }
+                                ForEach(Array(boundAccounts.enumerated()), id: \.element.id) { index, account in
+                                    if index > 0 { SheetDivider(inset: 62) }
                                     Button {
-                                        selectedApp = app
+                                        selectedAccount = AccountRef(id: account.id)
                                     } label: {
-                                        HStack(spacing: 13) {
-                                            AppTile(app: app, size: 40)
-                                            Text(app.name)
-                                                .font(AtlasFont.cell)
-                                                .foregroundStyle(AtlasColor.label)
+                                        HStack(spacing: 12) {
+                                            if let platform = store.platform(account.platformID) {
+                                                PlatformTile(platform: platform, size: 36)
+                                            }
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(store.platform(account.platformID)?.name ?? "未知平台")
+                                                    .font(AtlasFont.cell)
+                                                    .foregroundStyle(AtlasColor.label)
+                                                Text(account.username.isEmpty ? account.loginMethod.title : account.username)
+                                                    .font(.system(size: 12.5))
+                                                    .foregroundStyle(AtlasColor.secondary)
+                                                    .lineLimit(1)
+                                            }
                                             Spacer(minLength: 8)
-                                            IdentityDots(identities: store.identities(boundTo: app.name))
+                                            Image(systemName: account.loginMethod.symbol)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(AtlasColor.tertiary)
                                             Image(systemName: "chevron.right")
-                                                .font(.system(size: 13, weight: .semibold))
+                                                .font(.system(size: 11, weight: .semibold))
                                                 .foregroundStyle(AtlasColor.tertiary)
                                         }
                                         .padding(.horizontal, 16)
-                                        .frame(minHeight: 58)
+                                        .frame(minHeight: 56)
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(RowButtonStyle())
@@ -86,25 +100,21 @@ struct IdentitySheet: View {
                         .staggerIn(2)
 
                         SheetGroup {
-                            ValueRow(title: "编辑", tint: AtlasColor.tint) {
-                                showEdit = true
-                            }
+                            ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
                             SheetDivider()
-                            ValueRow(title: "删除", tint: AtlasColor.danger) {
-                                confirmDelete = true
-                            }
+                            ValueRow(title: "删除", tint: AtlasColor.danger) { confirmDelete = true }
                         }
                         .staggerIn(3)
 
-                        Text("删除后，它绑定的网站不会被删除，只是少了这条绑定。")
+                        Text("删除后，它绑定的账户不会被删除，只是少了这条绑定。")
                             .font(.system(size: 12.5))
                             .foregroundStyle(AtlasColor.tertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 4)
                             .staggerIn(4)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 44)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 40)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -119,8 +129,8 @@ struct IdentitySheet: View {
             .sheet(isPresented: $showEdit) {
                 IdentityEditSheet(identity: current)
             }
-            .sheet(item: $selectedApp) { app in
-                AppDetailSheet(app: app, owner: current.label)
+            .sheet(item: $selectedAccount) { ref in
+                AccountDetailSheet(accountID: ref.id)
             }
             .confirmationDialog(
                 "删除 \(current.value)？",
@@ -135,7 +145,7 @@ struct IdentitySheet: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("它绑定的 \(current.linked.count) 个网站不会被删除，只是少了这条绑定。")
+                Text("它绑定的 \(boundAccounts.count) 个账户不会被删除，只是少了这条绑定。")
             }
         }
         .presentationDetents([.large])
@@ -152,4 +162,3 @@ struct IdentitySheet: View {
         }
     }
 }
-

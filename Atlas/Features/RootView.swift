@@ -26,8 +26,8 @@ struct RootView: View {
             store.previousTab = old
         }
         .overlay { PrivacyShield(isActive: scenePhase == .active) }
-        .task { NotificationScheduler.sync(entities: store.entities) }
-        .onChange(of: store.entities) { _, new in
+        .task { NotificationScheduler.sync(entities: store.assets) }
+        .onChange(of: store.assets) { _, new in
             NotificationScheduler.sync(entities: new)
         }
     }
@@ -86,3 +86,4 @@ struct PrivacyShield: View {
         .animation(AtlasMotion.quick, value: isActive)
     }
 }
+
