@@ -664,6 +664,55 @@ struct ThreadsView: View {
         .buttonStyle(.plain)
     }
 
+    private func neighbors(of node: GraphNode) -> [(GraphNode, String)] {
+        var result: [(GraphNode, String)] = []
+        switch node {
+        case .identity(let identity):
+            for account in store.accounts(ofIdentity: identity.id) {
+                result.append((.account(account), "账户"))
+                if let platform = store.platform(account.platformID) {
+                    result.append((.platform(platform), "在 \(platform.name)"))
+                }
+            }
+        case .account(let account):
+            for identity in store.identities(ofAccount: account) {
+                result.append((.identity(identity), "绑定"))
+            }
+            if let platform = store.platform(account.platformID) {
+                result.append((.platform(platform), "平台"))
+            }
+            for asset in store.assets(ofAccount: account.id) {
+                result.append((.asset(asset), "资产"))
+            }
+        case .platform(let platform):
+            for account in store.accounts(ofPlatform: platform.id) {
+                result.append((.account(account), "账户"))
+            }
+            for asset in store.assets(ofPlatform: platform.id) {
+                result.append((.asset(asset), "资产"))
+            }
+        case .asset(let asset):
+            if let platform = store.platform(asset.platformID) {
+                result.append((.platform(platform), "平台"))
+            }
+            if let account = store.account(asset.accountID) {
+                result.append((.account(account), "账户"))
+            }
+            if let card = store.asset(asset.cardAssetID) {
+                result.append((.asset(card), "扣款卡"))
+            }
+        }
+        return result
+    }
+
+    private func name(of node: GraphNode) -> String {
+        switch node {
+        case .identity(let value): return value.label.isEmpty ? value.value : value.label
+        case .account(let value): return value.username.isEmpty ? "未命名账户" : value.username
+        case .platform(let value): return value.name
+        case .asset(let value): return value.name
+        }
+    }
     private func openDetail(_ node: GraphNode) {
         switch node {
         case .identity(let value): detailIdentity = value
@@ -804,6 +853,7 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 
 
