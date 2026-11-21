@@ -102,6 +102,9 @@ struct Account: Identifiable, Codable, Hashable {
     var totpIn: String = ""
     var recoveryIn: String = ""
     var credIn: String = ""
+    var credVault: CredentialVault?
+    var credItem: String?
+    var secret: String?
     var note: String = ""
     var status: EntityStatus = .active
     var registeredAt: Date?
@@ -116,6 +119,9 @@ struct Account: Identifiable, Codable, Hashable {
         totpIn: String = "",
         recoveryIn: String = "",
         credIn: String = "",
+        credVault: CredentialVault? = nil,
+        credItem: String? = nil,
+        secret: String? = nil,
         note: String = "",
         status: EntityStatus = .active,
         registeredAt: Date? = nil,
@@ -129,6 +135,9 @@ struct Account: Identifiable, Codable, Hashable {
         self.totpIn = totpIn
         self.recoveryIn = recoveryIn
         self.credIn = credIn
+        self.credVault = credVault
+        self.credItem = credItem
+        self.secret = secret
         self.note = note
         self.status = status
         self.registeredAt = registeredAt
@@ -179,4 +188,31 @@ enum GraphNode: Identifiable {
         case .asset: return Color(hex: 0xBF5AF2)
         }
     }
+}
+
+// MARK: - 凭据保存位置
+
+enum CredentialVault: String, Codable, CaseIterable, Identifiable {
+    case onePassword
+    case bitwarden
+    case keychain
+    case paper
+    case none
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .onePassword: return "1Password"
+        case .bitwarden: return "Bitwarden"
+        case .keychain: return "iCloud 钥匙串"
+        case .paper: return "纸质记录"
+        case .none: return "不记录（存在这里）"
+        case .other: return "其他"
+        }
+    }
+
+    /// 选「不记录」时，改成本地保存密码
+    var storesSecret: Bool { self == .none }
 }

@@ -59,7 +59,12 @@ struct ThreadsView: View {
             replay()
         }
         .onChange(of: pairing) { _, _ in
-            selected = nil
+            if let current = selected, !pairExists(current) {
+                selected = nil
+            }
+            replay()
+        }
+        .onChange(of: selected) { _, _ in
             replay()
         }
         .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
@@ -141,6 +146,11 @@ struct ThreadsView: View {
         }
     }
 
+    private func pairExists(_ id: String) -> Bool {
+        let raw = rawPair()
+        return (raw.left + raw.right).contains { $0.id == id }
+    }
+
     private func replay() {
         phase = 0
         DispatchQueue.main.async {
@@ -157,7 +167,16 @@ struct ThreadsView: View {
         let color: Color
     }
 
-    private var pairData: (left: [GraphNode], right: [GraphNode], edges: [PairEdge]) {
+    private struct Placement: Identifiable {
+        let id: String
+        let node: GraphNode
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+    }
+
+    /// 全量配对（未聚焦）
+    private func rawPair() -> (left: [GraphNode], right: [GraphNode], edges: [PairEdge]) {
         var left: [GraphNode] = []
         var right: [GraphNode] = []
         var edges: [PairEdge] = []
@@ -205,10 +224,47 @@ struct ThreadsView: View {
         return (left, right, edges)
     }
 
+    /// 聚焦时：选中的节点移到左列第一位，右列只留它的邻居
+    private var pairData: (left: [GraphNode], right: [GraphNode], edges: [PairEdge]) {
+        let raw = rawPair()
+        guard let selected,
+              let node = (raw.left + raw.right).first(where: { $0.id == selected }) else {
+            return raw
+        }
+
+        let isLeft = raw.left.contains { $0.id == selected }
+        var partners: [GraphNode] = []
+        var edges: [PairEdge] = []
+
+        if isLeft {
+            partners = raw.right.filter { partner in
+                raw.edges.contains { $0.from == selected && $0.to == partner.id }
+            }
+            edges = partners.compactMap { partner in
+                raw.edges.first { $0.from == selected && $0.to == partner.id }
+            }
+        } else {
+            partners = raw.left.filter { partner in
+                raw.edges.contains { $0.to == selected && $0.from == partner.id }
+            }
+            edges = partners.compactMap { partner in
+                guard let original = raw.edges.first(where: { $0.to == selected && $0.from == partner.id }) else { return nil }
+                return PairEdge(
+                    id: "focus-\(selected)-\(partner.id)",
+                    from: selected,
+                    to: partner.id,
+                    color: original.color
+                )
+            }
+        }
+
+        return ([node], partners, edges)
+    }
+
     private var pairCanvas: some View {
         let data = pairData
         let rowCount = max(data.left.count, data.right.count)
-        let height = max(CGFloat(rowCount) * 56 + 40, 240)
+        let height = max(CGFloat(rowCount) * 58 + 44, 240)
 
         return GeometryReader { geo in
             let width = geo.size.width
@@ -218,7 +274,28 @@ struct ThreadsView: View {
             let rightCX = width - rightW / 2
 
             let leftYs = distribute(count: data.left.count, height: height, inset: 32)
-            let rightYs = distribute(count: data.right.count, height: height, inset: 28)
+            let rightYs = distribute(count: data.right.count, height: height, inset: 30)
+
+            var placements: [Placement] = []
+            for (index, node) in data.left.enumerated() {
+                placements.append(Placement(
+                    id: node.id,
+                    node: node,
+                    x: leftCX,
+                    y: y(leftYs, index),
+                    width: leftW
+                ))
+            }
+            for (index, node) in data.right.enumerated() {
+                placements.append(Placement(
+                    id: node.id,
+                    node: node,
+                    x: rightCX,
+                    y: y(rightYs, index),
+                    width: rightW
+                ))
+            }
+
             let leftIndex = Dictionary(uniqueKeysWithValues: data.left.enumerated().map { ($0.element.id, $0.offset) })
             let rightIndex = Dictionary(uniqueKeysWithValues: data.right.enumerated().map { ($0.element.id, $0.offset) })
 
@@ -226,7 +303,7 @@ struct ThreadsView: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        withAnimation(AtlasMotion.quick) { selected = nil }
+                        withAnimation(AtlasMotion.cover) { selected = nil }
                     }
 
                 ForEach(data.edges) { edge in
@@ -246,30 +323,23 @@ struct ThreadsView: View {
                             )
                         }
                         .trim(from: 0, to: phase)
-                        .stroke(edge.color.opacity(edgeOpacity(edge)), style: StrokeStyle(lineWidth: lineWidth(edge), lineCap: .round))
-                        .transition(.opacity)
+                        .stroke(edge.color.opacity(selected == nil ? 0.55 : 0.92),
+                                style: StrokeStyle(lineWidth: selected == nil ? 1.3 : 1.8, lineCap: .round))
                     }
                 }
 
-                ForEach(Array(data.left.enumerated()), id: \.element.id) { index, node in
-                    nodeView(node, width: leftW, column: 0)
-                        .position(x: leftCX, y: y(leftYs, index))
-                        .opacity(nodeOpacity(node.id, side: 0))
-                }
-
-                ForEach(Array(data.right.enumerated()), id: \.element.id) { index, node in
-                    nodeView(node, width: rightW, column: 1)
-                        .position(x: rightCX, y: y(rightYs, index))
-                        .opacity(nodeOpacity(node.id, side: 1))
+                ForEach(placements) { placement in
+                    nodeView(placement.node, width: placement.width)
+                        .position(x: placement.x, y: placement.y)
+                        .transition(.opacity)
                 }
             }
+            .animation(AtlasMotion.cover, value: selected)
             .animation(AtlasMotion.cover, value: pairing)
-            .animation(AtlasMotion.quick, value: selected)
         }
         .frame(height: height)
         .padding(.horizontal, 10)
     }
-
     private func distribute(count: Int, height: CGFloat, inset: CGFloat) -> [CGFloat] {
         guard count > 0 else { return [] }
         let usable = max(height - inset * 2, 1)
@@ -363,7 +433,7 @@ struct ThreadsView: View {
 
             case .asset(let asset):
                 HStack(spacing: 7) {
-                    EntityBadge(kind: asset.kind, size: 24)
+                    AssetIcon(asset: asset, size: 24)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(asset.name)
                             .font(.system(size: 12))
@@ -647,3 +717,5 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
+

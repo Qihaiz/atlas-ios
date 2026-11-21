@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 身份卡：渐变 + 模糊海报 + 扫光 + 双层内高光 + 带色外投影。
-/// 视觉参数全部来自 styles.css .wcard（圆角 22 / 比例 1.586 / 投影 color-mix 55%）。
 struct IdentityCardView: View {
+    @EnvironmentObject private var store: Store
+
     let identity: Identity
     var width: CGFloat = 320
     var focused: Bool = false
@@ -10,6 +10,25 @@ struct IdentityCardView: View {
     @State private var sheenShift: CGFloat = -1.2
 
     private var height: CGFloat { width / AtlasCard.aspect }
+
+    private var accounts: [Account] {
+        store.accounts(ofIdentity: identity.id)
+    }
+
+    private var platforms: [Platform] {
+        var seen = Set<UUID>()
+        var result: [Platform] = []
+        for account in accounts {
+            guard let platform = store.platform(account.platformID) else { continue }
+            if seen.insert(platform.id).inserted { result.append(platform) }
+        }
+        return result
+    }
+
+    private var posterColors: [Color] {
+        let colors = platforms.map { $0.color }
+        return colors.isEmpty ? [identity.skin.color] : colors
+    }
 
     var body: some View {
         ZStack {
@@ -21,7 +40,6 @@ struct IdentityCardView: View {
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous))
         .overlay(alignment: .top) {
-            // inset 0 2px 0 rgba(255,255,255,.25) —— 顶部一条受光边
             LinearGradient(
                 colors: [Color.white.opacity(0.28), Color.white.opacity(0.0)],
                 startPoint: .top,
@@ -40,16 +58,12 @@ struct IdentityCardView: View {
                 x: 0,
                 y: focused ? 22 : 16)
         .animation(AtlasMotion.smooth, value: focused)
+        .animation(AtlasMotion.smooth, value: platforms.count)
         .task(id: focused) { await runSheen() }
     }
 
-    // MARK: 海报层（inset -30%、blur 26、saturate 1.7、opacity .55、rotate -12°）
-
     private var poster: some View {
-        let tiles = identity.linked.isEmpty
-            ? [LinkedApp(name: identity.label, hex: identity.skin.hex)]
-            : identity.linked
-
+        let colors = posterColors
         return GeometryReader { geo in
             let span = max(geo.size.width, geo.size.height) * 1.9
             LazyVGrid(
@@ -57,8 +71,7 @@ struct IdentityCardView: View {
                 spacing: 0
             ) {
                 ForEach(0..<9, id: \.self) { index in
-                    Rectangle()
-                        .fill(tiles[index % tiles.count].color)
+                    Rectangle().fill(colors[index % colors.count])
                 }
             }
             .frame(width: span, height: span)
@@ -70,8 +83,6 @@ struct IdentityCardView: View {
         }
         .allowsHitTesting(false)
     }
-
-    // MARK: 扫光层（105°，白 22% 在 48% 处）
 
     private var sheen: some View {
         GeometryReader { geo in
@@ -104,8 +115,6 @@ struct IdentityCardView: View {
         }
     }
 
-    // MARK: 内容层
-
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
@@ -121,10 +130,11 @@ struct IdentityCardView: View {
                 Spacer(minLength: 4)
 
                 VStack(alignment: .trailing, spacing: -1) {
-                    Text("\(identity.linked.count)")
+                    Text("\(accounts.count)")
                         .font(AtlasFont.count)
                         .tracking(-0.9)
-                    Text("个网站与 App")
+                        .contentTransition(.numericText())
+                    Text("个账户")
                         .font(AtlasFont.mini)
                         .opacity(0.75)
                 }
@@ -156,8 +166,8 @@ struct IdentityCardView: View {
 
     private var stackedIcons: some View {
         HStack(spacing: -8) {
-            if identity.linked.count > 4 {
-                Text("+\(identity.linked.count - 4)")
+            if platforms.count > 4 {
+                Text("+\(platforms.count - 4)")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
@@ -171,8 +181,8 @@ struct IdentityCardView: View {
                     }
             }
 
-            ForEach(Array(identity.linked.prefix(4))) { app in
-                AppTile(app: app, size: 26)
+            ForEach(Array(platforms.prefix(4))) { platform in
+                PlatformTile(platform: platform, size: 26)
                     .overlay {
                         RoundedRectangle(cornerRadius: AtlasRadius.stack, style: .continuous)
                             .strokeBorder(identity.skin.color.opacity(0.75), lineWidth: 1.5)

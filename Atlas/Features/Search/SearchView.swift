@@ -179,7 +179,7 @@ struct SearchView: View {
                         if index > 0 { SheetDivider(inset: 58) }
                         Button { detailAsset = AssetRef(id: asset.id) } label: {
                             HStack(spacing: 12) {
-                                EntityBadge(kind: asset.kind, size: 34)
+                                AssetIcon(asset: asset, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
                                     highlight(asset.name).font(AtlasFont.cell)
                                     Text(asset.subtitle)
@@ -251,3 +251,4 @@ struct SearchView: View {
         return Text(attributed)
     }
 }
+

@@ -233,7 +233,7 @@ struct EntitiesView: View {
                                     selectedAsset = AssetRef(id: asset.id)
                                 } label: {
                                     HStack(spacing: 12) {
-                                        EntityBadge(kind: asset.kind, size: 34)
+                                        AssetIcon(asset: asset, size: 34)
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(asset.name)
                                                 .font(AtlasFont.cell)
@@ -283,3 +283,4 @@ struct EntitiesView: View {
         .padding(.vertical, 50)
     }
 }
+

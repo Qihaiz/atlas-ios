@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 账户详情
 
@@ -11,6 +12,7 @@ struct AccountDetailSheet: View {
     @State private var confirmDelete = false
     @State private var selectedAsset: EntityRef?
     @State private var selectedIdentity: Identity?
+    @State private var revealed = false
 
     private struct EntityRef: Identifiable { let id: UUID }
 
@@ -142,9 +144,16 @@ struct AccountDetailSheet: View {
                     SheetHeader(title: "资料")
                     SheetGroup {
                         ValueRow(title: "登录方式", value: account.loginMethod.title)
-                        if !account.credIn.isEmpty {
+                        SheetDivider()
+                        ValueRow(title: "保存位置", value: (account.credVault ?? .none).title)
+                        if (account.credVault ?? .none).storesSecret {
+                            if let secret = account.secret, !secret.isEmpty {
+                                SheetDivider()
+                                secretRow(secret)
+                            }
+                        } else if let item = account.credItem, !item.isEmpty {
                             SheetDivider()
-                            ValueRow(title: "密码在", value: account.credIn)
+                            ValueRow(title: "条目名", value: item)
                         }
                         if !account.totpIn.isEmpty {
                             SheetDivider()
@@ -206,6 +215,44 @@ struct AccountDetailSheet: View {
     }
 }
 
+    private func secretRow(_ secret: String) -> some View {
+        HStack(spacing: 8) {
+            Text("密码")
+                .font(AtlasFont.cell)
+                .foregroundStyle(AtlasColor.label)
+
+            Spacer(minLength: 6)
+
+            Text(revealed ? secret : "••••••••••")
+                .font(.system(size: 15, design: .monospaced))
+                .foregroundStyle(revealed ? AtlasColor.label : AtlasColor.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Button {
+                Task {
+                    if revealed {
+                        withAnimation(AtlasMotion.quick) { revealed = false }
+                        return
+                    }
+                    if await Biometrics.authenticate() {
+                        withAnimation(AtlasMotion.bounce) { revealed = true }
+                        try? await Task.sleep(nanoseconds: 20_000_000_000)
+                        withAnimation(AtlasMotion.quick) { revealed = false }
+                    }
+                }
+            } label: {
+                Image(systemName: revealed ? "eye.slash.fill" : "faceid")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(AtlasColor.tint)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: AtlasSpace.row)
+    }
 // MARK: - 账户编辑器
 
 struct AccountEditor: View {
@@ -309,9 +356,50 @@ struct AccountEditor: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "凭据位置")
+                        SheetHeader(title: "凭据")
                         SheetGroup {
-                            EditField(label: "密码在", text: $draft.credIn, placeholder: "1Password / Bitwarden")
+                            OptionRow(
+                                title: "保存位置",
+                                selection: Binding(
+                                    get: { draft.credVault ?? .none },
+                                    set: { draft.credVault = $0 }
+                                ),
+                                options: CredentialVault.allCases,
+                                label: { $0.title }
+                            )
+
+                            if (draft.credVault ?? .none).storesSecret {
+                                SheetDivider()
+                                HStack(spacing: 10) {
+                                    Text("密码")
+                                        .font(AtlasFont.cell)
+                                        .foregroundStyle(AtlasColor.label)
+                                    Spacer(minLength: 8)
+                                    SecureField("存一份在这里", text: Binding(
+                                        get: { draft.secret ?? "" },
+                                        set: { draft.secret = $0 }
+                                    ))
+                                    .font(AtlasFont.cell)
+                                    .multilineTextAlignment(.trailing)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: AtlasSpace.row)
+
+                                Text("存在这台设备上；再次查看需要 Face ID。")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(AtlasColor.tertiary)
+                                    .padding(.horizontal, 16)
+                                    .padding(.bottom, 10)
+                            } else {
+                                SheetDivider()
+                                EditField(label: "条目名", text: Binding(
+                                    get: { draft.credItem ?? "" },
+                                    set: { draft.credItem = $0 }
+                                ), placeholder: "1Password 里的条目名")
+                            }
+
                             SheetDivider()
                             EditField(label: "2FA 在", text: $draft.totpIn, placeholder: "哪个 App，或「未开」")
                             SheetDivider()
@@ -379,3 +467,4 @@ struct AccountEditor: View {
         onFinish()
     }
 }
+

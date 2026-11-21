@@ -67,7 +67,7 @@ struct EntityDetailSheet: View {
                         PlatformTile(platform: platform, size: 72)
                             .shadow(color: platform.color.opacity(0.32), radius: 14, y: 6)
                     } else {
-                        EntityBadge(kind: asset.kind, size: 72)
+                        AssetIcon(asset: asset, size: 72)
                     }
 
                     Text(asset.name)
@@ -224,3 +224,4 @@ struct EntityDetailSheet: View {
         return rows
     }
 }
+
