@@ -386,7 +386,7 @@ struct ThreadsView: View {
     }
 
     @ViewBuilder
-    private func nodeView(_ node: GraphNode, width: CGFloat, column: Int) -> some View {
+    private func nodeView(_ node: GraphNode, width: CGFloat) -> some View {
         Button {
             tap(node)
         } label: {
@@ -733,6 +733,7 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 
 
