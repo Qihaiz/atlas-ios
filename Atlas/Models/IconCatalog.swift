@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 图标目录：优先用内置 Asset（112 个，提取自 Web 版 icons/），
-/// 找不到时退回预设库匹配，再退回首字母色块。
+/// 图标目录：内置 112 个 Asset（提取自 Web 版 icons/）。
+/// 关键：源图本身就是"满幅方块 + 自带圆角/背景"，所以**不能再套白底、不能内缩**，
+/// 否则会出现双圆角 + 白边，看起来生硬割裂。这里只做裁切 + 一条极细描边。
 enum IconCatalog {
     static func image(domain: String) -> Image? {
         let key = domain.lowercased()
@@ -23,49 +24,86 @@ enum IconCatalog {
     }
 }
 
-/// App 图标瓦片：白底圆角 + 图标内缩 16%（对应 .fav{background:#fff} / img 68%）
+/// App 图标瓦片：满幅裁切 + 连续圆角（squircle 感），无白底、无内缩。
 struct AppTile: View {
-    let app: LinkedApp
+    let name: String
+    let domain: String
+    let hex: UInt32
     var size: CGFloat
+
+    init(app: LinkedApp, size: CGFloat) {
+        self.name = app.name
+        self.domain = app.domain
+        self.hex = app.hex
+        self.size = size
+    }
+
+    init(name: String, domain: String, hex: UInt32, size: CGFloat) {
+        self.name = name
+        self.domain = domain
+        self.hex = hex
+        self.size = size
+    }
+
+    private var radius: CGFloat { size * 0.225 }
 
     var body: some View {
         Group {
-            if let icon = IconCatalog.image(name: app.name, domain: app.domain) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                        .fill(Color.white)
-                    icon
-                        .resizable()
-                        .scaledToFit()
-                        .padding(size * 0.16)
-                }
+            if let icon = IconCatalog.image(name: name, domain: domain) {
+                icon
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+                    }
             } else {
                 ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [
-                                    app.color.opacity(0.85).blended(with: .white),
-                                    app.color
-                                ],
+                                colors: [Color(hex: hex).blended(with: .white, ratio: 0.22), Color(hex: hex)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
                         )
-                    Text(String(app.name.prefix(1)).uppercased())
-                        .font(.system(size: size * 0.44, weight: .semibold))
+                    Text(String(name.prefix(1)).uppercased())
+                        .font(.system(size: size * 0.42, weight: .semibold))
                         .foregroundStyle(.white)
                 }
+                .frame(width: size, height: size)
             }
         }
-        .frame(width: size, height: size)
+        .compositingGroup()
+    }
+}
+
+/// 已合并的 App 节点：同名 App 只出现一次，挂多个身份。
+struct AppNode: Identifiable, Hashable {
+    var id: String { name }
+    let name: String
+    let domain: String
+    let hex: UInt32
+    let category: String
+    var identities: [Identity]
+
+    var color: Color { Color(hex: hex) }
+
+    static func == (lhs: AppNode, rhs: AppNode) -> Bool {
+        lhs.name == rhs.name && lhs.identities.map(\.id) == rhs.identities.map(\.id)
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
     }
 }
 
 extension Color {
-    /// 近似 color-mix(in srgb, c 72%, #fff)
-    func blended(with other: Color) -> Color {
-        Color(uiColor: UIColor(self).blended(with: UIColor(other), ratio: 0.28))
+    /// 近似 color-mix(in srgb, c 78%, #fff)
+    func blended(with other: Color, ratio: CGFloat) -> Color {
+        Color(uiColor: UIColor(self).blended(with: UIColor(other), ratio: ratio))
     }
 }
 

@@ -5,16 +5,15 @@ import SwiftUI
 struct WalletView: View {
     let identities: [Identity]
     let cardWidth: CGFloat
+    @Binding var currentID: UUID?
     var onSelect: (Identity) -> Void
-
-    @State private var currentID: UUID?
 
     private var height: CGFloat { cardWidth / AtlasCard.aspect + 64 }
 
     private var currentIndex: Int {
         guard let currentID,
-              let idx = identities.firstIndex(where: { $0.id == currentID }) else { return 0 }
-        return idx
+              let index = identities.firstIndex(where: { $0.id == currentID }) else { return 0 }
+        return index
     }
 
     var body: some View {
@@ -61,6 +60,10 @@ struct WalletView: View {
         .onAppear {
             if currentID == nil { currentID = identities.first?.id }
         }
+        .onChange(of: identities.map(\.id)) { _, ids in
+            if let currentID, ids.contains(currentID) { return }
+            self.currentID = ids.first
+        }
     }
 }
 
@@ -71,10 +74,10 @@ struct Dots: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            ForEach(0..<max(count, 1), id: \.self) { i in
+            ForEach(0..<max(count, 1), id: \.self) { item in
                 Capsule(style: .continuous)
-                    .fill(i == index ? Color.white : Color.white.opacity(0.25))
-                    .frame(width: i == index ? 18 : 7, height: 7)
+                    .fill(item == index ? Color.white : Color.white.opacity(0.25))
+                    .frame(width: item == index ? 18 : 7, height: 7)
                     .animation(AtlasMotion.bounce, value: index)
             }
         }

@@ -21,6 +21,39 @@ final class Store: ObservableObject {
         identities.filter { $0.kind == kind }.count
     }
 
+    /// 同名 App 合并成一个节点，挂上所有绑定它的身份。
+    var appNodes: [AppNode] {
+        var order: [String] = []
+        var map: [String: AppNode] = [:]
+        for identity in identities {
+            for app in identity.linked {
+                if var existing = map[app.name] {
+                    if !existing.identities.contains(where: { $0.id == identity.id }) {
+                        existing.identities.append(identity)
+                    }
+                    map[app.name] = existing
+                } else {
+                    map[app.name] = AppNode(
+                        name: app.name,
+                        domain: app.domain,
+                        hex: app.hex,
+                        category: app.category,
+                        identities: [identity]
+                    )
+                    order.append(app.name)
+                }
+            }
+        }
+        return order.compactMap { map[$0] }
+    }
+
+    /// 某个 App 名被哪些身份绑定（用于列表右侧的彩点）
+    func identities(boundTo appName: String) -> [Identity] {
+        identities.filter { identity in
+            identity.linked.contains { $0.name == appName }
+        }
+    }
+
     func identity(for appID: UUID) -> Identity? {
         identities.first { $0.linked.contains { $0.id == appID } }
     }

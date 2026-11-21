@@ -4,12 +4,20 @@ struct HomeView: View {
     @EnvironmentObject private var store: Store
 
     @State private var kind: IdentityKind = .email
+    @State private var currentIdentityID: UUID?
     @State private var selectedIdentity: Identity?
     @State private var selectedApp: LinkedApp?
     @State private var appOwner: String = ""
 
     private var shown: [Identity] {
         store.identities.filter { $0.kind == kind }
+    }
+
+    private var current: Identity? {
+        if let currentIdentityID, let hit = shown.first(where: { $0.id == currentIdentityID }) {
+            return hit
+        }
+        return shown.first
     }
 
     private var counts: [IdentityKind: Int] {
@@ -26,11 +34,17 @@ struct HomeView: View {
         return "\(emails) 个邮箱、\(phones) 个手机号，关联着 \(store.appsCount) 个网站与 App"
     }
 
+    private var boundApps: [LinkedApp] {
+        (current?.linked ?? []).sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 AtlasColor.bg.ignoresSafeArea()
-                GlowBackground(color: shown.first?.skin.color ?? AtlasColor.tint)
+                GlowBackground(color: current?.skin.color ?? AtlasColor.tint)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -43,19 +57,23 @@ struct HomeView: View {
 
                         WalletView(
                             identities: shown,
-                            cardWidth: AtlasCard.width(for: geo.size.width)
+                            cardWidth: AtlasCard.width(for: geo.size.width),
+                            currentID: $currentIdentityID
                         ) { identity in
                             selectedIdentity = identity
                         }
                         .padding(.top, 10)
 
-                        recent
-                            .padding(.top, 26)
+                        boundSection
+                            .padding(.top, 22)
                     }
                     .padding(.bottom, 120)
                 }
                 .scrollIndicators(.hidden)
             }
+        }
+        .onChange(of: kind) { _, newValue in
+            currentIdentityID = store.identities.first { $0.kind == newValue }?.id
         }
         .sheet(item: $selectedIdentity) { identity in
             IdentitySheet(identity: identity)
@@ -77,87 +95,98 @@ struct HomeView: View {
         }
     }
 
-    // MARK: 最近添加（可点）
+    // MARK: 绑定的网站（跟随当前卡片）
 
-    private struct RecentRow: Identifiable {
-        let app: LinkedApp
-        let owner: String
-        var id: UUID { app.id }
-    }
-
-    private var recentRows: [RecentRow] {
-        var rows: [RecentRow] = []
-        for identity in store.identities {
-            for app in identity.linked {
-                rows.append(RecentRow(app: app, owner: identity.label))
-            }
-        }
-        return rows.sorted { $0.app.createdAt > $1.app.createdAt }
-    }
-
-    private var recent: some View {
+    private var boundSection: some View {
         VStack(alignment: .leading, spacing: AtlasSpace.headGap) {
-            Text("最近添加")
-                .font(AtlasFont.h2)
-                .tracking(-0.44)
-                .foregroundStyle(AtlasColor.label)
-                .padding(.horizontal, AtlasSpace.gutter)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("绑定的网站")
+                    .font(AtlasFont.h2)
+                    .tracking(-0.44)
+                    .foregroundStyle(AtlasColor.label)
+                Text("· \(boundApps.count)")
+                    .font(AtlasFont.h2)
+                    .tracking(-0.44)
+                    .foregroundStyle(AtlasColor.tertiary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, AtlasSpace.gutter)
 
-            VStack(spacing: 0) {
-                ForEach(Array(recentRows.prefix(4))) { row in
-                    Button {
-                        appOwner = row.owner
-                        selectedApp = row.app
-                    } label: {
-                        HStack(spacing: 13) {
-                            AppTile(app: row.app, size: 42)
+            if boundApps.isEmpty {
+                Text("还没有记录。右上角 + 添加。")
+                    .font(.system(size: 15))
+                    .foregroundStyle(AtlasColor.secondary)
+                    .padding(.horizontal, AtlasSpace.gutter)
+                    .padding(.vertical, 8)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(boundApps) { app in
+                        Button {
+                            appOwner = current?.label ?? ""
+                            selectedApp = app
+                        } label: {
+                            HStack(spacing: 13) {
+                                AppTile(app: app, size: 44)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(row.app.name)
+                                Text(app.name)
                                     .font(AtlasFont.cell)
                                     .foregroundStyle(AtlasColor.label)
-                                Text(row.owner)
-                                    .font(AtlasFont.sub)
-                                    .foregroundStyle(AtlasColor.secondary)
-                            }
+                                    .lineLimit(1)
 
-                            Spacer(minLength: 0)
+                                Spacer(minLength: 8)
 
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AtlasColor.tertiary)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: AtlasSpace.row)
-                        .contentShape(Rectangle())
-                        .overlay(alignment: .top) {
-                            if row.id != recentRows.first?.id {
-                                Rectangle()
-                                    .fill(AtlasColor.separator)
-                                    .frame(height: 0.5)
-                                    .padding(.leading, 70)
+                                IdentityDots(identities: store.identities(boundTo: app.name))
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AtlasColor.tertiary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 62)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .top) {
+                                if app.id != boundApps.first?.id {
+                                    Rectangle()
+                                        .fill(AtlasColor.separator)
+                                        .frame(height: 0.5)
+                                        .padding(.leading, 70)
+                                }
                             }
                         }
+                        .buttonStyle(RowButtonStyle())
                     }
-                    .buttonStyle(RowButtonStyle())
                 }
+                .background(
+                    AtlasColor.surface2,
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                )
+                .padding(.horizontal, AtlasSpace.gutter)
             }
-            .background(
-                AtlasColor.surface2,
-                in: RoundedRectangle(cornerRadius: AtlasRadius.group, style: .continuous)
-            )
-            .padding(.horizontal, AtlasSpace.gutter)
+        }
+        .animation(AtlasMotion.smooth, value: current?.id)
+    }
+}
+
+/// 一行右侧的身份彩点：这个 App 被哪些身份绑着
+struct IdentityDots: View {
+    let identities: [Identity]
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(Array(identities.prefix(4))) { identity in
+                Circle()
+                    .fill(identity.skin.color)
+                    .frame(width: 8, height: 8)
+            }
         }
     }
 }
 
-/// 行按压反馈：底色提亮 + 轻微回弹
+/// 行按压反馈：底色提亮
 struct RowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(
-                configuration.isPressed ? AtlasColor.fill : Color.clear
-            )
+            .background(configuration.isPressed ? AtlasColor.fill : Color.clear)
             .animation(AtlasMotion.quick, value: configuration.isPressed)
     }
 }
