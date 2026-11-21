@@ -511,7 +511,7 @@ struct EntityEditor: View {
     private var expirySection: some View {
         if draft.kind == .card {
             SheetGroup {
-                DateRow(title: "有效期", date: expiryBinding, components: .monthYear)
+                DateRow(title: "有效期", date: expiryBinding, components: .date)
                 SheetDivider()
                 if let expiry = draft.expiry {
                     ValueRow(title: "剩余", value: ExpiryState(date: expiry).title)
@@ -564,4 +564,5 @@ struct EntityEditor: View {
         onFinish()
     }
 }
+
 

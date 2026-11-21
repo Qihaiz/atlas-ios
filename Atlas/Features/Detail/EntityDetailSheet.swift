@@ -120,7 +120,7 @@ struct EntityDetailSheet: View {
                 .staggerIn(4)
 
                 if entity.kind.hasExpiry, let date = entity.expiry {
-                    Text("\(entity.kind.expiryLabel)：\(date.formatted(date: .long, time: .omitted))")
+                    Text("\(entity.kind.expiryLabel)：\(expiryText(entity, date))")
                         .font(.system(size: 12.5))
                         .foregroundStyle(AtlasColor.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,6 +176,15 @@ struct EntityDetailSheet: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func expiryText(_ entity: Entity, _ date: Date) -> String {
+        if entity.kind == .card {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "MM/yyyy"
+            return formatter.string(from: date)
+        }
+        return date.formatted(date: .long, time: .omitted)
+    }
+
     private func infoRows(_ entity: Entity) -> [(String, String)] {
         var rows: [(String, String)] = []
 
@@ -221,3 +230,4 @@ struct EntityDetailSheet: View {
         return rows
     }
 }
+
