@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// 卡包横滑：原生滚动吸附 + scrollTransition 驱动 Coverflow 位姿。
+/// 位姿公式来自 app.js:319 —— rotateY(±16°) / scale(1-0.12|d|) / opacity(1-0.35|d|)。
+struct WalletView: View {
+    let identities: [Identity]
+    let cardWidth: CGFloat
+    var onSelect: (Identity) -> Void
+
+    @State private var currentID: UUID?
+
+    private var height: CGFloat { cardWidth / AtlasCard.aspect + 64 }
+
+    private var currentIndex: Int {
+        guard let currentID,
+              let idx = identities.firstIndex(where: { $0.id == currentID }) else { return 0 }
+        return idx
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(identities) { identity in
+                        Button {
+                            onSelect(identity)
+                        } label: {
+                            IdentityCardView(
+                                identity: identity,
+                                width: cardWidth,
+                                focused: currentID == identity.id
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .containerRelativeFrame(.horizontal)
+                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                            let d = phase.value
+                            let ad = min(abs(d), 1.6)
+                            return content
+                                .rotation3DEffect(
+                                    .degrees(Double(d) * -16),
+                                    axis: (x: 0, y: 1, z: 0),
+                                    perspective: 0.55
+                                )
+                                .scaleEffect(1 - ad * 0.12)
+                                .opacity(1 - ad * 0.35)
+                        }
+                        .id(identity.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $currentID)
+            .scrollIndicators(.hidden)
+            .frame(height: height)
+            .sensoryFeedback(.selection, trigger: currentID)
+
+            Dots(count: identities.count, index: currentIndex)
+        }
+        .onAppear {
+            if currentID == nil { currentID = identities.first?.id }
+        }
+    }
+}
+
+/// 圆点指示器：当前项拉长成 18pt 胶囊（对应 .dots i.on）
+struct Dots: View {
+    let count: Int
+    let index: Int
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<max(count, 1), id: \.self) { i in
+                Capsule(style: .continuous)
+                    .fill(i == index ? Color.white : Color.white.opacity(0.25))
+                    .frame(width: i == index ? 18 : 7, height: 7)
+                    .animation(AtlasMotion.bounce, value: index)
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+}

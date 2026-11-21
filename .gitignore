@@ -1,0 +1,16 @@
+# Build output
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.xcarchive
+
+# XcodeGen output (regenerated in CI)
+*.xcodeproj/
+*.xcworkspace/
+
+# macOS
+.DS_Store
+
+# Logs
+build.log

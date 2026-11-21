@@ -1,0 +1,83 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # macos-latest first; if the iOS 26/27 SDK is missing, switch to a pinned image.
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect toolchain
+        run: |
+          echo "### Xcode"
+          xcodebuild -version
+          echo
+          echo "### Installed Xcode builds"
+          ls -1 /Applications | grep -i '^xcode' || true
+          echo
+          echo "### SDKs"
+          xcodebuild -showsdks || true
+          echo
+          echo "### iphoneos SDK version"
+          xcrun --sdk iphoneos --show-sdk-version || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: |
+          xcodegen generate
+          ls -la Atlas.xcodeproj
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Atlas.xcodeproj \
+            -scheme Atlas \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build.log | tail -n 60
+          echo "--- app bundle ---"
+          ls -la build/Build/Products/Release-iphoneos/ || true
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload Atlas.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Atlas.app Payload/
+          zip -qry Atlas.ipa Payload
+          ls -lh Atlas.ipa
+          unzip -l Atlas.ipa | head -n 20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atlas-unsigned-ipa
+          path: Atlas.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
