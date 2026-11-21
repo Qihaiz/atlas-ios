@@ -177,6 +177,7 @@ struct AppEditSheet: View {
         _category = State(initialValue: app.category)
         _handle = State(initialValue: app.handle)
         _notes = State(initialValue: app.note)
+        _bound = State(initialValue: [])
     }
 
     private var canSave: Bool {
