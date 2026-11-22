@@ -27,8 +27,10 @@ struct RootView: View {
         }
         .overlay { PrivacyShield(isActive: scenePhase == .active) }
         .overlay {
-            ToastBanner(text: store.undoMessage, actionTitle: "撤销") {
+            UndoBanner(text: store.undoMessage) {
                 store.undo()
+                store.undoMessage = nil
+            } onDismiss: {
                 store.undoMessage = nil
             }
         }
@@ -99,5 +101,6 @@ struct PrivacyShield: View {
         .animation(AtlasMotion.quick, value: isActive)
     }
 }
+
 
 

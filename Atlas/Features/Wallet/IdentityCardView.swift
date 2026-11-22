@@ -119,8 +119,13 @@ struct IdentityCardView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
                 HStack(spacing: 8) {
-                    Image(systemName: identity.kind.symbol)
-                        .font(.system(size: 15, weight: .semibold))
+                    if let domain = AutoDetect.providerDomain(label: identity.label),
+                       let icon = IconCatalog.image(domain: domain) {
+                        IconTile(image: icon, size: 20)
+                    } else {
+                        Image(systemName: identity.kind.symbol)
+                            .font(.system(size: 15, weight: .semibold))
+                    }
                     Text(identity.label)
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(1)
@@ -191,4 +196,5 @@ struct IdentityCardView: View {
         }
     }
 }
+
 

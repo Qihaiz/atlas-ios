@@ -399,3 +399,58 @@ struct RowButtonStyle: ButtonStyle {
             .animation(AtlasMotion.quick, value: configuration.isPressed)
     }
 }
+
+/// 撤销提示：顶部横幅，不是底部小胶囊
+struct UndoBanner: View {
+    let text: String?
+    var onUndo: () -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        VStack {
+            if let text {
+                HStack(spacing: 10) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AtlasColor.danger)
+
+                    Text(text)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    Button("撤销") { onUndo() }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(AtlasColor.label, in: Capsule())
+
+                    Button { onDismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(AtlasColor.tertiary)
+                            .frame(width: 26, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                }
+                .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Spacer()
+        }
+        .animation(AtlasMotion.bounce, value: text)
+    }
+}

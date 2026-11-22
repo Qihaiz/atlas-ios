@@ -69,6 +69,24 @@ enum AutoDetect {
         return nil
     }
 
+    /// 标签 → 服务商域名（用来取图标）
+    static func providerDomain(label: String) -> String? {
+        let key = label.lowercased()
+        if key.contains("gmail") || key.contains("google") { return "gmail.com" }
+        if key.contains("outlook") || key.contains("hotmail") { return "outlook.com" }
+        if key.contains("qq") { return "qq.com" }
+        if key.contains("网易") || key.contains("163") { return "mail.163.com" }
+        if key.contains("icloud") { return "icloud.com" }
+        if key.contains("proton") { return "proton.me" }
+        if key.contains("yahoo") { return "mail.yahoo.com" }
+        if key.contains("yandex") { return "yandex.com" }
+        if key.contains("zoho") { return "zoho.com" }
+        if key.contains("移动") { return "10086.cn" }
+        if key.contains("联通") { return "10010.com" }
+        if key.contains("电信") { return "189.cn" }
+        return nil
+    }
+
     // MARK: 平台
 
     /// 域名 → 预置平台
@@ -133,3 +151,4 @@ enum AutoDetect {
         return "账号名 / UID / 邮箱"
     }
 }
+
