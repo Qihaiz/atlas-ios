@@ -32,6 +32,7 @@ struct SettingsSheet: View {
     @State private var toast: String?
     @State private var confirmImport = false
     @State private var pendingData: Data?
+    @AppStorage("atlas.requireUnlock") private var requireUnlock = false
 
     var body: some View {
         NavigationStack {
@@ -65,6 +66,18 @@ struct SettingsSheet: View {
                             }
                         }
                         .staggerIn(1)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            SheetHeader(title: "安全")
+                            SheetGroup {
+                                ToggleRow(title: "启动时要求 Face ID", isOn: $requireUnlock)
+                            }
+                            Text("关闭时随时可看，隐藏号码请用「打码」开关（下一版）。")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(AtlasColor.tertiary)
+                                .padding(.horizontal, 4)
+                        }
+                        .staggerIn(2)
 
                         VStack(alignment: .leading, spacing: 8) {
                             SheetHeader(title: "关于")
@@ -198,6 +211,7 @@ struct SettingsSheet: View {
         return formatter.string(from: Date())
     }
 }
+
 
 
 

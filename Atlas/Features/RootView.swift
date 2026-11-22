@@ -22,6 +22,7 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(AtlasColor.tint)
         .environmentObject(store)
+        .appLock()
         .onChange(of: store.tab) { old, new in
             store.previousTab = old
         }
@@ -101,6 +102,7 @@ struct PrivacyShield: View {
         .animation(AtlasMotion.quick, value: isActive)
     }
 }
+
 
 
 
