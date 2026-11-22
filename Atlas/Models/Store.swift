@@ -75,17 +75,36 @@ final class Store: ObservableObject {
         return dir.appendingPathComponent("atlas.json")
     }
 
+    private func seedSamples() {
+        let sample = Store.samples()
+        identities = sample.identities
+        platforms = sample.platforms
+        accounts = sample.accounts
+        assets = sample.assets
+    }
+
+    /// 解不开的存档先另存一份，别让示例数据把它顶掉
+    private static func quarantine(_ data: Data) {
+        let folder = fileURL.deletingLastPathComponent()
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let target = folder.appendingPathComponent("atlas-broken-\(formatter.string(from: Date())).json")
+        try? data.write(to: target, options: .atomic)
+    }
+
     private func load() {
         isLoading = true
         defer { isLoading = false }
 
-        guard let data = try? Data(contentsOf: Self.fileURL),
-              var archive = try? JSONDecoder().decode(Archive.self, from: data) else {
-            let sample = Store.samples()
-            identities = sample.identities
-            platforms = sample.platforms
-            accounts = sample.accounts
-            assets = sample.assets
+        guard let data = try? Data(contentsOf: Self.fileURL) else {
+            seedSamples()
+            return
+        }
+
+        guard var archive = try? JSONDecoder().decode(Archive.self, from: data) else {
+            // 解不开就先留一份原件：示例数据不会把它盖掉，之后还能手工救回来
+            Self.quarantine(data)
+            seedSamples()
             return
         }
 

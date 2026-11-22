@@ -46,6 +46,10 @@ struct RootView: View {
         }
         .onAppear { Privacy.on = maskOn }
         .onChange(of: maskOn) { _, new in Privacy.on = new }
+        .onChange(of: scenePhase) { _, phase in
+            // 一进后台立刻落盘，不等 350ms 节流
+            if phase != .active { store.saveNow() }
+        }
         .task {
             Privacy.on = maskOn
             NotificationScheduler.sync(entities: store.assets)
