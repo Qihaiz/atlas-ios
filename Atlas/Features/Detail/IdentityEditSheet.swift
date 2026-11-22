@@ -15,6 +15,8 @@ struct IdentityEditorBody: View {
     @State private var skin: AtlasSkin
     @State private var notes: String
     @State private var labelEdited = false
+    @State private var addedCount = 0
+    @State private var showContinue = false
 
     init(identity: Identity, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
         self.original = identity
@@ -124,6 +126,13 @@ struct IdentityEditorBody: View {
                 label = detected ?? ""
             }
         }
+        .overlay(alignment: .bottom) {
+            ContinueBar(count: addedCount, isShown: showContinue) {
+                onFinish()
+            } onContinue: {
+                showContinue = false
+            }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -153,10 +162,16 @@ struct IdentityEditorBody: View {
         updated.note = notes
         if isNew {
             store.add(updated)
+            addedCount += 1
+            showContinue = true
+            value = ""
+            label = ""
+            notes = ""
+            labelEdited = false
         } else {
             store.update(updated)
+            onFinish()
         }
-        onFinish()
     }
 }
 
@@ -272,6 +287,7 @@ struct NotesEditor: View {
         }
     }
 }
+
 
 
 

@@ -454,3 +454,38 @@ struct UndoBanner: View {
         .animation(AtlasMotion.bounce, value: text)
     }
 }
+
+/// 连续添加：保存后不退出，问「继续吗」
+struct ContinueBar: View {
+    let count: Int
+    let isShown: Bool
+    var onDone: () -> Void
+    var onContinue: () -> Void
+
+    var body: some View {
+        Group {
+            if isShown {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(AtlasColor.green)
+                    Text("已添加 \(count) 个")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                    Spacer(minLength: 8)
+                    Button("完成", action: onDone)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AtlasColor.secondary)
+                    Button("继续添加", action: onContinue)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AtlasColor.tint)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 18)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(AtlasMotion.bounce, value: isShown)
+    }
+}

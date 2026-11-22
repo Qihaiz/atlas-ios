@@ -230,6 +230,8 @@ struct AccountEditor: View {
     private let isNew: Bool
     private let onFinish: () -> Void
     @State private var bound: Set<UUID>
+    @State private var addedCount = 0
+    @State private var showContinue = false
 
     init(account: Account, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
         _draft = State(initialValue: account)
@@ -427,6 +429,13 @@ struct AccountEditor: View {
             let suggested = AutoDetect.loginDefault(platformName: platform.name)
             if suggested != .password { draft.loginMethod = suggested }
         }
+        .overlay(alignment: .bottom) {
+            ContinueBar(count: addedCount, isShown: showContinue) {
+                onFinish()
+            } onContinue: {
+                showContinue = false
+            }
+        }
         .navigationTitle(isNew ? "新建账户" : "编辑账户")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -472,7 +481,17 @@ struct AccountEditor: View {
         result.identityIDs = Array(bound)
         result.username = result.username.trimmingCharacters(in: .whitespaces)
         store.upsert(result)
-        onFinish()
+        if isNew {
+            addedCount += 1
+            showContinue = true
+            draft.username = ""
+            draft.note = ""
+            draft.totpIn = ""
+            draft.recoveryIn = ""
+            bound = []
+        } else {
+            onFinish()
+        }
     }
 }
 
@@ -532,6 +551,7 @@ struct SecretRow: View {
         .frame(minHeight: AtlasSpace.row)
     }
 }
+
 
 
 
