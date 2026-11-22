@@ -10,7 +10,7 @@ struct SheetGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) { content }
+        LazyVStack(spacing: 0) { content }
             .clipShape(RoundedRectangle(cornerRadius: AtlasRadius.group, style: .continuous))
             .atlasSurface()
     }

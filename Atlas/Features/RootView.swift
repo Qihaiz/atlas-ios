@@ -4,6 +4,8 @@ struct RootView: View {
     @StateObject private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("atlas.mask") private var maskOn = false
+    @AppStorage("atlas.onboarded") private var onboarded = false
+    @State private var showGuide = false
 
     var body: some View {
         TabView(selection: $store.tab) {
@@ -25,6 +27,9 @@ struct RootView: View {
         .tint(AtlasColor.tint)
         .environmentObject(store)
         .appLock()
+        .fullScreenCover(isPresented: $showGuide) {
+            OnboardingView().environmentObject(store)
+        }
         .onChange(of: store.tab) { old, new in
             store.previousTab = old
         }
@@ -44,7 +49,10 @@ struct RootView: View {
                 store.undoMessage = nil
             }
         }
-        .onAppear { Privacy.on = maskOn }
+        .onAppear {
+            Privacy.on = maskOn
+            if !onboarded && store.launchedFresh { showGuide = true }
+        }
         .onChange(of: maskOn) { _, new in Privacy.on = new }
         .onChange(of: scenePhase) { _, phase in
             // 一进后台立刻落盘，不等 350ms 节流

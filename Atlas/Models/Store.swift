@@ -75,7 +75,11 @@ final class Store: ObservableObject {
         return dir.appendingPathComponent("atlas.json")
     }
 
+    /// 首次启动（没有存档）时置真，用来决定要不要走新手引导
+    private(set) var launchedFresh = false
+
     private func seedSamples() {
+        launchedFresh = true
         let sample = Store.samples()
         identities = sample.identities
         platforms = sample.platforms
@@ -240,6 +244,16 @@ final class Store: ObservableObject {
     }
 
     // MARK: - 写入
+
+    /// 从零开始：清空所有层，给新手引导用
+    func clearAll() {
+        snapshot()
+        identities = []
+        platforms = []
+        accounts = []
+        assets = []
+        saveNow()
+    }
 
     func add(_ identity: Identity) {
         var copy = identity
