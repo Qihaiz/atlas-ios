@@ -25,15 +25,16 @@ struct TimelineSheet: View {
         var list: [Beat] = []
 
         for identity in store.identities {
+            guard let created = identity.createdAt else { continue }
             list.append(
                 Beat(
                     id: "i-" + identity.id.uuidString,
-                    date: identity.createdAt,
+                    date: created,
                     layer: "身份",
-                    title: Mask.of(identity.name),
-                    subtitle: identity.domain.isEmpty ? identity.category : identity.domain,
-                    symbol: "person.fill",
-                    color: Color(hex: identity.hex)
+                    title: Mask.of(identity.label.isEmpty ? identity.value : identity.label),
+                    subtitle: identity.kind.title,
+                    symbol: identity.kind.symbol,
+                    color: identity.skin.color
                 )
             )
         }
@@ -76,7 +77,7 @@ struct TimelineSheet: View {
                     id: "e-" + asset.id.uuidString,
                     date: asset.createdAt,
                     layer: asset.kind.title,
-                    title: Mask.of(asset.title),
+                    title: Mask.of(asset.name.isEmpty ? "未命名" : asset.name),
                     subtitle: asset.subtitle,
                     symbol: asset.kind.symbol,
                     color: AtlasColor.amber

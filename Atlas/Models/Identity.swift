@@ -77,6 +77,7 @@ struct Identity: Identifiable, Codable, Hashable {
     var label: String
     var skin: AtlasSkin
     var note: String = ""
+    var createdAt: Date?
     var linked: [LinkedApp] = []
 
     init(

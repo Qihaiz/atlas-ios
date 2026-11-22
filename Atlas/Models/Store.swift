@@ -222,7 +222,11 @@ final class Store: ObservableObject {
 
     // MARK: - 写入
 
-    func add(_ identity: Identity) { identities.append(identity) }
+    func add(_ identity: Identity) {
+        var copy = identity
+        if copy.createdAt == nil { copy.createdAt = Date() }
+        identities.append(copy)
+    }
 
     func update(_ identity: Identity) {
         if let index = identities.firstIndex(where: { $0.id == identity.id }) {
