@@ -51,7 +51,7 @@ struct RootView: View {
         }
         .onAppear {
             Privacy.on = maskOn
-            if !onboarded && store.launchedFresh { showGuide = true }
+            if !onboarded && (store.launchedFresh || store.isEmpty) { showGuide = true }
         }
         .onChange(of: maskOn) { _, new in Privacy.on = new }
         .onChange(of: scenePhase) { _, phase in

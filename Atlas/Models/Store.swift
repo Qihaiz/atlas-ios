@@ -245,6 +245,11 @@ final class Store: ObservableObject {
 
     // MARK: - 写入
 
+    /// 四层全空（引导中断后重开也要能接着走）
+    var isEmpty: Bool {
+        identities.isEmpty && platforms.isEmpty && accounts.isEmpty && assets.isEmpty
+    }
+
     /// 从零开始：清空所有层，给新手引导用
     func clearAll() {
         snapshot()
