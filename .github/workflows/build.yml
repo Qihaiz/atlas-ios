@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -75,6 +78,28 @@ jobs:
           path: Atlas.ipa
           retention-days: 30
 
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER=$(grep 'MARKETING_VERSION' project.yml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          TAG="v${VER}-b${GITHUB_RUN_NUMBER}"
+          cp Atlas.ipa "Atlas-${VER}-${GITHUB_RUN_NUMBER}.ipa"
+          NOTES=$(cat <<EOF
+          **版本**：${VER}（构建 ${GITHUB_RUN_NUMBER}）
+          **提交**：${GITHUB_SHA:0:7}
+
+          用 Seal / Sideloadly 以 Apple ID 签名后安装（可放进 LiveContainer）。
+          数据只存在本机，换机前记得先导出备份。
+          EOF
+          )
+          gh release create "$TAG" "Atlas-${VER}-${GITHUB_RUN_NUMBER}.ipa" \
+            --title "Atlas ${VER} (${GITHUB_RUN_NUMBER})" \
+            --notes "$NOTES" \
+            --latest
+          echo "released $TAG"
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -82,4 +107,5 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 7
+
 
