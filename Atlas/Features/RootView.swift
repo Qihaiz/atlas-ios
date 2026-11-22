@@ -26,6 +26,19 @@ struct RootView: View {
             store.previousTab = old
         }
         .overlay { PrivacyShield(isActive: scenePhase == .active) }
+        .overlay {
+            ToastBanner(text: store.undoMessage, actionTitle: "撤销") {
+                store.undo()
+                store.undoMessage = nil
+            }
+        }
+        .onChange(of: store.undoMessage) { _, newValue in
+            guard newValue != nil else { return }
+            Task {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                store.undoMessage = nil
+            }
+        }
         .task { NotificationScheduler.sync(entities: store.assets) }
         .onChange(of: store.assets) { _, new in
             NotificationScheduler.sync(entities: new)
@@ -86,4 +99,5 @@ struct PrivacyShield: View {
         .animation(AtlasMotion.quick, value: isActive)
     }
 }
+
 

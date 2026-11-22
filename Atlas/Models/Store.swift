@@ -9,7 +9,8 @@ final class Store: ObservableObject {
     @Published var assets: [Entity] = [] { didSet { scheduleSave() } }
     @Published var tab: Int = 0
     @Published var previousTab: Int = 0
-    @Published var lastBackup: Date?
+        @Published var lastBackup: Date?
+    @Published var undoMessage: String?
 
     private var isLoading = false
     private var saveTask: Task<Void, Never>?
@@ -231,6 +232,7 @@ final class Store: ObservableObject {
 
     func deleteIdentity(_ identity: Identity) {
         snapshot()
+        undoMessage = "已删除 \(identity.label.isEmpty ? identity.value : identity.label)"
         identities.removeAll { $0.id == identity.id }
         for index in accounts.indices {
             accounts[index].identityIDs.removeAll { $0 == identity.id }
@@ -260,6 +262,7 @@ final class Store: ObservableObject {
 
     func deleteAccount(_ account: Account) {
         snapshot()
+        undoMessage = "已删除账户"
         accounts.removeAll { $0.id == account.id }
         for index in assets.indices where assets[index].accountID == account.id {
             assets[index].accountID = nil
@@ -276,6 +279,7 @@ final class Store: ObservableObject {
 
     func delete(_ asset: Entity) {
         snapshot()
+        undoMessage = "已删除 \(asset.name)"
         assets.removeAll { $0.id == asset.id }
     }
 
@@ -405,6 +409,64 @@ final class Store: ObservableObject {
         )
     }
 
+
+    /// CSV 导出：给 Excel 用
+    func csvData() -> Data? {
+        func escape(_ value: String) -> String {
+            let cleaned = value.replacingOccurrences(of: "\"", with: "\"\"")
+            return "\"\(cleaned)\""
+        }
+        var rows: [String] = [
+            ["类型", "名称", "平台", "用户名", "绑定身份", "登录方式", "到期", "金额", "备注"]
+                .map(escape).joined(separator: ",")
+        ]
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        for asset in assets {
+            rows.append([
+                asset.kind.title,
+                asset.name,
+                platform(asset.platformID)?.name ?? "",
+                account(asset.accountID)?.username ?? "",
+                "",
+                "",
+                asset.expiry.map { formatter.string(from: $0) } ?? "",
+                asset.amount.isEmpty ? "" : "\(asset.currency) \(asset.amount)",
+                asset.note
+            ].map(escape).joined(separator: ","))
+        }
+
+        for account in accounts {
+            rows.append([
+                "账户",
+                platform(account.platformID)?.name ?? "",
+                platform(account.platformID)?.name ?? "",
+                account.username,
+                identities(ofAccount: account).map { $0.label.isEmpty ? $0.value : $0.label }.joined(separator: " / "),
+                account.loginMethod.title,
+                "",
+                "",
+                account.note
+            ].map(escape).joined(separator: ","))
+        }
+
+        for identity in identities {
+            rows.append([
+                identity.kind.title,
+                identity.value,
+                identity.label,
+                "",
+                "",
+                "",
+                "",
+                "",
+                identity.note
+            ].map(escape).joined(separator: ","))
+        }
+
+        return rows.joined(separator: "\r\n").data(using: .utf8)
+    }
     // MARK: - 备份
 
     func exportData() -> Data? {
@@ -432,4 +494,6 @@ final class Store: ObservableObject {
         return true
     }
 }
+
+
 

@@ -26,6 +26,8 @@ struct SettingsSheet: View {
 
     @State private var showExporter = false
     @State private var showImporter = false
+    @State private var showCSV = false
+    @State private var csvDocument = BackupDocument()
     @State private var document = BackupDocument()
     @State private var toast: String?
     @State private var confirmImport = false
@@ -52,6 +54,13 @@ struct SettingsSheet: View {
                                 SheetDivider()
                                 ValueRow(title: "导入备份", tint: AtlasColor.tint) {
                                     showImporter = true
+                                }
+                                SheetDivider()
+                                ValueRow(title: "导出 CSV（给 Excel）", tint: AtlasColor.tint) {
+                                    if let data = store.csvData() {
+                                        csvDocument = BackupDocument(data: data)
+                                        showCSV = true
+                                    }
                                 }
                             }
                         }
@@ -97,6 +106,17 @@ struct SettingsSheet: View {
             ) { result in
                 switch result {
                 case .success: flashToast($toast, "备份已导出")
+                case .failure: flashToast($toast, "导出失败")
+                }
+            }
+            .fileExporter(
+                isPresented: $showCSV,
+                document: csvDocument,
+                contentType: .commaSeparatedText,
+                defaultFilename: "atlas-\(Self.stamp())"
+            ) { result in
+                switch result {
+                case .success: flashToast($toast, "CSV 已导出")
                 case .failure: flashToast($toast, "导出失败")
                 }
             }
@@ -168,4 +188,6 @@ struct SettingsSheet: View {
         return formatter.string(from: Date())
     }
 }
+
+
 

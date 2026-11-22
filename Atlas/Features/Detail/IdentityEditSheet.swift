@@ -94,6 +94,15 @@ struct IdentityEditorBody: View {
             }
             .scrollIndicators(.hidden)
         }
+        .onChange(of: value) { _, newValue in
+            guard isNew, label.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            let detected = kind == .email
+                ? AutoDetect.emailProvider(newValue)
+                : AutoDetect.carrier(newValue)
+            if let detected {
+                withAnimation(AtlasMotion.quick) { label = detected }
+            }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -242,3 +251,4 @@ struct NotesEditor: View {
         }
     }
 }
+

@@ -239,6 +239,19 @@ struct AccountEditor: View {
     }
 
     private var platform: Platform? { store.platform(draft.platformID) }
+    static let totpOptions = ["未开", "1Password", "Bitwarden", "iCloud 钥匙串", "Google Authenticator", "其他"]
+    static let recoveryOptions = ["没有", "1Password", "Bitwarden", "纸质记录", "iCloud 钥匙串", "其他"]
+
+    private var vaultItemPlaceholder: String {
+        switch draft.credVault ?? .none {
+        case .onePassword: return "1Password 里的条目名"
+        case .bitwarden: return "Bitwarden 里的条目名"
+        case .keychain: return "钥匙串里的站点"
+        case .paper: return "哪张纸、哪本本子"
+        case .other: return "写清楚存在哪"
+        case .none: return "条目名"
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -268,7 +281,7 @@ struct AccountEditor: View {
                         EditField(
                             label: "用户名",
                             text: $draft.username,
-                            placeholder: "账号名 / UID / 邮箱",
+                            placeholder: AutoDetect.usernamePlaceholder(platformName: platform?.name ?? ""),
                             autocapitalize: .never
                         )
                         SheetDivider()
@@ -364,13 +377,21 @@ struct AccountEditor: View {
                                 EditField(label: "条目名", text: Binding(
                                     get: { draft.credItem ?? "" },
                                     set: { draft.credItem = $0 }
-                                ), placeholder: "1Password 里的条目名")
+                                ), placeholder: vaultItemPlaceholder)
                             }
 
                             SheetDivider()
-                            EditField(label: "2FA 在", text: $draft.totpIn, placeholder: "哪个 App，或「未开」")
+                            OptionRow(title: "2FA 在", selection: $draft.totpIn, options: Self.totpOptions, label: { $0 })
+                            if !Self.totpOptions.contains(draft.totpIn) || draft.totpIn == "其他" {
+                                SheetDivider()
+                                EditField(label: "写在哪", text: $draft.totpIn, placeholder: "具体位置")
+                            }
                             SheetDivider()
-                            EditField(label: "恢复码", text: $draft.recoveryIn, placeholder: "纸质 #3 / 密码本条目")
+                            OptionRow(title: "恢复码", selection: $draft.recoveryIn, options: Self.recoveryOptions, label: { $0 })
+                            if !Self.recoveryOptions.contains(draft.recoveryIn) || draft.recoveryIn == "其他" {
+                                SheetDivider()
+                                EditField(label: "写在哪", text: $draft.recoveryIn, placeholder: "纸质 #3 / 密码本条目")
+                            }
                         }
                     }
 
@@ -385,6 +406,11 @@ struct AccountEditor: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+        }
+        .onChange(of: draft.platformID) { _, _ in
+            guard isNew, let platform else { return }
+            let suggested = AutoDetect.loginDefault(platformName: platform.name)
+            if suggested != .password { draft.loginMethod = suggested }
         }
         .navigationTitle(isNew ? "新建账户" : "编辑账户")
         .navigationBarTitleDisplayMode(.inline)
@@ -491,4 +517,5 @@ struct SecretRow: View {
         .frame(minHeight: AtlasSpace.row)
     }
 }
+
 

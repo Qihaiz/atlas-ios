@@ -143,6 +143,12 @@ struct EntityEditor: View {
         )
     }
 
+    private var instanceOptions: [String] {
+        var list = AutoDetect.instanceTypes(platformName: store.platform(draft.platformID)?.name ?? "")
+        if !draft.brand.isEmpty, !list.contains(draft.brand) { list.insert(draft.brand, at: 0) }
+        return list
+    }
+
     private var platformAccounts: [Account] {
         guard let id = draft.platformID else { return [] }
         return store.accounts(ofPlatform: id)
@@ -165,6 +171,15 @@ struct EntityEditor: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+        }
+        .onChange(of: draft.platformID) { _, _ in
+            guard isNew, let platform = store.platform(draft.platformID) else { return }
+            if draft.kind == .subscription {
+                draft.currency = AutoDetect.currencyDefault(platformName: platform.name)
+            }
+            if draft.kind == .server, draft.brand.isEmpty {
+                draft.brand = AutoDetect.instanceTypes(platformName: platform.name).first ?? ""
+            }
         }
         .navigationTitle(isNew ? "新建\(draft.kind.title)" : "编辑\(draft.kind.title)")
         .navigationBarTitleDisplayMode(.inline)
@@ -291,7 +306,7 @@ struct EntityEditor: View {
                         placeholder: "选择区域"
                     )
                     SheetDivider()
-                    EditField(label: "实例类型", text: $draft.brand, placeholder: "Lightsail / EC2")
+                    OptionRow(title: "实例类型", selection: $draft.brand, options: instanceOptions, label: { $0 }, placeholder: "选择")
                     SheetDivider()
                     EditField(label: "配置", text: $draft.spec, placeholder: "Linux / 2GB")
                     SheetDivider()
@@ -483,5 +498,6 @@ struct EntityEditor: View {
         onFinish()
     }
 }
+
 
 

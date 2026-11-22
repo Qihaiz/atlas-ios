@@ -241,6 +241,18 @@ struct PlatformEditor: View {
             }
             .scrollIndicators(.hidden)
         }
+        .onChange(of: draft.domain) { _, newValue in
+            guard let preset = AutoDetect.platform(domain: newValue) else { return }
+            if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = preset.name }
+            draft.category = preset.category
+            draft.hex = preset.hex
+        }
+        .onChange(of: draft.name) { _, newValue in
+            guard draft.domain.isEmpty, let preset = AutoDetect.platform(name: newValue) else { return }
+            draft.domain = preset.domain
+            draft.category = preset.category
+            draft.hex = preset.hex
+        }
         .navigationTitle("编辑平台")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -263,3 +275,4 @@ struct PlatformEditor: View {
         }
     }
 }
+
