@@ -13,7 +13,7 @@ struct AddSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -186,7 +186,7 @@ struct EntityEditor: View {
 
     var body: some View {
         ZStack {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
 
             ScrollView {
                 VStack(spacing: 20) {

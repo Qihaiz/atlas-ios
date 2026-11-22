@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -33,11 +34,15 @@ struct SettingsSheet: View {
     @State private var confirmImport = false
     @State private var pendingData: Data?
     @AppStorage("atlas.requireUnlock") private var requireUnlock = false
+    @AppStorage("atlas.mask") private var maskOn = false
+    @ObservedObject private var appearance = Appearance.shared
+    @State private var photoItem: PhotosPickerItem?
+    @State private var pickingBackdrop = false
 
     var body: some View {
         NavigationStack {
             ZStack {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -71,8 +76,34 @@ struct SettingsSheet: View {
                             SheetHeader(title: "安全")
                             SheetGroup {
                                 ToggleRow(title: "启动时要求 Face ID", isOn: $requireUnlock)
+                                SheetDivider()
+                                ToggleRow(title: "打码显示", isOn: $maskOn)
                             }
-                            Text("关闭时随时可看，隐藏号码请用「打码」开关（下一版）。")
+                            Text("打码只影响显示：邮箱变 a•••@g•••，号码只留后四位，数据本身不变。")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(AtlasColor.tertiary)
+                                .padding(.horizontal, 4)
+                        }
+                        .staggerIn(2)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            SheetHeader(title: "外观")
+                            SheetGroup {
+                                ValueRow(
+                                    title: appearance.backdrop == .image ? "更换背景图" : "选择背景图",
+                                    tint: AtlasColor.tint
+                                ) {
+                                    pickingBackdrop = true
+                                }
+                                if appearance.image != nil {
+                                    SheetDivider()
+                                    ValueRow(title: "恢复纯黑", tint: AtlasColor.danger) {
+                                        appearance.clear()
+                                        flashToast($toast, "已恢复纯黑")
+                                    }
+                                }
+                            }
+                            Text("照片只存在本机；铺满时会自动压暗，保证文字看得清。")
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(AtlasColor.tertiary)
                                 .padding(.horizontal, 4)
@@ -113,6 +144,19 @@ struct SettingsSheet: View {
                 }
             }
             .overlay { ToastBanner(text: toast) }
+            .photosPicker(isPresented: $pickingBackdrop, selection: $photoItem, matching: .images)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        appearance.setImage(data: data)
+                        flashToast($toast, "背景已更换")
+                    } else {
+                        flashToast($toast, "这张图读不出来")
+                    }
+                    photoItem = nil
+                }
+            }
             .fileExporter(
                 isPresented: $showExporter,
                 document: document,

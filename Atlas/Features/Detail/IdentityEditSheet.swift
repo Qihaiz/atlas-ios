@@ -35,7 +35,7 @@ struct IdentityEditorBody: View {
 
     var body: some View {
         ZStack {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
 
             ScrollView {
                 VStack(spacing: 20) {

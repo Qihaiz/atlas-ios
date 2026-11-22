@@ -27,7 +27,7 @@ struct PlatformDetailSheet: View {
                     Color.clear.onAppear { dismiss() }
                 }
             }
-            .background(AtlasColor.bg.ignoresSafeArea())
+            .background(AtlasBackdrop())
             .navigationTitle(platform?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -103,7 +103,7 @@ struct PlatformDetailSheet: View {
                                 } label: {
                                     HStack(spacing: 10) {
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(account.username.isEmpty ? "未填用户名" : account.username)
+                                            Text(Mask.of(account.username.isEmpty ? "未填用户名" : account.username))
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
                                             Text(account.loginMethod.short)
@@ -197,7 +197,7 @@ struct PlatformEditor: View {
 
     var body: some View {
         ZStack {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
             ScrollView {
                 VStack(spacing: 20) {
                     VStack(spacing: 10) {

@@ -37,7 +37,7 @@ struct PlatformLibraryView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
 
                 VStack(spacing: 12) {
                     searchField
@@ -173,7 +173,7 @@ struct PlatformLibraryView: View {
     private var createSheet: some View {
         NavigationStack {
             ZStack {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
                 ScrollView {
                     VStack(spacing: 20) {
                         VStack(spacing: 10) {

@@ -24,7 +24,7 @@ struct EntityDetailSheet: View {
                     Color.clear.onAppear { dismiss() }
                 }
             }
-            .background(AtlasColor.bg.ignoresSafeArea())
+            .background(AtlasBackdrop())
             .navigationTitle(asset?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -102,7 +102,7 @@ struct EntityDetailSheet: View {
                                         .font(AtlasFont.cell)
                                         .foregroundStyle(AtlasColor.label)
                                     Spacer(minLength: 8)
-                                    Text(account.username.isEmpty ? "未命名" : account.username)
+                                    Text(Mask.of(account.username.isEmpty ? "未命名" : account.username))
                                         .font(AtlasFont.cell)
                                         .foregroundStyle(AtlasColor.secondary)
                                     Image(systemName: "chevron.right")

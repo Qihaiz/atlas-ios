@@ -45,7 +45,7 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
                 GlowBackground(color: current?.skin.color ?? AtlasColor.tint)
 
                 ScrollView {
@@ -198,7 +198,7 @@ struct HomeView: View {
                                         .foregroundStyle(AtlasColor.label)
                                         .lineLimit(1)
                                     if !account.username.isEmpty {
-                                        Text(account.username)
+                                        Text(Mask.of(account.username))
                                             .font(.system(size: 12.5))
                                             .foregroundStyle(AtlasColor.secondary)
                                             .lineLimit(1)

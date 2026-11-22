@@ -11,7 +11,7 @@ struct AppLock: ViewModifier {
             .overlay {
                 if enabled && !unlocked {
                     ZStack {
-                        AtlasColor.bg.ignoresSafeArea()
+                        AtlasBackdrop()
                         VStack(spacing: 16) {
                             Image(systemName: "lock.shield.fill")
                                 .font(.system(size: 42, weight: .semibold))

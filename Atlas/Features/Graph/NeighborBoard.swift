@@ -201,7 +201,7 @@ struct NeighborBoard: View {
     private func name(of node: GraphNode) -> String {
         switch node {
         case .identity(let value): return value.label.isEmpty ? value.value : value.label
-        case .account(let value): return value.username.isEmpty ? "未命名账户" : value.username
+        case .account(let value): return Mask.of(value.username.isEmpty ? "未命名账户" : value.username)
         case .platform(let value): return value.name
         case .asset(let value): return value.name
         }
@@ -352,7 +352,7 @@ struct NeighborBoard: View {
             return value.label.isEmpty ? value.value : value.label
         }
         if let value = store.accounts.first(where: { "ac-" + $0.id.uuidString == id }) {
-            return value.username.isEmpty ? "账户" : value.username
+            return Mask.of(value.username.isEmpty ? "账户" : value.username)
         }
         if let value = store.platforms.first(where: { "pf-" + $0.id.uuidString == id }) {
             return value.name

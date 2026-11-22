@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("atlas.mask") private var maskOn = false
 
     var body: some View {
         TabView(selection: $store.tab) {
@@ -19,6 +20,7 @@ struct RootView: View {
                 SearchView().modifier(TabEntrance(index: 3))
             }
         }
+        .id(maskOn)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(AtlasColor.tint)
         .environmentObject(store)
@@ -42,7 +44,12 @@ struct RootView: View {
                 store.undoMessage = nil
             }
         }
-        .task { NotificationScheduler.sync(entities: store.assets) }
+        .onAppear { Privacy.on = maskOn }
+        .onChange(of: maskOn) { _, new in Privacy.on = new }
+        .task {
+            Privacy.on = maskOn
+            NotificationScheduler.sync(entities: store.assets)
+        }
         .onChange(of: store.assets) { _, new in
             NotificationScheduler.sync(entities: new)
         }

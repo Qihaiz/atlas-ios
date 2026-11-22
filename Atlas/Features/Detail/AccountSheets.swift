@@ -22,7 +22,7 @@ struct AccountDetailSheet: View {
 
     private var accountTitle: String {
         guard let account, !account.username.isEmpty else { return "账户" }
-        return account.username
+        return Mask.of(account.username)
     }
 
     var body: some View {
@@ -34,7 +34,7 @@ struct AccountDetailSheet: View {
                     Color.clear.onAppear { dismiss() }
                 }
             }
-            .background(AtlasColor.bg.ignoresSafeArea())
+            .background(AtlasBackdrop())
             .navigationTitle(accountTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -83,7 +83,7 @@ struct AccountDetailSheet: View {
                         PlatformTile(platform: platform, size: 72)
                             .shadow(color: platform.color.opacity(0.32), radius: 16, y: 8)
                     }
-                    Text(account.username.isEmpty ? "未填用户名" : account.username)
+                    Text(Mask.of(account.username.isEmpty ? "未填用户名" : account.username))
                         .font(AtlasFont.hero)
                         .tracking(-0.5)
                         .foregroundStyle(AtlasColor.label)
@@ -257,7 +257,7 @@ struct AccountEditor: View {
 
     var body: some View {
         ZStack {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
 
             ScrollView {
                 VStack(spacing: 20) {

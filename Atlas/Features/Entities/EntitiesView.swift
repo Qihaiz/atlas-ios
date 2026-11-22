@@ -6,6 +6,7 @@ struct EntitiesView: View {
     @State private var segment = 0   // 0 平台 / 1 账户 / 2 资产
     @State private var showAdd = false
     @State private var showLibrary = false
+    @State private var showTimeline = false
     @State private var selectedPlatform: PlatformRef?
     @State private var selectedAccount: AccountRef?
     @State private var selectedAsset: AssetRef?
@@ -21,7 +22,7 @@ struct EntitiesView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
 
                 VStack(spacing: 0) {
                     header
@@ -49,6 +50,11 @@ struct EntitiesView: View {
             .navigationTitle("实体")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showTimeline = true } label: {
+                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 16, weight: .semibold))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: {
                         Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
@@ -58,6 +64,7 @@ struct EntitiesView: View {
         }
         .sheet(isPresented: $showAdd) { AddSheet() }
         .sheet(isPresented: $showLibrary) { PlatformLibraryView() }
+        .sheet(isPresented: $showTimeline) { TimelineSheet() }
         .sheet(item: $selectedPlatform) { ref in PlatformDetailSheet(platformID: ref.id) }
         .sheet(item: $selectedAccount) { ref in AccountDetailSheet(accountID: ref.id) }
         .sheet(item: $selectedAsset) { ref in EntityDetailSheet(entityID: ref.id) }
@@ -191,7 +198,7 @@ struct EntitiesView: View {
                                 Text(store.platform(account.platformID)?.name ?? "未知平台")
                                     .font(AtlasFont.cell)
                                     .foregroundStyle(AtlasColor.label)
-                                Text(account.username.isEmpty ? account.loginMethod.title : account.username)
+                                Text(Mask.of(account.username.isEmpty ? account.loginMethod.title : account.username))
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(AtlasColor.secondary)
                                     .lineLimit(1)

@@ -26,7 +26,7 @@ struct ThreadsView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
             GlowBackground(color: AtlasColor.tint)
 
             ScrollView {
@@ -418,7 +418,7 @@ struct ThreadsView: View {
                     if let platform = store.platform(account.platformID) {
                         PlatformTile(platform: platform, size: 24)
                     }
-                    Text(account.username.isEmpty ? account.loginMethod.short : account.username)
+                    Text(Mask.of(account.username.isEmpty ? account.loginMethod.short : account.username))
                         .font(.system(size: 12))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
@@ -725,7 +725,7 @@ struct ThreadsView: View {
     private func name(of node: GraphNode) -> String {
         switch node {
         case .identity(let value): return value.label.isEmpty ? value.value : value.label
-        case .account(let value): return value.username.isEmpty ? "未命名账户" : value.username
+        case .account(let value): return Mask.of(value.username.isEmpty ? "未命名账户" : value.username)
         case .platform(let value): return value.name
         case .asset(let value): return value.name
         }

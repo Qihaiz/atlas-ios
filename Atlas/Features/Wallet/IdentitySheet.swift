@@ -29,7 +29,7 @@ struct IdentitySheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AtlasColor.bg.ignoresSafeArea()
+                AtlasBackdrop()
 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -76,7 +76,7 @@ struct IdentitySheet: View {
                                                 Text(store.platform(account.platformID)?.name ?? "未知平台")
                                                     .font(AtlasFont.cell)
                                                     .foregroundStyle(AtlasColor.label)
-                                                Text(account.username.isEmpty ? account.loginMethod.title : account.username)
+                                                Text(Mask.of(account.username.isEmpty ? account.loginMethod.title : account.username))
                                                     .font(.system(size: 12.5))
                                                     .foregroundStyle(AtlasColor.secondary)
                                                     .lineLimit(1)

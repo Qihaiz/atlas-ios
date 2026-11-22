@@ -21,7 +21,7 @@ struct SearchView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            AtlasColor.bg.ignoresSafeArea()
+            AtlasBackdrop()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -166,7 +166,7 @@ struct SearchView: View {
                                     PlatformTile(platform: platform, size: 34)
                                 }
                                 VStack(alignment: .leading, spacing: 1) {
-                                    highlight(account.username.isEmpty ? "未命名账户" : account.username)
+                                    highlight(Mask.of(account.username.isEmpty ? "未命名账户" : account.username))
                                         .font(AtlasFont.cell)
                                     Text(store.platform(account.platformID)?.name ?? "")
                                         .font(.system(size: 12.5))
