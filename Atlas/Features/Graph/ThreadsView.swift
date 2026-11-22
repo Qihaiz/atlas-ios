@@ -40,7 +40,9 @@ struct ThreadsView: View {
                         pairBar
                         pairCanvas
                     case 1:
-                        neighborGraph
+                        NeighborBoard(centerID: $neighborRoot) { node in
+                            openDetail(node)
+                        }
                     default:
                         healthPanel
                     }
@@ -868,6 +870,7 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 
 
