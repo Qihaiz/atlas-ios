@@ -71,6 +71,8 @@ struct SettingsSheet: View {
                             SheetGroup {
                                 ValueRow(title: "版本", value: appVersion)
                                 SheetDivider()
+                                ValueRow(title: "构建", value: buildStamp)
+                                SheetDivider()
                                 ValueRow(title: "数据位置", value: "本机 · App 沙盒")
                                 SheetDivider()
                                 ValueRow(title: "同步", value: "未开启")
@@ -169,6 +171,14 @@ struct SettingsSheet: View {
         .padding(.top, 6)
     }
 
+    private var buildStamp: String {
+        if let stamp = Bundle.main.infoDictionary?["AtlasBuild"] as? String, !stamp.isEmpty {
+            return stamp
+        }
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
+        return "build " + build
+    }
+
     private var appVersion: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
@@ -188,6 +198,7 @@ struct SettingsSheet: View {
         return formatter.string(from: Date())
     }
 }
+
 
 
 

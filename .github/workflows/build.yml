@@ -62,6 +62,15 @@ jobs:
           echo "--- app bundle ---"
           ls -la build/Build/Products/Release-iphoneos/ || true
 
+      - name: Stamp build info
+        run: |
+          set -euo pipefail
+          PLIST="build/Build/Products/Release-iphoneos/Atlas.app/Info.plist"
+          VER=$(grep 'MARKETING_VERSION' project.yml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          STAMP="${VER} (${GITHUB_RUN_NUMBER}) · ${GITHUB_SHA:0:7} · $(date -u '+%m-%d %H:%M UTC')"
+          /usr/libexec/PlistBuddy -c "Delete :AtlasBuild" "$PLIST" >/dev/null 2>&1 || true
+          /usr/libexec/PlistBuddy -c "Add :AtlasBuild string ${STAMP}" "$PLIST"
+          echo "stamp: $(/usr/libexec/PlistBuddy -c 'Print :AtlasBuild' "$PLIST")"
       - name: Package unsigned IPA
         run: |
           rm -rf Payload Atlas.ipa
@@ -107,5 +116,6 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 7
+
 
 
