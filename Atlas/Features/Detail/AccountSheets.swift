@@ -338,6 +338,20 @@ struct AccountEditor: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SheetHeader(title: "凭据")
                         SheetGroup {
+                            if draft.loginMethod != .password {
+                                HStack(spacing: 8) {
+                                    Image(systemName: draft.loginMethod.symbol)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(AtlasColor.tint)
+                                    Text("通过 \(draft.loginMethod.title) 登录，密码不在你这里")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(AtlasColor.secondary)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: AtlasSpace.row)
+                            }
+                            if draft.loginMethod == .password {
                             OptionRow(
                                 title: "保存位置",
                                 selection: Binding(
@@ -378,6 +392,7 @@ struct AccountEditor: View {
                                     get: { draft.credItem ?? "" },
                                     set: { draft.credItem = $0 }
                                 ), placeholder: vaultItemPlaceholder)
+                            }
                             }
 
                             SheetDivider()
@@ -517,5 +532,6 @@ struct SecretRow: View {
         .frame(minHeight: AtlasSpace.row)
     }
 }
+
 
 
