@@ -14,6 +14,7 @@ struct IdentityEditorBody: View {
     @State private var label: String
     @State private var skin: AtlasSkin
     @State private var notes: String
+    @State private var labelEdited = false
 
     init(identity: Identity, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
         self.original = identity
@@ -52,11 +53,6 @@ struct IdentityEditorBody: View {
                     .animation(AtlasMotion.smooth, value: skin)
                     .staggerIn(0)
 
-                    // 只有「新建」时才让你选类型；编辑时类型固定
-                    if isNew {
-                        KindPicker(kind: $kind)
-                            .staggerIn(1)
-                    }
 
                     SheetGroup {
                         EditField(
@@ -66,8 +62,33 @@ struct IdentityEditorBody: View {
                             keyboard: kind == .email ? .emailAddress : .phonePad,
                             autocapitalize: .never
                         )
+                        if kind == .phone, !value.trimmingCharacters(in: .whitespaces).isEmpty {
+                            SheetDivider()
+                            HStack(spacing: 8) {
+                                Text("保存为")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(AtlasColor.secondary)
+                                Spacer(minLength: 6)
+                                Text(InputFormat.phoneStored(value))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(AtlasColor.label)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 34)
+                        }
                         SheetDivider()
-                        EditField(label: "标签", text: $label, placeholder: "主力、小号、工作…")
+                        EditField(
+                            label: "标签",
+                            text: Binding(
+                                get: { label },
+                                set: { newValue in
+                                    label = newValue
+                                    let trimmed = newValue.trimmingCharacters(in: .whitespaces)
+                                    labelEdited = !trimmed.isEmpty
+                                }
+                            ),
+                            placeholder: "主力、小号、工作…"
+                        )
                     }
                     .staggerIn(2)
 
@@ -95,12 +116,12 @@ struct IdentityEditorBody: View {
             .scrollIndicators(.hidden)
         }
         .onChange(of: value) { _, newValue in
-            guard isNew, label.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            guard !labelEdited else { return }
             let detected = kind == .email
                 ? AutoDetect.emailProvider(newValue)
                 : AutoDetect.carrier(newValue)
-            if let detected {
-                withAnimation(AtlasMotion.quick) { label = detected }
+            withAnimation(AtlasMotion.quick) {
+                label = detected ?? ""
             }
         }
         .navigationTitle(title)
@@ -126,7 +147,7 @@ struct IdentityEditorBody: View {
     private func save() {
         var updated = original
         updated.kind = kind
-        updated.value = value.trimmingCharacters(in: .whitespaces)
+        updated.value = kind == .email ? InputFormat.email(value) : InputFormat.phoneStored(value)
         updated.label = label.trimmingCharacters(in: .whitespaces)
         updated.skin = skin
         updated.note = notes
@@ -251,4 +272,6 @@ struct NotesEditor: View {
         }
     }
 }
+
+
 
