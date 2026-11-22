@@ -125,6 +125,8 @@ struct EntityEditor: View {
     private let onFinish: () -> Void
 
     @State private var confirmDelete = false
+    @State private var addedCount = 0
+    @State private var showContinue = false
 
     init(entity: Entity, isNew: Bool, onFinish: @escaping () -> Void = {}) {
         _draft = State(initialValue: entity)
@@ -147,6 +149,34 @@ struct EntityEditor: View {
         var list = AutoDetect.instanceTypes(platformName: store.platform(draft.platformID)?.name ?? "")
         if !draft.brand.isEmpty, !list.contains(draft.brand) { list.insert(draft.brand, at: 0) }
         return list
+    }
+
+    /// 候选集按语义过滤：服务器只列云厂商，域名只列注册商，卡片只列支付/加密
+    private var platformChoices: [Platform] {
+        switch draft.kind {
+        case .server:
+            return store.platforms.filter { $0.category == "云服务" }
+        case .domain:
+            return store.platforms.filter { $0.category == "域名" }
+        case .card:
+            return store.platforms.filter { $0.category == "支付金融" || $0.category == "加密" }
+        case .subscription:
+            return store.platforms.sorted {
+                let a = store.accounts(ofPlatform: $0.id).count
+                let b = store.accounts(ofPlatform: $1.id).count
+                if (a > 0) != (b > 0) { return a > 0 }
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
+        }
+    }
+
+    private var platformEmptyHint: String {
+        switch draft.kind {
+        case .server: return "还没有云厂商平台，先去平台库加一个"
+        case .domain: return "还没有注册商平台，先去平台库加一个"
+        case .card: return "还没有发卡平台，先去平台库加一个"
+        default: return "还没有平台"
+        }
     }
 
     private var platformAccounts: [Account] {
@@ -192,6 +222,29 @@ struct EntityEditor: View {
                 SheetDoneButton(title: "保存", action: save)
                     .disabled(!canSave)
                     .opacity(canSave ? 1 : 0.4)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if showContinue {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(AtlasColor.green)
+                    Text("已添加 \(addedCount) 个")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AtlasColor.label)
+                    Spacer(minLength: 8)
+                    Button("完成") { onFinish() }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AtlasColor.secondary)
+                    Button("继续添加") { withAnimation(AtlasMotion.quick) { showContinue = false } }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AtlasColor.tint)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 18)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -256,7 +309,7 @@ struct EntityEditor: View {
             store.platform(draft.platformID)?.name ?? "",
             placeholder: "选择平台"
         ) {
-            ForEach(store.platforms) { platform in
+            ForEach(platformChoices) { platform in
                 Button(platform.name) { draft.platformID = platform.id }
             }
         }
@@ -495,9 +548,17 @@ struct EntityEditor: View {
             result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date())
         }
         store.upsert(result)
-        onFinish()
+
+        if isNew {
+            addedCount += 1
+            showContinue = true
+            draft = Entity(kind: result.kind)
+        } else {
+            onFinish()
+        }
     }
 }
+
 
 
 
