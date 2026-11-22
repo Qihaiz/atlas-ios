@@ -52,7 +52,7 @@ struct PlatformTile: View {
                 .frame(width: size, height: size)
             }
         }
-        .compositingGroup()
+        
     }
 }
 
@@ -69,3 +69,4 @@ struct LayerTag: View {
             .background(node.layerColor.opacity(0.16), in: Capsule())
     }
 }
+

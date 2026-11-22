@@ -535,11 +535,25 @@ struct ThreadsView: View {
         let step = 2 * Double.pi / Double(count)
         return (0..<count).map { index in
             let angle = -Double.pi / 2 + step * Double(index)
+            let r = count > 6 && index % 2 == 1 ? radius - 42 : radius
             return CGPoint(
-                x: center.x + CGFloat(cos(angle)) * radius,
-                y: center.y + CGFloat(sin(angle)) * radius
+                x: center.x + CGFloat(cos(angle)) * r,
+                y: center.y + CGFloat(sin(angle)) * r
             )
         }
+    }
+
+    /// 两端各缩进一段，让线从卡片边缘出发、停在胶囊边缘
+    private func shorten(from: CGPoint, to: CGPoint, byStart: CGFloat, byEnd: CGFloat) -> (CGPoint, CGPoint) {
+        let dx = to.x - from.x
+        let dy = to.y - from.y
+        let len = max(sqrt(dx * dx + dy * dy), 1)
+        let ux = dx / len
+        let uy = dy / len
+        return (
+            CGPoint(x: from.x + ux * byStart, y: from.y + uy * byStart),
+            CGPoint(x: to.x - ux * byEnd, y: to.y - uy * byEnd)
+        )
     }
 
     private func edgePath(from: CGPoint, to: CGPoint) -> Path {
@@ -559,18 +573,19 @@ struct ThreadsView: View {
     /// 星图式邻居：中心是选中节点，四周是它牵出的一切，按层着色
     private var neighborGraph: some View {
         let items = neighborItems
-        let size: CGFloat = 340
+        let size: CGFloat = 380
 
         return GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
             let center = CGPoint(x: w / 2, y: h / 2)
-            let radius = min(w, h) * 0.38
+            let radius = min(w, h) * 0.42
             let points = placeNodes(center: center, radius: radius, count: items.count)
 
             ZStack {
                 ForEach(items.indices, id: \.self) { index in
-                    edgePath(from: center, to: points[index])
+                    let seg = shorten(from: center, to: points[index], byStart: 74, byEnd: 46)
+                    edgePath(from: seg.0, to: seg.1)
                         .trim(from: 0, to: phase)
                         .stroke(
                             items[index].node.layerColor.opacity(0.55),
@@ -853,6 +868,7 @@ struct BowMove: AnimatableModifier {
         )
     }
 }
+
 
 
 

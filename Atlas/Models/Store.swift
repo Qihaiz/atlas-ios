@@ -337,22 +337,31 @@ final class Store: ObservableObject {
         return results
     }
 
+    private static var latinCache: [String: String] = [:]
+    private static var initialsCache: [String: String] = [:]
+
     static func latinForm(_ text: String) -> String {
+        if let hit = latinCache[text] { return hit }
         let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? text
-        return latin.folding(options: .diacriticInsensitive, locale: .current)
+        let result = latin.folding(options: .diacriticInsensitive, locale: .current)
             .replacingOccurrences(of: " ", with: "")
             .lowercased()
+        latinCache[text] = result
+        return result
     }
 
     static func initials(_ text: String) -> String {
+        if let hit = initialsCache[text] { return hit }
         let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? ""
-        return latin
+        let result = latin
             .split(separator: " ")
             .compactMap { $0.first }
             .map(String.init)
             .joined()
             .folding(options: .diacriticInsensitive, locale: .current)
             .lowercased()
+        initialsCache[text] = result
+        return result
     }
 
     // MARK: - 体检
@@ -423,3 +432,4 @@ final class Store: ObservableObject {
         return true
     }
 }
+

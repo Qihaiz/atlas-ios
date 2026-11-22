@@ -58,7 +58,6 @@ struct IdentityCardView: View {
                 x: 0,
                 y: focused ? 22 : 16)
         .animation(AtlasMotion.smooth, value: focused)
-        .animation(AtlasMotion.smooth, value: platforms.count)
         .task(id: focused) { await runSheen() }
     }
 
@@ -80,6 +79,7 @@ struct IdentityCardView: View {
             .saturation(1.7)
             .opacity(0.55)
             .offset(x: -span * 0.28, y: -span * 0.30)
+            .drawingGroup()
         }
         .allowsHitTesting(false)
     }
@@ -191,3 +191,4 @@ struct IdentityCardView: View {
         }
     }
 }
+

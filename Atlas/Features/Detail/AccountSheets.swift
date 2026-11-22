@@ -20,6 +20,11 @@ struct AccountDetailSheet: View {
         store.accounts.first { $0.id == accountID }
     }
 
+    private var accountTitle: String {
+        guard let account, !account.username.isEmpty else { return "账户" }
+        return account.username
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -30,7 +35,7 @@ struct AccountDetailSheet: View {
                 }
             }
             .background(AtlasColor.bg.ignoresSafeArea())
-            .navigationTitle(account?.username.isEmpty == false ? account!.username : "账户")
+            .navigationTitle(accountTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -486,3 +491,4 @@ struct SecretRow: View {
         .frame(minHeight: AtlasSpace.row)
     }
 }
+

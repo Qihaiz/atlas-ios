@@ -82,8 +82,7 @@ struct GlowBackground: View {
                 startRadius: 0,
                 endRadius: max(geo.size.width, geo.size.height) * 0.72
             )
-            .opacity(0.72)
-            .blur(radius: 10)
+            .opacity(0.62)
             .animation(AtlasMotion.smooth, value: color)
         }
         .ignoresSafeArea()
@@ -138,7 +137,6 @@ struct AtlasSurface: ViewModifier {
                     .strokeBorder(Color.white.opacity(0.04), lineWidth: 0.5)
                     .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 8)
     }
 }
 
@@ -147,3 +145,4 @@ extension View {
         modifier(AtlasSurface(radius: radius))
     }
 }
+

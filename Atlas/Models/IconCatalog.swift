@@ -5,11 +5,21 @@ import UIKit
 /// 关键：源图本身就是"满幅方块 + 自带圆角/背景"，所以**不能再套白底、不能内缩**，
 /// 否则会出现双圆角 + 白边，看起来生硬割裂。这里只做裁切 + 一条极细描边。
 enum IconCatalog {
+    /// UIImage(named:) 每次都会查资源目录，这里缓存
+    private static var cache: [String: Bool] = [:]
+
+    private static func exists(_ name: String) -> Bool {
+        if let hit = cache[name] { return hit }
+        let found = UIImage(named: name) != nil
+        cache[name] = found
+        return found
+    }
+
     static func image(domain: String) -> Image? {
         let key = domain.lowercased()
         guard !key.isEmpty else { return nil }
-        if UIImage(named: key) != nil { return Image(key) }
-        if let preset = AppPreset.match(domain: key), UIImage(named: preset.domain) != nil {
+        if exists(key) { return Image(key) }
+        if let preset = AppPreset.match(domain: key), exists(preset.domain) {
             return Image(preset.domain)
         }
         return nil
@@ -17,7 +27,7 @@ enum IconCatalog {
 
     static func image(name: String, domain: String) -> Image? {
         if let byDomain = image(domain: domain) { return byDomain }
-        if let preset = AppPreset.match(name: name), UIImage(named: preset.domain) != nil {
+        if let preset = AppPreset.match(name: name), exists(preset.domain) {
             return Image(preset.domain)
         }
         return nil
@@ -68,7 +78,7 @@ struct AppTile: View {
                 .frame(width: size, height: size)
             }
         }
-        .compositingGroup()
+        
     }
 }
 
@@ -113,4 +123,5 @@ extension UIColor {
         )
     }
 }
+
 

@@ -14,7 +14,10 @@ struct SearchView: View {
     private struct PlatformRef: Identifiable { let id: UUID }
     private struct AssetRef: Identifiable { let id: UUID }
 
-    private var results: Store.SearchResults { store.search(query) }
+    @State private var results = Store.SearchResults()
+    @State private var searchTask: Task<Void, Never>?
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -30,7 +33,7 @@ struct SearchView: View {
 
                     searchField
 
-                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if trimmedQuery.isEmpty {
                         placeholder
                     } else if results.isEmpty {
                         noResults
@@ -42,6 +45,14 @@ struct SearchView: View {
                 .padding(.bottom, 140)
             }
             .scrollIndicators(.hidden)
+        }
+        .onChange(of: query) { _, newValue in
+            searchTask?.cancel()
+            searchTask = Task {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                guard !Task.isCancelled else { return }
+                results = store.search(newValue)
+            }
         }
         .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
         .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
@@ -251,4 +262,5 @@ struct SearchView: View {
         return Text(attributed)
     }
 }
+
 
