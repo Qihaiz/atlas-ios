@@ -81,6 +81,7 @@ struct OnboardingView: View {
                 .transition(.opacity)
             }
         }
+        .storageFailureAlert()
         .onAppear {
             if started || savedStep > 0 {
                 step = Step(rawValue: savedStep) ?? .identity
@@ -437,7 +438,7 @@ private struct IdentityStep: View {
         guard canAdd else { return }
         let skin: AtlasSkin = kind == .email ? .deepSea : .lime
         let stored = kind == .email ? InputFormat.email(value) : InputFormat.phoneStored(value)
-        store.add(Identity(kind: kind, value: stored, label: detected ?? "", skin: skin))
+        guard store.add(Identity(kind: kind, value: stored, label: detected ?? "", skin: skin)) else { return }
         withAnimation(AtlasMotion.bounce) {
             added += 1
             value = ""
@@ -565,7 +566,7 @@ private struct PlatformStep: View {
         for domain in picked {
             guard let preset = PlatformPreset.all.first(where: { $0.domain == domain }) else { continue }
             guard !store.platforms.contains(where: { $0.domain == domain }) else { continue }
-            store.upsert(Platform(from: preset))
+            guard store.upsert(Platform(from: preset)) else { return }
         }
         withAnimation(AtlasMotion.bounce) {
             added += picked.count
@@ -710,7 +711,7 @@ private struct AccountStep: View {
         var account = Account(platformID: platformID)
         account.username = username.trimmingCharacters(in: .whitespaces)
         account.identityIDs = Array(identityIDs)
-        store.upsert(account)
+        guard store.upsert(account) else { return }
         withAnimation(AtlasMotion.bounce) {
             added += 1
             username = ""
@@ -734,7 +735,7 @@ private struct AssetStep: View {
     @State private var platformID: UUID?
     @State private var added = 0
 
-    private var canAdd: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var canAdd: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && InputFormat.validAmount(amount) && (kind != .card || last4.isEmpty || (last4.count == 4 && last4.allSatisfy(\.isASCII) && last4.allSatisfy(\.isNumber))) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -865,7 +866,8 @@ private struct AssetStep: View {
         asset.region = region
         asset.amount = amount
         asset.platformID = platformID
-        store.upsert(asset)
+        asset.expiryEnabled = false
+        guard store.upsert(asset) else { return }
         withAnimation(AtlasMotion.bounce) {
             added += 1
             clearFields()

@@ -39,7 +39,6 @@ struct RootView: View {
         .overlay {
             UndoBanner(text: store.undoMessage) {
                 store.undo()
-                store.undoMessage = nil
             } onDismiss: {
                 store.undoMessage = nil
             }
@@ -69,11 +68,13 @@ struct RootView: View {
         .sheet(isPresented: $showRecovery) { SettingsSheet().environmentObject(store) }
         .onChange(of: scenePhase) { _, phase in
             // 一进后台立刻落盘，不等 350ms 节流
-            if phase != .active { store.saveNow() }
+            if phase == .background { store.saveNow() }
+            if phase == .active { store.refreshAutomaticBackup(); NotificationScheduler.sync(entities: store.assets) }
         }
         .task {
             Privacy.on = maskOn
             NotificationScheduler.sync(entities: store.assets)
+            store.refreshAutomaticBackup()
         }
         .onChange(of: store.assets) { _, new in
             NotificationScheduler.sync(entities: new)

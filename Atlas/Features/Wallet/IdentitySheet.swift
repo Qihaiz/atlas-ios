@@ -133,21 +133,19 @@ struct IdentitySheet: View {
                 AccountDetailSheet(accountID: ref.id)
             }
             .confirmationDialog(
-                "删除 \(current.value)？",
+                "删除 \(Mask.of(current.value))？",
                 isPresented: $confirmDelete,
                 titleVisibility: .visible
             ) {
                 Button("删除", role: .destructive) {
-                    withAnimation(AtlasMotion.smooth) {
-                        store.deleteIdentity(current)
-                    }
-                    dismiss()
+                    if store.deleteIdentity(current) { dismiss() }
                 }
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("它绑定的 \(boundAccounts.count) 个账户不会被删除，只是少了这条绑定。")
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)

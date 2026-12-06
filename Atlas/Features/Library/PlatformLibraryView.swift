@@ -217,20 +217,21 @@ struct PlatformLibraryView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetDoneButton(title: "保存") {
                         let preset = PlatformPreset.match(domain: newDomain) ?? PlatformPreset.match(name: newName)
-                        store.upsert(
+                        guard store.upsert(
                             Platform(
                                 name: newName.isEmpty ? (preset?.name ?? "未命名") : newName,
                                 domain: newDomain,
                                 category: preset?.category ?? "其他",
                                 hex: preset?.hex ?? 0x8E8E93
                             )
-                        )
+                        ) else { return }
                         showCreate = false
                     }
                     .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty && newDomain.isEmpty)
                 }
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)

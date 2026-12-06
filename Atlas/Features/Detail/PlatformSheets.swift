@@ -50,14 +50,14 @@ struct PlatformDetailSheet: View {
             }
             .confirmationDialog("删除 \(platform?.name ?? "")？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除", role: .destructive) {
-                    if let platform { store.deletePlatform(platform) }
-                    dismiss()
+                    if let platform, store.deletePlatform(platform) { dismiss() }
                 }
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("平台下还有账户或资产时不能删除，先把它们移走。")
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -253,7 +253,8 @@ struct PlatformEditor: View {
             draft.category = preset.category
             draft.hex = preset.hex
         }
-        .navigationTitle("编辑平台")
+        .storageFailureAlert()
+        .navigationTitle("平台资料")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -267,8 +268,7 @@ struct PlatformEditor: View {
                     if let preset = PlatformPreset.match(domain: result.domain) ?? PlatformPreset.match(name: result.name) {
                         result.hex = preset.hex
                     }
-                    store.upsert(result)
-                    onFinish()
+                    if store.upsert(result) { onFinish() }
                 }
                 .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }

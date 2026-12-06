@@ -59,6 +59,7 @@ struct SettingsSheet: View {
                             SheetHeader(title: "备份")
                             SheetGroup {
                                 ValueRow(title: "导出加密备份", tint: AtlasColor.tint) {
+                                    guard !store.storageBlocked else { flashToast($toast, "原账本不可读取，请先恢复"); return }
                                     passwordSheet = .export
                                 }
                                 SheetDivider()
@@ -264,6 +265,7 @@ struct SettingsSheet: View {
                 }
             }
         }
+        .interactiveDismissDisabled(processing)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)

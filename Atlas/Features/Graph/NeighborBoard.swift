@@ -200,7 +200,7 @@ struct NeighborBoard: View {
 
     private func name(of node: GraphNode) -> String {
         switch node {
-        case .identity(let value): return value.label.isEmpty ? value.value : value.label
+        case .identity(let value): return value.label.isEmpty ? Mask.of(value.value) : value.label
         case .account(let value): return Mask.of(value.username.isEmpty ? "未命名账户" : value.username)
         case .platform(let value): return value.name
         case .asset(let value): return value.name
@@ -349,7 +349,7 @@ struct NeighborBoard: View {
 
     private func breadcrumbName(_ id: String) -> String {
         if let value = store.identities.first(where: { "id-" + $0.id.uuidString == id }) {
-            return value.label.isEmpty ? value.value : value.label
+            return value.label.isEmpty ? Mask.of(value.value) : value.label
         }
         if let value = store.accounts.first(where: { "ac-" + $0.id.uuidString == id }) {
             return Mask.of(value.username.isEmpty ? "账户" : value.username)

@@ -22,6 +22,7 @@ struct IdentityEditorBody: View {
         self.original = identity
         self.isNew = isNew
         self.onFinish = onFinish
+        _labelEdited = State(initialValue: !isNew && !identity.label.isEmpty)
         _kind = State(initialValue: identity.kind)
         _value = State(initialValue: identity.value)
         _label = State(initialValue: identity.label)
@@ -117,6 +118,7 @@ struct IdentityEditorBody: View {
             }
             .scrollIndicators(.hidden)
         }
+        .storageFailureAlert()
         .onChange(of: value) { _, newValue in
             guard !labelEdited else { return }
             let detected = kind == .email
@@ -142,7 +144,7 @@ struct IdentityEditorBody: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 SheetDoneButton(title: "保存", action: save)
-                    .disabled(!canSave)
+                    .disabled(!canSave || showContinue || store.storageBlocked)
                     .opacity(canSave ? 1 : 0.4)
             }
         }
@@ -163,7 +165,7 @@ struct IdentityEditorBody: View {
         if isNew {
             updated.id = UUID()
             updated.createdAt = Date()
-            store.add(updated)
+            guard store.add(updated) else { return }
             addedCount += 1
             showContinue = true
             value = ""
@@ -171,7 +173,7 @@ struct IdentityEditorBody: View {
             notes = ""
             labelEdited = false
         } else {
-            store.update(updated)
+            guard store.update(updated) else { return }
             onFinish()
         }
     }

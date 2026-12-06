@@ -3,10 +3,10 @@ import Foundation
 
 @MainActor
 final class Store: ObservableObject {
-    @Published var identities: [Identity] = [] { didSet { scheduleSave() } }
-    @Published var platforms: [Platform] = [] { didSet { scheduleSave() } }
-    @Published var accounts: [Account] = [] { didSet { scheduleSave() } }
-    @Published var assets: [Entity] = [] { didSet { scheduleSave() } }
+    @Published private(set) var identities: [Identity] = [] { didSet { scheduleSave() } }
+    @Published private(set) var platforms: [Platform] = [] { didSet { scheduleSave() } }
+    @Published private(set) var accounts: [Account] = [] { didSet { scheduleSave() } }
+    @Published private(set) var assets: [Entity] = [] { didSet { scheduleSave() } }
     @Published var tab: Int = 0
     @Published var previousTab: Int = 0
         @Published var lastBackup: Date?
@@ -648,6 +648,11 @@ final class Store: ObservableObject {
         return try? JSONEncoder().encode(archive)
     }
 
+    func refreshAutomaticBackup() {
+        guard automaticBackups, !storageBlocked, !isEmpty, let data = try? encoded(currentArchive) else { return }
+        CloudBackup.shared.refresh(data)
+    }
+
     func markBackupSucceeded(at date: Date = Date()) {
         lastBackup = date
         _ = saveNow(backup: false)
@@ -657,6 +662,7 @@ final class Store: ObservableObject {
     func importData(_ data: Data) -> Bool {
         do {
             let archive = try Self.decodeArchive(data)
+            if automaticBackups { CloudBackup.shared.cancelPending() }
             let before = currentArchive
             let newData = try encoded(archive)
             let wasBlocked = storageBlocked

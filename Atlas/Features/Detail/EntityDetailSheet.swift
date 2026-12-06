@@ -44,12 +44,12 @@ struct EntityDetailSheet: View {
             }
             .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除", role: .destructive) {
-                    if let asset { store.delete(asset) }
-                    dismiss()
+                    if let asset, store.delete(asset) { dismiss() }
                 }
                 Button("取消", role: .cancel) {}
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)

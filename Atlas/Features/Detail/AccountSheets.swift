@@ -57,14 +57,14 @@ struct AccountDetailSheet: View {
             }
             .confirmationDialog("删除这个账户？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除", role: .destructive) {
-                    if let account { store.deleteAccount(account) }
-                    dismiss()
+                    if let account, store.deleteAccount(account) { dismiss() }
                 }
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("绑定的身份不受影响，只是少了一条账户记录。")
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -315,10 +315,10 @@ struct AccountEditor: View {
                                     HStack(spacing: 10) {
                                         IdentityBadge(identity: identity, size: 32)
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(identity.label.isEmpty ? identity.value : identity.label)
+                                            Text(identity.label.isEmpty ? Mask.of(identity.value) : identity.label)
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
-                                            Text(identity.value)
+                                            Text(Mask.of(identity.value))
                                                 .font(.system(size: 12))
                                                 .foregroundStyle(AtlasColor.secondary)
                                         }
@@ -388,7 +388,7 @@ struct AccountEditor: View {
                                 .padding(.horizontal, 16)
                                 .frame(minHeight: AtlasSpace.row)
 
-                                Text("存在这台设备上；再次查看需要 Face ID。")
+                                Text("在本地加密保存；查看或复制需要设备身份验证。")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(AtlasColor.tertiary)
                                     .padding(.horizontal, 16)
@@ -429,6 +429,7 @@ struct AccountEditor: View {
             }
             .scrollIndicators(.hidden)
         }
+        .storageFailureAlert()
         .onChange(of: draft.platformID) { _, _ in
             guard isNew, let platform else { return }
             let suggested = AutoDetect.loginDefault(platformName: platform.name)
@@ -450,7 +451,7 @@ struct AccountEditor: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 SheetDoneButton(title: "保存", action: save)
-                    .disabled(platform == nil)
+                    .disabled(platform == nil || showContinue || store.storageBlocked)
                     .opacity(platform == nil ? 0.4 : 1)
             }
         }
@@ -497,7 +498,7 @@ struct AccountEditor: View {
             result.id = UUID()
             result.createdAt = Date()
         }
-        store.upsert(result)
+        guard store.upsert(result) else { return }
         if isNew {
             addedCount += 1
             showContinue = true

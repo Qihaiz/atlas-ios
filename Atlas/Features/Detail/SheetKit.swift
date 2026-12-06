@@ -224,7 +224,7 @@ struct CopyableValueRow: View {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(AtlasColor.tint)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -488,4 +488,22 @@ struct ContinueBar: View {
         }
         .animation(AtlasMotion.bounce, value: isShown)
     }
+}
+
+
+private struct StorageFailureAlert: ViewModifier {
+    @EnvironmentObject private var store: Store
+    @State private var message: String?
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.storageError) { _, error in
+                if let error { message = error }
+            }
+            .alert("操作未完成", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("知道了", role: .cancel) { message = nil }
+            } message: { Text(message ?? "") }
+    }
+}
+extension View {
+    func storageFailureAlert() -> some View { modifier(StorageFailureAlert()) }
 }

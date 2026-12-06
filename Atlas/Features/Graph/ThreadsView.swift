@@ -396,7 +396,7 @@ struct ThreadsView: View {
             case .identity(let identity):
                 HStack(spacing: 7) {
                     Circle().fill(identity.skin.color).frame(width: 7, height: 7)
-                    Text(identity.label.isEmpty ? identity.value : identity.label)
+                    Text(identity.label.isEmpty ? Mask.of(identity.value) : identity.label)
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
@@ -724,7 +724,7 @@ struct ThreadsView: View {
 
     private func name(of node: GraphNode) -> String {
         switch node {
-        case .identity(let value): return value.label.isEmpty ? value.value : value.label
+        case .identity(let value): return value.label.isEmpty ? Mask.of(value.value) : value.label
         case .account(let value): return Mask.of(value.username.isEmpty ? "未命名账户" : value.username)
         case .platform(let value): return value.name
         case .asset(let value): return value.name

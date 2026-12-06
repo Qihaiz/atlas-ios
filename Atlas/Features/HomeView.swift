@@ -9,6 +9,8 @@ struct HomeView: View {
     @State private var selectedAccount: AccountRef?
     @State private var showAdd = false
     @State private var showSettings = false
+    @State private var dueAsset: Entity?
+    @State private var showDueList = false
 
     private struct AccountRef: Identifiable { let id: UUID }
 
@@ -91,6 +93,8 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showAdd) { AddSheet() }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .sheet(item: $dueAsset) { EntityDetailSheet(entityID: $0.id) }
+        .sheet(isPresented: $showDueList) { dueList }
     }
 
     private var header: some View {
@@ -108,22 +112,23 @@ struct HomeView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 8) {
-                roundButton(symbol: "plus") { showAdd = true }
-                roundButton(symbol: "ellipsis") { showSettings = true }
+                roundButton(symbol: "plus", label: "添加") { showAdd = true }
+                roundButton(symbol: "gearshape", label: "设置") { showSettings = true }
             }
             .padding(.top, 2)
         }
     }
 
-    private func roundButton(symbol: String, action: @escaping () -> Void) -> some View {
+    private func roundButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(AtlasColor.label)
-                .frame(width: 34, height: 34)
+                .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
-        .atlasGlass(cornerRadius: 17)
+        .atlasGlass(cornerRadius: 22)
+        .accessibilityLabel(label)
     }
 
     private var dueBanner: some View {
@@ -136,16 +141,18 @@ struct HomeView: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(AtlasColor.label)
                 Spacer(minLength: 0)
+                Button("全部") { showDueList = true }.font(.caption).foregroundStyle(AtlasColor.tint)
             }
             ForEach(store.dueThisWeek.prefix(2)) { asset in
-                HStack(spacing: 8) {
+                Button { dueAsset = asset } label: { HStack(spacing: 8) {
                     Text(asset.name)
                         .font(.system(size: 13))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     StatusBadge(state: asset.expiryState)
-                }
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(AtlasColor.tertiary)
+                }.frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
             }
         }
         .padding(12)
@@ -157,6 +164,18 @@ struct HomeView: View {
         }
         .transition(.opacity.combined(with: .move(edge: .top)))
         .animation(AtlasMotion.smooth, value: store.dueThisWeek.count)
+    }
+
+    private var dueList: some View {
+        NavigationStack {
+            List(store.dueThisWeek) { item in
+                Button { showDueList = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { dueAsset = item } } label: {
+                    HStack { Text(item.name); Spacer(); StatusBadge(state: item.expiryState) }
+                }
+            }
+            .navigationTitle("待处理")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showDueList = false } } }
+        }
     }
 
     private var boundSection: some View {

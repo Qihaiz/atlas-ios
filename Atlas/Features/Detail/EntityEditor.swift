@@ -68,7 +68,7 @@ struct AddSheet: View {
                     Image(systemName: "square.grid.2x2").font(.largeTitle).foregroundStyle(AtlasColor.tint)
                     Text("先添加一个平台").font(.headline)
                     Text("账户需要知道属于哪个网站或服务。").font(.subheadline).foregroundStyle(AtlasColor.secondary)
-                    NavigationLink(value: NewKind.platform) { Text("添加平台").padding() }
+                    NavigationLink(value: NewKind.platform) { Text("添加平台").padding() }.buttonStyle(.borderedProminent)
                 }.padding().navigationTitle("新增账户")
             } else { AccountEditor(
                 account: Account(platformID: store.platforms.first?.id ?? UUID()),
@@ -209,6 +209,7 @@ struct EntityEditor: View {
             }
             .scrollIndicators(.hidden)
         }
+        .storageFailureAlert()
         .onChange(of: draft.platformID) { _, _ in
             if let account = store.account(draft.accountID), account.platformID != draft.platformID { draft.accountID = nil }
             guard isNew, let platform = store.platform(draft.platformID) else { return }
@@ -228,7 +229,7 @@ struct EntityEditor: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 SheetDoneButton(title: "保存", action: save)
-                    .disabled(!canSave)
+                    .disabled(!canSave || showContinue || store.storageBlocked)
                     .opacity(canSave ? 1 : 0.4)
             }
         }
@@ -257,8 +258,7 @@ struct EntityEditor: View {
         }
         .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) {
-                store.delete(draft)
-                onFinish()
+                if store.delete(draft) { onFinish() }
             }
             Button("取消", role: .cancel) {}
         }
@@ -559,7 +559,7 @@ struct EntityEditor: View {
         if result.expiryEnabled && result.expiry == nil {
             result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date())
         }
-        store.upsert(result)
+        guard store.upsert(result) else { return }
 
         if isNew {
             addedCount += 1

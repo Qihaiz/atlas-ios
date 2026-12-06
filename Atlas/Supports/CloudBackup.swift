@@ -15,6 +15,7 @@ final class CloudBackup: ObservableObject {
     private let bookmarkKey = "atlas.cloud.folder.v1"
     private let lastKey = "atlas.cloud.success.v1"
     private var pending: Data?
+    private var lastWritten: Data?
     private var task: Task<Void, Never>?
     private var generation = UUID()
     private var keyQuery: [String: Any] {
@@ -63,6 +64,7 @@ final class CloudBackup: ObservableObject {
         lastSuccess = nil
         folderName = folder.lastPathComponent
         enabled = true
+        lastWritten = nil
         status = "已开启 · 等待首次备份"
     }
     func disable() {
@@ -78,8 +80,18 @@ final class CloudBackup: ObservableObject {
         folderName = ""
         status = "尚未开启"
     }
+    func cancelPending() {
+        generation = UUID(); pending = nil; task?.cancel()
+    }
+    func refresh(_ data: Data) {
+        guard enabled, !busy, pending == nil, lastWritten != data else { return }
+        // On a new app session avoid creating an identical backup every time it becomes active.
+        if lastWritten == nil, let lastSuccess, Date().timeIntervalSince(lastSuccess) < 3600 { return }
+        schedule(data)
+    }
     func schedule(_ data: Data, immediate: Bool = false) {
         guard enabled else { return }
+        if !immediate && lastWritten == data { return }
         pending = data
         guard !busy else { return }
         task?.cancel()
@@ -112,6 +124,7 @@ final class CloudBackup: ObservableObject {
                 try Self.write(sealed, to: folder)
             }.value
             guard g == generation, enabled else { return }
+            lastWritten = data
             lastSuccess = Date()
             defaults.set(lastSuccess, forKey: lastKey)
             status = "已写入 " + name + " · 云端上传由文件服务管理"
