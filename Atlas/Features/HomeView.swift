@@ -11,6 +11,8 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var dueAsset: Entity?
     @State private var showDueList = false
+    @State private var showIdentityPicker = false
+    @State private var identityQuery = ""
 
     private struct AccountRef: Identifiable { let id: UUID }
 
@@ -38,7 +40,7 @@ struct HomeView: View {
     }
 
     private var boundAccounts: [Account] {
-        guard let current else { return [] }
+        guard let current else { return store.accounts.sorted { $0.createdAt > $1.createdAt } }
         return store.accounts(ofIdentity: current.id).sorted {
             (store.platform($0.platformID)?.name ?? "").localizedStandardCompare(store.platform($1.platformID)?.name ?? "") == .orderedAscending
         }
@@ -64,6 +66,13 @@ struct HomeView: View {
 
                         KindSwitch(kind: $kind, counts: counts)
                             .padding(.top, 14)
+
+                        if !shown.isEmpty {
+                            Button { showIdentityPicker = true } label: {
+                                Label("查找\(kind.title) · \(shown.count)", systemImage: "list.bullet")
+                                    .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
+                            }.padding(.horizontal, AtlasSpace.gutter).accessibilityIdentifier("atlas.identities.find")
+                        }
 
                         WalletView(
                             identities: shown,
@@ -95,6 +104,30 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(item: $dueAsset) { EntityDetailSheet(entityID: $0.id) }
         .sheet(isPresented: $showDueList) { dueList }
+        .sheet(isPresented: $showIdentityPicker) { identityPicker }
+    }
+
+    private var identityPicker: some View {
+        NavigationStack {
+            List(shown.filter { identityQuery.isEmpty || $0.value.localizedCaseInsensitiveContains(identityQuery) || $0.label.localizedCaseInsensitiveContains(identityQuery) }) { identity in
+                Button {
+                    currentIdentityID = identity.id
+                    showIdentityPicker = false
+                } label: {
+                    HStack(spacing: 12) {
+                        IdentityBadge(identity: identity, size: 32)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(identity.label.isEmpty ? identity.kind.title : identity.label)
+                            Text(Mask.of(identity.value)).font(.subheadline).foregroundStyle(AtlasColor.secondary)
+                        }
+                        Spacer()
+                        if current?.id == identity.id { Image(systemName: "checkmark") }
+                    }.frame(minHeight: 48)
+                }
+            }.searchable(text: $identityQuery, prompt: "标签、邮箱或号码")
+                .navigationTitle("选择\(kind.title)")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showIdentityPicker = false } } }
+        }
     }
 
     private var header: some View {
@@ -105,7 +138,7 @@ struct HomeView: View {
                     .tracking(-0.7)
                     .foregroundStyle(AtlasColor.label)
                 Text(summary)
-                    .font(.system(size: 13))
+                    .font(.caption)
                     .foregroundStyle(AtlasColor.secondary)
             }
 
@@ -122,7 +155,7 @@ struct HomeView: View {
     private func roundButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AtlasColor.label)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
@@ -136,18 +169,18 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(AtlasColor.orange)
                 Text("\(store.dueThisWeek.count) 项需要处理")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(AtlasColor.label)
                 Spacer(minLength: 0)
-                Button("全部") { showDueList = true }.font(.caption).foregroundStyle(AtlasColor.tint)
+                Button("全部") { showDueList = true }.font(.caption).frame(minHeight: 44).foregroundStyle(AtlasColor.tint)
             }
             ForEach(store.dueThisWeek.prefix(2)) { asset in
                 Button { dueAsset = asset } label: { HStack(spacing: 8) {
                     Text(asset.name)
-                        .font(.system(size: 13))
+                        .font(.caption)
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
                     Spacer(minLength: 6)
@@ -182,7 +215,7 @@ struct HomeView: View {
     private var boundSection: some View {
         VStack(alignment: .leading, spacing: AtlasSpace.headGap) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("绑定的账户")
+                Text(current == nil ? "最近账户" : "关联的账户")
                     .font(AtlasFont.h2)
                     .tracking(-0.35)
                     .foregroundStyle(AtlasColor.label)
@@ -195,8 +228,8 @@ struct HomeView: View {
             .padding(.horizontal, AtlasSpace.gutter)
 
             if boundAccounts.isEmpty {
-                Text("还没有账户。点右上角 + 添加。")
-                    .font(.system(size: 14))
+                Text(current == nil ? "想到一个账户，就点右上角 + 记下来。" : "还没有关联账户。编辑账户可以补充邮箱和手机号。")
+                    .font(.subheadline)
                     .foregroundStyle(AtlasColor.secondary)
                     .padding(.horizontal, AtlasSpace.gutter)
                     .padding(.vertical, 6)
@@ -219,7 +252,7 @@ struct HomeView: View {
                                         .lineLimit(1)
                                     if !account.username.isEmpty {
                                         Text(Mask.of(account.username))
-                                            .font(.system(size: 12.5))
+                                            .font(.caption)
                                             .foregroundStyle(AtlasColor.secondary)
                                             .lineLimit(1)
                                     }
@@ -228,11 +261,11 @@ struct HomeView: View {
                                 Spacer(minLength: 8)
 
                                 Image(systemName: account.loginMethod.symbol)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.caption2.weight(.semibold))
                                     .foregroundStyle(AtlasColor.tertiary)
 
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(AtlasColor.tertiary)
                             }
                             .padding(.horizontal, 14)
@@ -280,16 +313,16 @@ struct KindSwitch: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                         Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.caption.weight(.medium))
                         Text("\(counts[item] ?? 0)")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                             .opacity(0.55)
                     }
                     .foregroundStyle(kind == item ? Color.white : AtlasColor.secondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .frame(minHeight: 44)
                     .background {
                         if kind == item {
                             RoundedRectangle(cornerRadius: AtlasRadius.chip, style: .continuous)

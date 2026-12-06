@@ -12,7 +12,9 @@ struct AccountDetailSheet: View {
     @State private var confirmDelete = false
     @State private var selectedAsset: EntityRef?
     @State private var selectedIdentity: Identity?
-    @State private var revealed = false
+    @StateObject private var sensitiveActions = SensitiveActionAuthorizer()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var authenticationError = false
 
     private struct EntityRef: Identifiable { let id: UUID }
 
@@ -65,6 +67,12 @@ struct AccountDetailSheet: View {
             }
         }
         .storageFailureAlert()
+        .undoFeedback()
+        .onChange(of: scenePhase) { _, phase in if phase == .background { sensitiveActions.invalidate() } }
+        .onDisappear { sensitiveActions.invalidate() }
+        .alert("身份验证", isPresented: $authenticationError) {
+            Button("好", role: .cancel) {}
+        } message: { Text(sensitiveActions.failureMessage ?? "身份验证未完成，请重试。") }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -89,14 +97,14 @@ struct AccountDetailSheet: View {
                         .foregroundStyle(AtlasColor.label)
                     if let platform {
                         Text(platform.name)
-                            .font(.system(size: 13))
+                            .font(.caption)
                             .foregroundStyle(AtlasColor.secondary)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: account.loginMethod.symbol)
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption2.weight(.bold))
                         Text(account.loginMethod.short)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(AtlasColor.tint)
                     .padding(.horizontal, 8)
@@ -126,12 +134,12 @@ struct AccountDetailSheet: View {
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
                                             Text(Mask.of(identity.value))
-                                                .font(.system(size: 12))
+                                                .font(.caption)
                                                 .foregroundStyle(AtlasColor.secondary)
                                         }
                                         Spacer(minLength: 6)
                                         Image(systemName: "chevron.right")
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.caption2.weight(.semibold))
                                             .foregroundStyle(AtlasColor.tertiary)
                                     }
                                     .padding(.horizontal, 16)
@@ -151,12 +159,11 @@ struct AccountDetailSheet: View {
                         ValueRow(title: "登录方式", value: account.loginMethod.title)
                         SheetDivider()
                         ValueRow(title: "保存位置", value: (account.credVault ?? .none).title)
-                        if (account.credVault ?? .none).storesSecret {
-                            if let secret = account.secret, !secret.isEmpty {
-                                SheetDivider()
-                                SecretRow(secret: secret)
-                            }
-                        } else if let item = account.credItem, !item.isEmpty {
+                        if let secret = account.secret, !secret.isEmpty {
+                            SheetDivider()
+                            SecretRow(secret: secret)
+                        }
+                        if let item = account.credItem, !item.isEmpty {
                             SheetDivider()
                             ValueRow(title: "条目名", value: item)
                         }
@@ -188,7 +195,7 @@ struct AccountDetailSheet: View {
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
                                             Text(asset.subtitle)
-                                                .font(.system(size: 12))
+                                                .font(.caption)
                                                 .foregroundStyle(AtlasColor.secondary)
                                                 .lineLimit(1)
                                         }
@@ -206,11 +213,15 @@ struct AccountDetailSheet: View {
                     .staggerIn(3)
                 }
 
+                RecordNotes(text: account.note)
+
                 SheetGroup {
                     ValueRow(title: "编辑", tint: AtlasColor.tint) {
                         Task {
                             if account.secret?.isEmpty != false { showEdit = true }
-                            else if await Biometrics.authenticate("编辑保存的密码") { showEdit = true }
+                            else if let permit = await sensitiveActions.authorize("编辑保存的密码"), sensitiveActions.isValid(permit) {
+                                showEdit = true
+                            } else { authenticationError = true }
                         }
                     }
                     SheetDivider()
@@ -230,296 +241,221 @@ struct AccountDetailSheet: View {
 struct AccountEditor: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
-
     @State private var draft: Account
+    @State private var original: Account
     private let isNew: Bool
     private let onFinish: () -> Void
     @State private var bound: Set<UUID>
-    @State private var addedCount = 0
-    @State private var showContinue = false
+    @State private var platformName = ""
+    @State private var platformDomain = ""
+    @State private var initialPlatformName = ""
+    @State private var initialized = false
+    @State private var more = false
+    @State private var showIdentity = false
+    @State private var pendingIdentities: [Identity] = []
+    @State private var duplicatePrompt = false
+    @State private var pendingContinue = false
+    @State private var clearSecretPrompt = false
+    @State private var toast: String?
 
-    init(account: Account, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
+    init(account: Account, isNew: Bool = false, initialPlatformName: String = "", onFinish: @escaping () -> Void = {}) {
+        _original = State(initialValue: account)
         _draft = State(initialValue: account)
         self.isNew = isNew
         self.onFinish = onFinish
         _bound = State(initialValue: Set(account.identityIDs))
+        _platformName = State(initialValue: initialPlatformName)
+        _more = State(initialValue: !isNew)
     }
 
-    private var platform: Platform? { store.platform(draft.platformID) }
-    static let totpOptions = ["未开", "1Password", "Bitwarden", "iCloud 钥匙串", "Google Authenticator", "其他"]
-    static let recoveryOptions = ["没有", "1Password", "Bitwarden", "纸质记录", "iCloud 钥匙串", "其他"]
-
-    private var vaultItemPlaceholder: String {
-        switch draft.credVault ?? .none {
-        case .onePassword: return "1Password 里的条目名"
-        case .bitwarden: return "Bitwarden 里的条目名"
-        case .keychain: return "钥匙串里的站点"
-        case .paper: return "哪张纸、哪本本子"
-        case .other: return "写清楚存在哪"
-        case .none: return "条目名"
+    private var allIdentities: [Identity] { store.identities + pendingIdentities }
+    private var canSave: Bool {
+        !platformName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.storageBlocked
+    }
+    private var isDirty: Bool {
+        draft != original || bound != Set(original.identityIDs) || !pendingIdentities.isEmpty
+            || (initialized && platformName != initialPlatformName)
+    }
+    private var duplicateAccounts: [Account] {
+        let user = draft.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !user.isEmpty else { return [] }
+        return store.accounts.filter { account in
+            account.id != draft.id && account.username.caseInsensitiveCompare(user) == .orderedSame
+                && store.platform(account.platformID)?.name.caseInsensitiveCompare(platformName.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
         }
     }
+    static let totpOptions = ["未开", "1Password", "Bitwarden", "iCloud 钥匙串", "Google Authenticator", "其他"]
+    static let recoveryOptions = ["没有", "1Password", "Bitwarden", "纸质记录", "iCloud 钥匙串", "其他"]
 
     var body: some View {
         ZStack {
             AtlasBackdrop()
-
             ScrollView {
-                VStack(spacing: 20) {
-                    VStack(spacing: 10) {
-                        if let platform {
-                            PlatformTile(platform: platform, size: 68)
-                                .shadow(color: platform.color.opacity(0.3), radius: 14, y: 6)
-                        }
-                        Text(draft.username.isEmpty ? "新账户" : Mask.of(draft.username))
-                            .font(AtlasFont.h2)
-                            .foregroundStyle(draft.username.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
-                        if let platform {
-                            Text(platform.name)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(AtlasColor.secondary)
-                        }
+                VStack(alignment: .leading, spacing: 20) {
+                    PlatformNameInput(name: $platformName, domain: $platformDomain) { platform in
+                        draft.platformID = platform.id
                     }
-                    .padding(.top, 6)
-
                     SheetGroup {
-                        platformRow
-                        SheetDivider()
-                        EditField(
-                            label: "用户名",
-                            text: $draft.username,
-                            placeholder: AutoDetect.usernamePlaceholder(platformName: platform?.name ?? ""),
-                            autocapitalize: .never
-                        )
-                        SheetDivider()
-                        OptionRow(
-                            title: "登录方式",
-                            selection: $draft.loginMethod,
-                            options: LoginMethod.allCases,
-                            label: { $0.title }
-                        )
-                        SheetDivider()
-                        OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title })
+                        EditField(label: "用户名", text: $draft.username, placeholder: "账号名、邮箱或 UID（选填）", autocapitalize: .never, identifier: "atlas.account.username")
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "绑定到")
-                        SheetGroup {
-                            if store.identities.isEmpty {
-                                Text("还没有身份")
-                                    .font(AtlasFont.cell)
-                                    .foregroundStyle(AtlasColor.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(16)
-                            } else {
-                                ForEach(Array(store.identities.enumerated()), id: \.element.id) { index, identity in
-                                    if index > 0 { SheetDivider(inset: 58) }
-                                    HStack(spacing: 10) {
-                                        IdentityBadge(identity: identity, size: 32)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(identity.label.isEmpty ? Mask.of(identity.value) : identity.label)
-                                                .font(AtlasFont.cell)
-                                                .foregroundStyle(AtlasColor.label)
-                                            Text(Mask.of(identity.value))
-                                                .font(.system(size: 12))
-                                                .foregroundStyle(AtlasColor.secondary)
-                                        }
-                                        Spacer(minLength: 6)
-                                        Toggle("", isOn: Binding(
-                                            get: { bound.contains(identity.id) },
-                                            set: { value in
-                                                withAnimation(AtlasMotion.bounce) {
-                                                    if value { bound.insert(identity.id) }
-                                                    else { bound.remove(identity.id) }
-                                                }
-                                            }
-                                        ))
-                                        .labelsHidden()
-                                        .tint(AtlasColor.green)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .frame(minHeight: 52)
-                                }
-                            }
-                        }
+                    if !duplicateAccounts.isEmpty {
+                        Label("已有相似账户，保存时可以选择保留新记录。", systemImage: "info.circle")
+                            .font(.caption).foregroundStyle(AtlasColor.orange)
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "凭据")
-                        SheetGroup {
-                            if draft.loginMethod != .password {
-                                HStack(spacing: 8) {
-                                    Image(systemName: draft.loginMethod.symbol)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(AtlasColor.tint)
-                                    Text("通过 \(draft.loginMethod.title) 登录，密码不在你这里")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(AtlasColor.secondary)
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: AtlasSpace.row)
-                            }
-                            if draft.loginMethod == .password {
-                            OptionRow(
-                                title: "保存位置",
-                                selection: Binding(
-                                    get: { draft.credVault ?? .none },
-                                    set: { draft.credVault = $0 }
-                                ),
-                                options: CredentialVault.allCases,
-                                label: { $0.title }
-                            )
-
-                            if (draft.credVault ?? .none).storesSecret {
+                    DisclosureGroup(isExpanded: $more) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            contacts
+                            SheetGroup {
+                                OptionRow(title: "登录方式", selection: $draft.loginMethod, options: LoginMethod.allCases, label: { $0.title })
                                 SheetDivider()
-                                HStack(spacing: 10) {
-                                    Text("密码")
-                                        .font(AtlasFont.cell)
-                                        .foregroundStyle(AtlasColor.label)
-                                    Spacer(minLength: 8)
-                                    SecureField("存一份在这里", text: Binding(
-                                        get: { draft.secret ?? "" },
-                                        set: { draft.secret = $0 }
-                                    ))
-                                    .font(AtlasFont.cell)
-                                    .multilineTextAlignment(.trailing)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                }
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: AtlasSpace.row)
-
-                                Text("在本地加密保存；查看或复制需要设备身份验证。")
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(AtlasColor.tertiary)
-                                    .padding(.horizontal, 16)
-                                    .padding(.bottom, 10)
-                            } else {
-                                SheetDivider()
-                                EditField(label: "条目名", text: Binding(
-                                    get: { draft.credItem ?? "" },
-                                    set: { draft.credItem = $0 }
-                                ), placeholder: vaultItemPlaceholder)
+                                OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title })
                             }
-                            }
-
-                            SheetDivider()
-                            OptionRow(title: "2FA 在", selection: $draft.totpIn, options: Self.totpOptions, label: { $0 })
-                            if !Self.totpOptions.contains(draft.totpIn) || draft.totpIn == "其他" {
-                                SheetDivider()
-                                EditField(label: "写在哪", text: $draft.totpIn, placeholder: "具体位置")
-                            }
-                            SheetDivider()
-                            OptionRow(title: "恢复码", selection: $draft.recoveryIn, options: Self.recoveryOptions, label: { $0 })
-                            if !Self.recoveryOptions.contains(draft.recoveryIn) || draft.recoveryIn == "其他" {
-                                SheetDivider()
-                                EditField(label: "写在哪", text: $draft.recoveryIn, placeholder: "纸质 #3 / 密码本条目")
-                            }
-                        }
+                            credentials
+                            RecordNotesEditor(text: $draft.note)
+                        }.padding(.top, 12)
+                    } label: {
+                        Text("补充资料（选填）").font(.headline)
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "备注")
-                        SheetGroup {
-                            NotesEditor(text: $draft.note, placeholder: "注册日期、注意事项…")
-                        }
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 40)
+                    .accessibilityIdentifier("atlas.editor.more")
+                    .tint(AtlasColor.tint)
+                }.padding(18).padding(.bottom, 24)
             }
-            .scrollIndicators(.hidden)
-        }
-        .storageFailureAlert()
-        .onChange(of: draft.platformID) { _, _ in
-            guard isNew, let platform else { return }
-            let suggested = AutoDetect.loginDefault(platformName: platform.name)
-            draft.loginMethod = suggested
-        }
-        .overlay(alignment: .bottom) {
-            ContinueBar(count: addedCount, isShown: showContinue) {
-                onFinish()
-            } onContinue: {
-                showContinue = false
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle(isNew ? "新建账户" : "编辑账户")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-                    .foregroundStyle(AtlasColor.secondary)
+        .captureActions(isNew: isNew, isDirty: isDirty, canSave: canSave, save: requestSave)
+        .storageFailureAlert()
+        .overlay { ToastBanner(text: toast) }
+        .onAppear {
+            guard !initialized else { return }
+            if let platform = store.platform(draft.platformID) {
+                platformName = platform.name; platformDomain = platform.domain
             }
-            ToolbarItem(placement: .confirmationAction) {
-                SheetDoneButton(title: "保存", action: save)
-                    .disabled(platform == nil || showContinue || store.storageBlocked)
-                    .opacity(platform == nil ? 0.4 : 1)
+            initialPlatformName = platformName
+            initialized = true
+        }
+        .sheet(isPresented: $showIdentity) {
+            InlineIdentityEditor(existingDrafts: pendingIdentities) { identity, isNewIdentity in
+                if isNewIdentity && !pendingIdentities.contains(where: { $0.id == identity.id }) {
+                    pendingIdentities.append(identity)
+                }
+                bound.insert(identity.id)
+            }
+        }
+        .confirmationDialog("发现相似账户", isPresented: $duplicatePrompt, titleVisibility: .visible) {
+            Button("仍保存为独立账户") { performSave(pendingContinue) }
+            Button("返回检查", role: .cancel) {}
+        } message: {
+            Text("同一平台已有相同用户名的记录。Atlas 不会自动合并，也不会覆盖已有账户。")
+        }
+        .confirmationDialog("清除保存的密码？", isPresented: $clearSecretPrompt, titleVisibility: .visible) {
+            Button("清除密码", role: .destructive) { draft.secret = nil }
+            Button("取消", role: .cancel) {}
+        } message: { Text("保存此表单后生效。切换登录方式不会自动删除密码。") }
+    }
+
+    private var contacts: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SheetHeader(title: "邮箱和手机号")
+            SheetGroup {
+                ForEach(allIdentities) { identity in
+                    Toggle(isOn: Binding(
+                        get: { bound.contains(identity.id) },
+                        set: { if $0 { bound.insert(identity.id) } else { bound.remove(identity.id) } }
+                    )) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(identity.label.isEmpty ? identity.kind.title : identity.label)
+                            Text(Mask.of(identity.value)).font(.caption).foregroundStyle(AtlasColor.secondary)
+                        }
+                    }
+                    .tint(AtlasColor.green).padding(.horizontal, 16).padding(.vertical, 8)
+                    .accessibilityLabel("关联 \(identity.label.isEmpty ? Mask.of(identity.value) : identity.label)")
+                }
+                Button { showIdentity = true } label: {
+                    Label("添加邮箱或手机号", systemImage: "plus.circle")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 16)
+                }.accessibilityIdentifier("atlas.account.addIdentity")
             }
         }
     }
 
-    private var platformRow: some View {
-        HStack(spacing: 10) {
-            Text("平台")
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-            Spacer(minLength: 8)
-            Menu {
-                ForEach(store.platforms) { item in
-                    Button(item.name) { draft.platformID = item.id }
+    private var credentials: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SheetHeader(title: "凭据")
+            SheetGroup {
+                OptionRow(title: "保存位置", selection: Binding(get: { draft.credVault ?? .none }, set: { draft.credVault = $0 }), options: CredentialVault.allCases, label: { $0.title })
+                if (draft.credVault ?? .none).storesSecret || draft.secret?.isEmpty == false {
+                    SheetDivider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("密码（选填）").font(.subheadline)
+                        SecureField("在 Atlas 加密保存", text: Binding(get: { draft.secret ?? "" }, set: { draft.secret = $0 }))
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityLabel("密码")
+                            .accessibilityIdentifier("atlas.account.secret")
+                        if draft.secret?.isEmpty == false {
+                            Button("清除密码", role: .destructive) { clearSecretPrompt = true }.frame(minHeight: 44)
+                        }
+                        Text("更改登录方式或保存位置不会自动删除已有密码。")
+                            .font(.caption).foregroundStyle(AtlasColor.secondary)
+                    }.padding(16)
                 }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(platform?.name ?? "选择平台")
-                        .font(AtlasFont.cell)
-                        .foregroundStyle(platform == nil ? AtlasColor.tertiary : AtlasColor.secondary)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tertiary)
+                if !(draft.credVault ?? .none).storesSecret {
+                    SheetDivider()
+                    EditField(label: "条目名", text: Binding(get: { draft.credItem ?? "" }, set: { draft.credItem = $0 }), placeholder: "密码管理器中的位置（选填）")
                 }
+                SheetDivider()
+                EditField(label: "两步验证", text: $draft.totpIn, placeholder: "验证器或保存位置（选填）")
+                SheetDivider()
+                EditField(label: "恢复码位置", text: $draft.recoveryIn, placeholder: "记录保存在哪里（选填）")
             }
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
     }
 
-    private func save() {
+    private func requestSave(_ continueAdding: Bool) {
+        guard canSave else { return }
+        if isNew && !duplicateAccounts.isEmpty {
+            pendingContinue = continueAdding; duplicatePrompt = true
+        } else { performSave(continueAdding) }
+    }
+
+    private func performSave(_ continueAdding: Bool) {
         var result = draft
         result.identityIDs = Array(bound)
-        result.username = result.username.trimmingCharacters(in: .whitespaces)
-        guard platform != nil else { return }
-        if result.loginMethod != .password {
-            result.secret = nil
-            result.credVault = nil
-            result.credItem = nil
-        } else if !(result.credVault ?? .none).storesSecret {
-            result.secret = nil
-        }
-        if isNew {
-            result.id = UUID()
-            result.createdAt = Date()
-        }
-        guard store.upsert(result) else { return }
-        if isNew {
-            addedCount += 1
-            showContinue = true
-            draft = Account(platformID: result.platformID)
-            draft.loginMethod = AutoDetect.loginDefault(platformName: platform?.name ?? "")
-            bound = []
-        } else {
-            onFinish()
+        result.username = result.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isNew { result.id = UUID(); result.createdAt = Date() }
+        guard store.saveAccount(result, platformName: platformName, platformDomain: platformDomain,
+                                newIdentities: pendingIdentities.filter { bound.contains($0.id) }) else { return }
+        if isNew && continueAdding {
+            let saved = store.account(result.id) ?? result
+            draft = Account(platformID: saved.platformID)
+            original = draft
+            bound = []; pendingIdentities = []
+            initialPlatformName = platformName
+            flashToast($toast, "已保存，可以继续记录")
+        } else { onFinish() }
+    }
+}
+
+struct RecordNotesEditor: View {
+    @Binding var text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SheetHeader(title: "备注")
+            SheetGroup { NotesEditor(text: $text, placeholder: "想到的补充信息…") }
         }
     }
 }
 
-
-/// 保存的密码：点 Face ID 才显示，20 秒后自动收回
+/// Every reveal or copy is authorized for this view and invalidated on background or dismissal.
 struct SecretRow: View {
     let secret: String
+    @StateObject private var sensitiveActions = SensitiveActionAuthorizer()
     @State private var revealed = false
-    @State private var revealTask: Task<Void, Never>?
-    @State private var authenticating = false
+    @State private var actionTask: Task<Void, Never>?
+    @State private var copied = false
+    @State private var authenticationError: String?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -531,61 +467,86 @@ struct SecretRow: View {
             Spacer(minLength: 6)
 
             Text(revealed ? secret : "••••••••••")
-                .font(.system(size: 15, design: .monospaced))
+                .font(.body.monospaced())
                 .foregroundStyle(revealed ? AtlasColor.label : AtlasColor.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
             Button {
-                revealTask?.cancel()
-                if revealed { revealed = false; return }
-                revealTask = Task {
-                    guard !authenticating else { return }
-                    authenticating = true
-                    let allowed = await Biometrics.authenticate()
-                    authenticating = false
-                    guard allowed, !Task.isCancelled, scenePhase == .active else { return }
-                    revealed = true
-                    try? await Task.sleep(nanoseconds: 20_000_000_000)
-                    guard !Task.isCancelled else { return }
-                    revealed = false
-                }
+                if revealed { invalidate() }
+                else { authorizeAndPerform(copy: false) }
             } label: {
                 Image(systemName: revealed ? "eye.slash.fill" : "faceid")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AtlasColor.tint)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(sensitiveActions.busy)
+            .accessibilityLabel(revealed ? "隐藏密码" : "验证后查看密码")
+            .accessibilityIdentifier("atlas.secret.reveal")
 
-            Button {
-                Task {
-                    guard !authenticating else { return }
-                    authenticating = true
-                    let allowed = await Biometrics.authenticate("复制密码")
-                    authenticating = false
-                    guard allowed, scenePhase == .active else { return }
-                    UIPasteboard.general.setItems([["public.utf8-plain-text": secret]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
-                }
-            } label: {
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 14))
+            Button { authorizeAndPerform(copy: true) } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.subheadline)
                     .foregroundStyle(AtlasColor.tint)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(sensitiveActions.busy)
+            .accessibilityLabel(copied ? "密码已复制，60秒后过期" : "验证后复制密码")
+            .accessibilityIdentifier("atlas.secret.copy")
         }
         .padding(.horizontal, 16)
         .frame(minHeight: AtlasSpace.row)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { revealTask?.cancel(); revealed = false }
+            if phase != .active { revealed = false }
+            // LocalAuthentication briefly makes the scene inactive itself.
+            if phase == .background { invalidate() }
         }
-        .onDisappear { revealTask?.cancel(); revealed = false }
+        .onChange(of: secret) { _, _ in invalidate() }
+        .onDisappear { invalidate() }
+        .alert("身份验证", isPresented: Binding(get: { authenticationError != nil }, set: { if !$0 { authenticationError = nil } })) {
+            Button("好", role: .cancel) { authenticationError = nil }
+        } message: { Text(authenticationError ?? "身份验证未完成，请重试。") }
+    }
+
+    private func authorizeAndPerform(copy: Bool) {
+        guard !sensitiveActions.busy else { return }
+        actionTask?.cancel()
+        revealed = false
+        copied = false
+        authenticationError = nil
+        actionTask = Task {
+            guard let permit = await sensitiveActions.authorize(copy ? "复制密码" : "查看密码"),
+                  !Task.isCancelled, sensitiveActions.isValid(permit) else {
+                guard !Task.isCancelled, scenePhase != .background else { return }
+                authenticationError = sensitiveActions.failureMessage ?? "身份验证未完成，请重试。"
+                return
+            }
+            if copy {
+                SecureClipboard.copy(secret)
+                copied = true
+                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                guard !Task.isCancelled else { return }
+                copied = false
+            } else {
+                revealed = true
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                guard !Task.isCancelled else { return }
+                revealed = false
+            }
+        }
+    }
+
+    private func invalidate() {
+        sensitiveActions.invalidate()
+        actionTask?.cancel()
+        actionTask = nil
+        revealed = false
+        copied = false
+        authenticationError = nil
     }
 }
-
-
-
-

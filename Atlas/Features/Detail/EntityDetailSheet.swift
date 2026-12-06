@@ -50,6 +50,7 @@ struct EntityDetailSheet: View {
             }
         }
         .storageFailureAlert()
+        .undoFeedback()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -77,7 +78,7 @@ struct EntityDetailSheet: View {
 
                     if !asset.subtitle.isEmpty {
                         Text(asset.subtitle)
-                            .font(.system(size: 13))
+                            .font(.caption)
                             .foregroundStyle(AtlasColor.secondary)
                     }
 
@@ -106,7 +107,7 @@ struct EntityDetailSheet: View {
                                         .font(AtlasFont.cell)
                                         .foregroundStyle(AtlasColor.secondary)
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.caption2.weight(.semibold))
                                         .foregroundStyle(AtlasColor.tertiary)
                                 }
                                 .padding(.horizontal, 16)
@@ -114,6 +115,7 @@ struct EntityDetailSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(RowButtonStyle())
+                            .accessibilityIdentifier("atlas.asset.accountLink")
                         }
                         ForEach(Array(infoRows(asset).enumerated()), id: \.offset) { _, row in
                             SheetDivider()
@@ -131,7 +133,7 @@ struct EntityDetailSheet: View {
                                 if index > 0 { SheetDivider() }
                                 HStack(spacing: 10) {
                                     Text(node.protocolName)
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .font(.caption.weight(.semibold))
                                         .foregroundStyle(AtlasColor.tint)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
@@ -141,7 +143,7 @@ struct EntityDetailSheet: View {
                                         .foregroundStyle(AtlasColor.label)
                                     Spacer(minLength: 8)
                                     Text(node.note)
-                                        .font(.system(size: 13))
+                                        .font(.caption)
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
                                 .padding(.horizontal, 16)
@@ -173,9 +175,9 @@ struct EntityDetailSheet: View {
                 }
                 .staggerIn(4)
 
-                if asset.expiryEnabled, let date = asset.expiry {
+                if asset.kind.hasExpiry && asset.expiryEnabled, let date = asset.expiry {
                     Text("\(asset.kind.expiryLabel)：\(asset.kind == .card ? monthYear(date) : date.formatted(date: .long, time: .omitted))")
-                        .font(.system(size: 12.5))
+                        .font(.caption)
                         .foregroundStyle(AtlasColor.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
@@ -216,6 +218,9 @@ struct EntityDetailSheet: View {
                 rows.append(("扣款卡", card.name))
             }
             rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
+
+        case .note:
+            rows.append(("整理状态", "稍后整理，可在编辑中补充类型"))
 
         case .domain:
             if !asset.amount.isEmpty { rows.append(("年费", "\(asset.currency) \(asset.amount)")) }

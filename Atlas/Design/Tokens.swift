@@ -57,21 +57,22 @@ enum AtlasSpace {
 // MARK: - 字体（整体收一档）
 
 enum AtlasFont {
-    static let display = Font.system(size: 27, weight: .bold)
-    static let hero = Font.system(size: 23, weight: .bold)
-    static let h2 = Font.system(size: 18, weight: .bold)
-    static let count = Font.system(size: 26, weight: .bold)
-    static let value = Font.system(size: 19, weight: .semibold)
-    static let cell = Font.system(size: 16)
-    static let sub = Font.system(size: 13)
-    static let hint = Font.system(size: 12.5)
-    static let mini = Font.system(size: 11)
-    static let tab = Font.system(size: 10, weight: .medium)
+    static let display = Font.title.weight(.bold)
+    static let hero = Font.title2.weight(.bold)
+    static let h2 = Font.headline
+    static let count = Font.title.weight(.bold)
+    static let value = Font.title3.weight(.semibold)
+    static let cell = Font.body
+    static let sub = Font.subheadline
+    static let hint = Font.caption
+    static let mini = Font.caption2
+    static let tab = Font.caption2.weight(.medium)
 }
 
 // MARK: - 页面光晕
 
 struct GlowBackground: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var color: Color
 
     var body: some View {
@@ -83,7 +84,7 @@ struct GlowBackground: View {
                 endRadius: max(geo.size.width, geo.size.height) * 0.72
             )
             .opacity(0.62)
-            .animation(AtlasMotion.smooth, value: color)
+            .animation(reduceMotion ? nil : AtlasMotion.smooth, value: color)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -92,21 +93,25 @@ struct GlowBackground: View {
 
 // MARK: - 玻璃
 
-extension View {
-    @ViewBuilder
-    func atlasGlass(cornerRadius: CGFloat = AtlasRadius.group, tint: Color? = nil) -> some View {
-        if #available(iOS 26.0, *) {
-            if let tint {
-                self.glassEffect(.regular.tint(tint).interactive(), in: .rect(cornerRadius: cornerRadius))
-            } else {
-                self.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
-            }
+private struct AtlasGlass: ViewModifier {
+    var cornerRadius: CGFloat
+    var tint: Color?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(AtlasColor.surfaceSolid, in: RoundedRectangle(cornerRadius: cornerRadius))
+        } else if #available(iOS 26.0, *) {
+            if let tint { content.glassEffect(.regular.tint(tint).interactive(), in: .rect(cornerRadius: cornerRadius)) }
+            else { content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius)) }
         } else {
-            self.background(
-                .ultraThinMaterial,
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
+            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
         }
+    }
+}
+
+extension View {
+    func atlasGlass(cornerRadius: CGFloat = AtlasRadius.group, tint: Color? = nil) -> some View {
+        modifier(AtlasGlass(cornerRadius: cornerRadius, tint: tint))
     }
 }
 
@@ -114,11 +119,12 @@ extension View {
 
 struct AtlasSurface: ViewModifier {
     var radius: CGFloat = AtlasRadius.group
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(AtlasColor.surface2, in: shape)
+            .background(reduceTransparency ? AtlasColor.surfaceSolid : AtlasColor.surface2, in: shape)
             .overlay {
                 // 顶部高光，模拟玻璃受光
                 shape

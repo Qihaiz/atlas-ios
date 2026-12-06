@@ -8,8 +8,6 @@ struct PlatformLibraryView: View {
     @State private var query = ""
     @State private var category = "全部"
     @State private var showCreate = false
-    @State private var newName = ""
-    @State private var newDomain = ""
 
     private var categories: [String] {
         ["全部"] + PlatformPreset.categories
@@ -53,7 +51,7 @@ struct PlatformLibraryView: View {
                                         .font(.system(size: 13, weight: item == category ? .semibold : .regular))
                                         .foregroundStyle(item == category ? .black : AtlasColor.label)
                                         .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
+                                        .frame(minHeight: 44)
                                         .background(
                                             item == category ? Color.white : AtlasColor.surface2,
                                             in: Capsule()
@@ -68,6 +66,10 @@ struct PlatformLibraryView: View {
 
                     ScrollView {
                         LazyVStack(spacing: 0) {
+                            if filtered.isEmpty {
+                                Text("没有匹配的平台").font(.headline).padding()
+                                Button("创建这个平台") { showCreate = true }.frame(minHeight: 44)
+                            }
                             ForEach(Array(filtered.enumerated()), id: \.element.id) { index, preset in
                                 if index > 0 { SheetDivider(inset: 62) }
                                 row(preset)
@@ -88,18 +90,17 @@ struct PlatformLibraryView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        newName = ""
-                        newDomain = ""
                         showCreate = true
                     } label: {
-                        Image(systemName: "plus")
-                    }
+                        Image(systemName: "plus").frame(width: 44, height: 44)
+                    }.accessibilityLabel("新建平台")
                 }
             }
             .sheet(isPresented: $showCreate) {
                 createSheet
             }
         }
+        .storageFailureAlert()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -109,7 +110,7 @@ struct PlatformLibraryView: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AtlasColor.secondary)
             TextField("搜平台名或域名", text: $query)
                 .font(AtlasFont.cell)
@@ -122,10 +123,12 @@ struct PlatformLibraryView: View {
                         .foregroundStyle(AtlasColor.tertiary)
                 }
                 .buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .accessibilityLabel("清除查找")
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 42)
+        .frame(minHeight: 44)
         .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
@@ -133,9 +136,7 @@ struct PlatformLibraryView: View {
         let added = alreadyAdded(preset)
         return Button {
             guard !added else { return }
-            withAnimation(AtlasMotion.smooth) {
-                store.upsert(Platform(from: preset))
-            }
+            _ = store.upsert(Platform(from: preset))
         } label: {
             HStack(spacing: 12) {
                 PlatformTile(
@@ -148,7 +149,7 @@ struct PlatformLibraryView: View {
                         .font(AtlasFont.cell)
                         .foregroundStyle(AtlasColor.label)
                     Text(preset.domain)
-                        .font(.system(size: 12.5))
+                        .font(.caption)
                         .foregroundStyle(AtlasColor.secondary)
                 }
 
@@ -156,11 +157,11 @@ struct PlatformLibraryView: View {
 
                 if added {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 18))
+                        .font(.body)
                         .foregroundStyle(AtlasColor.green)
                 } else {
                     Image(systemName: "plus.circle")
-                        .font(.system(size: 18))
+                        .font(.body)
                         .foregroundStyle(AtlasColor.tertiary)
                 }
             }
@@ -168,71 +169,15 @@ struct PlatformLibraryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
+        .disabled(added)
+        .accessibilityLabel(added ? "\(preset.name)，已添加" : "添加 \(preset.name)")
     }
 
     private var createSheet: some View {
         NavigationStack {
-            ZStack {
-                AtlasBackdrop()
-                ScrollView {
-                    VStack(spacing: 20) {
-                        VStack(spacing: 10) {
-                            PlatformTile(
-                                platform: Platform(
-                                    name: newName.isEmpty ? "?" : newName,
-                                    domain: newDomain,
-                                    hex: PlatformPreset.match(domain: newDomain)?.hex ?? 0x8E8E93
-                                ),
-                                size: 76
-                            )
-                            Text(newName.isEmpty ? "新平台" : newName)
-                                .font(AtlasFont.h2)
-                                .foregroundStyle(newName.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
-                        }
-                        .padding(.top, 8)
-
-                        SheetGroup {
-                            EditField(label: "名称", text: $newName, placeholder: "平台名称")
-                            SheetDivider()
-                            EditField(
-                                label: "域名",
-                                text: $newDomain,
-                                placeholder: "example.com（用于取图标）",
-                                keyboard: .URL,
-                                autocapitalize: .never
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 30)
-                }
-            }
-            .navigationTitle("新建平台")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showCreate = false }
-                        .foregroundStyle(AtlasColor.secondary)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    SheetDoneButton(title: "保存") {
-                        let preset = PlatformPreset.match(domain: newDomain) ?? PlatformPreset.match(name: newName)
-                        guard store.upsert(
-                            Platform(
-                                name: newName.isEmpty ? (preset?.name ?? "未命名") : newName,
-                                domain: newDomain,
-                                category: preset?.category ?? "其他",
-                                hex: preset?.hex ?? 0x8E8E93
-                            )
-                        ) else { return }
-                        showCreate = false
-                    }
-                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty && newDomain.isEmpty)
-                }
-            }
+            PlatformEditor(platform: Platform(name: query.trimmingCharacters(in: .whitespacesAndNewlines))) { showCreate = false }
         }
-        .storageFailureAlert()
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
         .presentationBackground(AtlasColor.bg)

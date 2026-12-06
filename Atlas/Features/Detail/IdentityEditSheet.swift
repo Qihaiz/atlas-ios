@@ -1,181 +1,101 @@
 import SwiftUI
 
-/// 编辑身份的内容体（可被 push 或包在 sheet 里）
+/// One-field capture; optional details can be completed later.
 struct IdentityEditorBody: View {
     @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-
-    private let original: Identity
+    @State private var original: Identity
     private let isNew: Bool
     private let onFinish: () -> Void
-
     @State private var kind: IdentityKind
     @State private var value: String
     @State private var label: String
     @State private var skin: AtlasSkin
     @State private var notes: String
     @State private var labelEdited = false
-    @State private var addedCount = 0
-    @State private var showContinue = false
+    @State private var more = false
+    @State private var duplicatePrompt = false
+    @State private var pendingContinue = false
+    @State private var toast: String?
 
     init(identity: Identity, isNew: Bool = false, onFinish: @escaping () -> Void = {}) {
-        self.original = identity
+        _original = State(initialValue: identity)
         self.isNew = isNew
         self.onFinish = onFinish
-        _labelEdited = State(initialValue: !isNew && !identity.label.isEmpty)
+        _labelEdited = State(initialValue: !identity.label.isEmpty)
         _kind = State(initialValue: identity.kind)
         _value = State(initialValue: identity.value)
         _label = State(initialValue: identity.label)
         _skin = State(initialValue: identity.skin)
         _notes = State(initialValue: identity.note)
+        _more = State(initialValue: !isNew)
     }
-
-    private var canSave: Bool {
-        InputFormat.validIdentity(value, kind: kind)
+    private var canSave: Bool { InputFormat.validIdentity(value, kind: kind) && !store.storageBlocked }
+    private var normalized: String { kind == .email ? InputFormat.email(value) : InputFormat.phoneStored(value) }
+    private var isDirty: Bool {
+        value != original.value || label != original.label || skin != original.skin || notes != original.note || kind != original.kind
     }
-
+    private var duplicate: Identity? {
+        store.identities.first { $0.id != original.id && $0.kind == kind && $0.value.caseInsensitiveCompare(normalized) == .orderedSame }
+    }
     var body: some View {
         ZStack {
             AtlasBackdrop()
-
             ScrollView {
-                VStack(spacing: 20) {
-                    IdentityCardView(
-                        identity: Identity(
-                            kind: kind,
-                            value: value.isEmpty ? (kind == .email ? "name@example.com" : "+86 138 0000 0000") : value,
-                            label: label,
-                            skin: skin,
-                            note: notes,
-                            linked: original.linked
-                        ),
-                        width: 290,
-                        focused: false
-                    )
-                    .padding(.top, 4)
-                    .animation(AtlasMotion.smooth, value: skin)
-                    .staggerIn(0)
-
-
+                VStack(alignment: .leading, spacing: 20) {
                     SheetGroup {
-                        EditField(
-                            label: kind == .email ? "地址" : "号码",
-                            text: $value,
-                            placeholder: kind == .email ? "name@example.com" : "+86 138 0000 0000",
-                            keyboard: kind == .email ? .emailAddress : .phonePad,
-                            autocapitalize: .never
-                        )
-                        if kind == .phone, !value.trimmingCharacters(in: .whitespaces).isEmpty {
-                            SheetDivider()
-                            HStack(spacing: 8) {
-                                Text("保存为")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(AtlasColor.secondary)
-                                Spacer(minLength: 6)
-                                Text(InputFormat.phoneStored(value))
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(AtlasColor.label)
+                        EditField(label: kind == .email ? "邮箱" : "号码", text: $value,
+                                  placeholder: kind == .email ? "name@example.com" : "+86 138 0000 0000",
+                                  keyboard: kind == .email ? .emailAddress : .phonePad,
+                                  autocapitalize: .never, identifier: "atlas.identity.value")
+                    }
+                    if duplicate != nil {
+                        Label("已有相同记录，保存前可以返回检查。", systemImage: "info.circle")
+                            .font(.caption).foregroundStyle(AtlasColor.orange)
+                    }
+                    DisclosureGroup(isExpanded: $more) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            SheetGroup {
+                                EditField(label: "标签", text: Binding(get: { label }, set: { label = $0; labelEdited = true }), placeholder: "主力、小号、工作（选填）")
                             }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 34)
-                        }
-                        SheetDivider()
-                        EditField(
-                            label: "标签",
-                            text: Binding(
-                                get: { label },
-                                set: { newValue in
-                                    label = newValue
-                                    let trimmed = newValue.trimmingCharacters(in: .whitespaces)
-                                    labelEdited = !trimmed.isEmpty
-                                }
-                            ),
-                            placeholder: "主力、小号、工作…"
-                        )
-                    }
-                    .staggerIn(2)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "卡面")
-                        SheetGroup {
-                            SkinPicker(skin: $skin)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 14)
-                        }
-                    }
-                    .staggerIn(3)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "备注")
-                        SheetGroup {
-                            NotesEditor(text: $notes, placeholder: "运营商、是否实名、找回方式")
-                        }
-                    }
-                    .staggerIn(4)
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
+                            IdentityCardView(identity: Identity(kind: kind, value: value, label: label, skin: skin, note: notes), width: 280, focused: false)
+                                .frame(maxWidth: .infinity)
+                            SheetGroup { SkinPicker(skin: $skin).padding(14) }
+                            RecordNotesEditor(text: $notes)
+                        }.padding(.top, 12)
+                    } label: { Text("标签、卡面和备注（选填）").font(.headline) }
+                    .accessibilityIdentifier("atlas.editor.more")
+                }.padding(18)
+            }.scrollDismissesKeyboard(.interactively)
+        }
+        .navigationTitle(isNew ? "新建\(kind.title)" : "编辑\(kind.title)")
+        .navigationBarTitleDisplayMode(.inline)
+        .captureActions(isNew: isNew, isDirty: isDirty, canSave: canSave) { continueAdding in
+            if duplicate != nil { pendingContinue = continueAdding; duplicatePrompt = true }
+            else { save(continueAdding) }
         }
         .storageFailureAlert()
+        .overlay { ToastBanner(text: toast) }
         .onChange(of: value) { _, newValue in
             guard !labelEdited else { return }
-            let detected = kind == .email
-                ? AutoDetect.emailProvider(newValue)
-                : AutoDetect.carrier(newValue)
-            withAnimation(AtlasMotion.quick) {
-                label = detected ?? ""
-            }
+            label = (kind == .email ? AutoDetect.emailProvider(newValue) : AutoDetect.carrier(newValue)) ?? ""
         }
-        .overlay(alignment: .bottom) {
-            ContinueBar(count: addedCount, isShown: showContinue) {
-                onFinish()
-            } onContinue: {
-                showContinue = false
-            }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-                    .foregroundStyle(AtlasColor.secondary)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                SheetDoneButton(title: "保存", action: save)
-                    .disabled(!canSave || showContinue || store.storageBlocked)
-                    .opacity(canSave ? 1 : 0.4)
-            }
-        }
+        .confirmationDialog("已有相同的\(kind.title)", isPresented: $duplicatePrompt, titleVisibility: .visible) {
+            Button("仍保存为独立记录") { save(pendingContinue) }
+            Button("返回检查", role: .cancel) {}
+        } message: { Text("已有记录不会被覆盖或自动合并。") }
     }
-
-    private var title: String {
-        if isNew { return "新建\(kind.title)" }
-        return original.label.isEmpty ? "编辑身份" : "编辑 \(original.label)"
-    }
-
-    private func save() {
-        var updated = original
-        updated.kind = kind
-        updated.value = kind == .email ? InputFormat.email(value) : InputFormat.phoneStored(value)
-        updated.label = label.trimmingCharacters(in: .whitespaces)
-        updated.skin = skin
-        updated.note = notes
-        if isNew {
-            updated.id = UUID()
-            updated.createdAt = Date()
-            guard store.add(updated) else { return }
-            addedCount += 1
-            showContinue = true
-            value = ""
-            label = ""
-            notes = ""
-            labelEdited = false
-        } else {
-            guard store.update(updated) else { return }
-            onFinish()
-        }
+    private func save(_ continueAdding: Bool) {
+        var result = original
+        result.kind = kind; result.value = normalized
+        result.label = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        result.skin = skin; result.note = notes
+        if isNew { result.id = UUID(); result.createdAt = Date() }
+        guard (isNew ? store.add(result) : store.update(result)) else { return }
+        if isNew && continueAdding {
+            value = ""; label = ""; notes = ""; labelEdited = false
+            original = Identity(kind: kind, value: "", label: "", skin: skin)
+            flashToast($toast, "已保存，可以继续记录")
+        } else { onFinish() }
     }
 }
 
@@ -210,9 +130,9 @@ struct KindPicker: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                         Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.caption.weight(.medium))
                     }
                     .foregroundStyle(kind == item ? Color.white : AtlasColor.secondary)
                     .frame(maxWidth: .infinity)
@@ -249,6 +169,7 @@ struct SkinPicker: View {
                     Circle()
                         .fill(item.gradient)
                         .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .overlay {
                             Circle()
                                 .strokeBorder(
@@ -260,6 +181,8 @@ struct SkinPicker: View {
                         .scaleEffect(skin.id == item.id ? 1.05 : 1)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("卡面配色 \(item.name)")
+                .accessibilityAddTraits(skin.id == item.id ? .isSelected : [])
             }
         }
     }
@@ -282,6 +205,7 @@ struct NotesEditor: View {
                     .allowsHitTesting(false)
             }
             TextEditor(text: $text)
+                .accessibilityLabel("备注")
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
                 .scrollContentBackground(.hidden)

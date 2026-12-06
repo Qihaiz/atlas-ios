@@ -6,8 +6,8 @@ struct AppLock: ViewModifier {
     @AppStorage("atlas.requireUnlock") private var enabled = false
     @Environment(\.scenePhase) private var phase
     @State private var unlocked = false
-    @State private var busy = false
-    @State private var failed = false
+    @State private var automaticUnlockPending = true
+    @StateObject private var authorization = SensitiveActionAuthorizer()
     func body(content: Content) -> some View {
         Group {
             if enabled && !unlocked {
@@ -16,26 +16,45 @@ struct AppLock: ViewModifier {
                     VStack(spacing: 18) {
                         Image(systemName: "lock.shield.fill").font(.system(size: 44)).foregroundStyle(AtlasColor.tint)
                         Text("Atlas 已锁定").font(.headline)
-                        Button("解锁") { Task { await unlock() } }.buttonStyle(.borderedProminent).disabled(busy)
-                        if failed { Text("需要设备密码或 Face ID，请重试。").font(.caption).foregroundStyle(.secondary) }
+                        Button("解锁") {
+                            automaticUnlockPending = false
+                            Task { await unlock() }
+                        }.buttonStyle(.borderedProminent).disabled(authorization.busy)
+                        if let failure = authorization.failureMessage {
+                            Text(failure).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
                     }
                 }
-                .task { if phase == .active { await unlock() } }
+                .task { await attemptAutomaticUnlock() }
             } else { content }
         }
-        .onChange(of: enabled) { _, new in unlocked = !new }
+        .onChange(of: enabled) { _, new in
+            authorization.invalidate()
+            unlocked = !new
+            automaticUnlockPending = new
+        }
         .onChange(of: phase) { _, new in
-            if new == .background && enabled { unlocked = false }
-            if new == .active && enabled && !unlocked && !busy { Task { await unlock() } }
+            if new == .background {
+                authorization.invalidate()
+                automaticUnlockPending = enabled
+                if enabled { unlocked = false }
+            }
+            if new == .active { Task { await attemptAutomaticUnlock() } }
+        }
+        .onChange(of: authorization.busy) { _, busy in
+            if !busy { Task { await attemptAutomaticUnlock() } }
         }
     }
+    @MainActor private func attemptAutomaticUnlock() async {
+        guard automaticUnlockPending, enabled, !unlocked, !authorization.busy, phase == .active else { return }
+        // Consume before awaiting: LocalAuthentication itself causes inactive/active transitions.
+        automaticUnlockPending = false
+        await unlock()
+    }
     @MainActor private func unlock() async {
-        guard enabled, !busy else { return }
-        busy = true
-        let success = await Biometrics.authenticate("解锁 Atlas")
-        busy = false
-        unlocked = success && phase != .background
-        failed = !unlocked
+        guard enabled, !authorization.busy, phase != .background else { return }
+        guard let permit = await authorization.authorize("解锁 Atlas") else { return }
+        unlocked = enabled && authorization.isValid(permit) && phase != .background
     }
 }
 extension View {

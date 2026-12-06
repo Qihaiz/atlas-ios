@@ -2,8 +2,11 @@ import SwiftUI
 
 struct ThreadsView: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @State private var showAdd = false
 
-    @State private var mode = 0        // 0 配对 / 1 邻居 / 2 体检
+    @State private var mode = 1        // 0 配对 / 1 邻居 / 2 体检
     @State private var pairing = 0     // 0 身份·账户 / 1 账户·平台 / 2 平台·资产
     @State private var selected: String?
     @State private var neighborRoot: String?
@@ -21,7 +24,7 @@ struct ThreadsView: View {
     // MARK: 数据
 
     private var pairTitle: String {
-        ["身份 · 账户", "账户 · 平台", "平台 · 资产"][pairing]
+        ["联系方式 · 账户", "账户 · 平台", "平台 · 资产"][pairing]
     }
 
     var body: some View {
@@ -38,7 +41,9 @@ struct ThreadsView: View {
                     switch mode {
                     case 0:
                         pairBar
-                        pairCanvas
+                        if dynamicType.isAccessibilitySize {
+                            NeighborBoard(centerID: $neighborRoot) { openDetail($0) }
+                        } else { pairCanvas }
                     case 1:
                         NeighborBoard(centerID: $neighborRoot) { node in
                             openDetail(node)
@@ -69,6 +74,7 @@ struct ThreadsView: View {
         .onChange(of: selected) { _, _ in
             replay()
         }
+        .sheet(isPresented: $showAdd) { AddSheet() }
         .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
         .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
         .sheet(item: $detailPlatform) { PlatformDetailSheet(platformID: $0.id) }
@@ -76,6 +82,7 @@ struct ThreadsView: View {
     }
 
     private var header: some View {
+        HStack(alignment: .top) {
         VStack(alignment: .leading, spacing: 3) {
             Text("关系")
                 .font(AtlasFont.display)
@@ -85,13 +92,16 @@ struct ThreadsView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(AtlasColor.secondary)
         }
+        Spacer()
+        AddRecordButton { showAdd = true }
+        }
         .padding(.horizontal, AtlasSpace.gutter)
         .padding(.top, 10)
     }
 
     private var modeBar: some View {
         HStack(spacing: 0) {
-            ForEach(Array(["配对", "邻居", "体检"].enumerated()), id: \.offset) { index, title in
+            ForEach(Array(["配对", "邻居", "概览"].enumerated()), id: \.offset) { index, title in
                 Button {
                     withAnimation(AtlasMotion.bounce) { mode = index }
                 } label: {
@@ -99,7 +109,7 @@ struct ThreadsView: View {
                         .font(.system(size: 13, weight: mode == index ? .semibold : .regular))
                         .foregroundStyle(mode == index ? Color.white : AtlasColor.secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .frame(minHeight: 44)
                         .background {
                             if mode == index {
                                 RoundedRectangle(cornerRadius: AtlasRadius.chip, style: .continuous)
@@ -124,11 +134,11 @@ struct ThreadsView: View {
                 Button {
                     withAnimation(AtlasMotion.quick) { pairing = index }
                 } label: {
-                    Text(["身份·账户", "账户·平台", "平台·资产"][index])
+                    Text(["联系方式·账户", "账户·平台", "平台·资产"][index])
                         .font(.system(size: 12, weight: pairing == index ? .semibold : .regular))
                         .foregroundStyle(pairing == index ? Color.black : AtlasColor.secondary)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .frame(minHeight: 44)
                         .background(
                             pairing == index ? Color.white : AtlasColor.surface2,
                             in: Capsule()
@@ -143,8 +153,8 @@ struct ThreadsView: View {
     private var hint: String {
         switch mode {
         case 0: return "点一个节点只看它连着的；再点一次打开详情。"
-        case 1: return "选一个节点，看它牵出的所有关系。"
-        default: return "这里看的是结构本身：谁连得最多、谁一丢就连带一片。"
+        case 1: return "选择一条记录查看直接关联；再次点中间的记录打开详情。"
+        default: return "关联较多的邮箱和手机号值得定期检查，确认仍然可以正常使用。"
         }
     }
 
@@ -154,6 +164,7 @@ struct ThreadsView: View {
     }
 
     private func replay() {
+        if reduceMotion { phase = 1; return }
         phase = 0
         DispatchQueue.main.async {
             withAnimation(.easeInOut(duration: 0.55)) { phase = 1 }
@@ -352,8 +363,8 @@ struct ThreadsView: View {
                         .transition(.opacity)
                 }
             }
-            .animation(AtlasMotion.cover, value: selected)
-            .animation(AtlasMotion.cover, value: pairing)
+            .animation(reduceMotion ? nil : AtlasMotion.cover, value: selected)
+            .animation(reduceMotion ? nil : AtlasMotion.cover, value: pairing)
         }
         .frame(height: height)
         .padding(.horizontal, 10)
@@ -637,7 +648,7 @@ struct ThreadsView: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 9)
-            .padding(.vertical, 6)
+            .frame(minHeight: 44)
             .background(
                 AtlasColor.surface2,
                 in: RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -795,13 +806,13 @@ struct ThreadsView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                SheetHeader(title: "单点故障身份")
+                SheetHeader(title: "关联较多的联系方式")
                 SheetGroup {
                     ForEach(Array(health.singlePointIdentities.enumerated()), id: \.offset) { index, item in
                         if index > 0 { SheetDivider(inset: 56) }
                         HStack(spacing: 10) {
                             IdentityBadge(identity: item.0, size: 28)
-                            Text(item.0.label.isEmpty ? item.0.value : item.0.label)
+                            Text(item.0.label.isEmpty ? Mask.of(item.0.value) : item.0.label)
                                 .font(.system(size: 14))
                                 .foregroundStyle(AtlasColor.label)
                             Spacer()
@@ -817,7 +828,7 @@ struct ThreadsView: View {
             }
 
             HStack(spacing: 10) {
-                miniStat("未绑身份的账户", "\(health.looseAccounts)")
+                miniStat("未补充联系方式", "\(health.looseAccounts)")
                 miniStat("非密码登录", "\(health.oauthAccounts)")
             }
             .padding(.horizontal, AtlasSpace.gutter)

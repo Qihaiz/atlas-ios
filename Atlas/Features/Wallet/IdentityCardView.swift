@@ -58,7 +58,7 @@ struct IdentityCardView: View {
                 radius: focused ? 30 : 22,
                 x: 0,
                 y: focused ? 22 : 16)
-        .animation(AtlasMotion.smooth, value: focused)
+        .animation(reduceMotion ? nil : AtlasMotion.smooth, value: focused)
         .task(id: focused) { await runSheen() }
     }
 

@@ -5,12 +5,12 @@ import CryptoKit
 
 struct RootView: View {
     @StateObject private var store: Store
+    @StateObject private var capture = CaptureRouter.shared
 
     init() {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--atlas-ui-test") {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            _store = StateObject(wrappedValue: Store(storage: VaultStorage(directory: directory, debugKey: SymmetricKey(size: .bits256)), automaticBackups: false))
+            _store = StateObject(wrappedValue: UITestVault.makeStore())
             return
         }
         #endif
@@ -21,7 +21,6 @@ struct RootView: View {
     @AppStorage("atlas.onboarded") private var onboarded = false
     @State private var showGuide = false
     @AppStorage("atlas.onboardStarted") private var started = false
-    @State private var undoTask: Task<Void, Never>?
     @State private var showRecovery = false
 
     var body: some View {
@@ -29,7 +28,7 @@ struct RootView: View {
             Tab("卡包", systemImage: "creditcard.fill", value: 0) {
                 HomeView().modifier(TabEntrance(index: 0)).accessibilityIdentifier("atlas.home")
             }
-            Tab("实体", systemImage: "square.stack.3d.up.fill", value: 1) {
+            Tab("记录", systemImage: "square.stack.3d.up.fill", value: 1) {
                 EntitiesView().modifier(TabEntrance(index: 1))
             }
             Tab("关系", systemImage: "point.3.connected.trianglepath.dotted", value: 2) {
@@ -57,15 +56,6 @@ struct RootView: View {
                 store.undoMessage = nil
             }
         }
-        .onChange(of: store.undoMessage) { _, newValue in
-            undoTask?.cancel()
-            guard newValue != nil else { return }
-            undoTask = Task {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                guard !Task.isCancelled else { return }
-                store.undoMessage = nil
-            }
-        }
         .onAppear {
             Privacy.on = maskOn
             if !store.storageBlocked && !onboarded && (started || store.launchedFresh || store.isEmpty) { showGuide = true }
@@ -77,15 +67,29 @@ struct RootView: View {
                     Text(error).font(.caption).multilineTextAlignment(.leading)
                     HStack { Button("重试") { store.retryLoad() }; Spacer(); Button("备份与恢复") { showRecovery = true } }
                 }.padding(12).background(Color.black, in: RoundedRectangle(cornerRadius: 12)).padding(12)
+            } else if let notice = store.migrationNotice {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(notice).font(.caption)
+                    Button("知道了") { store.dismissMigrationNotice() }
+                }.padding(12).background(Color.black, in: RoundedRectangle(cornerRadius: 12)).padding(12)
             }
         }
         .sheet(isPresented: $showRecovery) { SettingsSheet().environmentObject(store) }
+        .sheet(isPresented: $capture.isPresented) { AddSheet().environmentObject(store) }
         .onChange(of: scenePhase) { _, phase in
-            // 一进后台立刻落盘，不等 350ms 节流
-            if phase == .background { store.saveNow() }
-            if phase == .active { store.refreshAutomaticBackup(); NotificationScheduler.sync(entities: store.assets) }
+            if phase == .background {
+                store.saveNow()
+                CloudBackup.shared.flushPendingOnBackground()
+            }
+            if phase == .active {
+                capture.resume()
+                store.refreshTimeSensitiveViews()
+                store.refreshAutomaticBackup()
+                NotificationScheduler.sync(entities: store.assets)
+            }
         }
         .task {
+            capture.resume()
             Privacy.on = maskOn
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--atlas-ui-test") { return }
@@ -93,8 +97,14 @@ struct RootView: View {
             NotificationScheduler.sync(entities: store.assets)
             store.refreshAutomaticBackup()
         }
-        .onChange(of: store.assets) { _, new in
-            NotificationScheduler.sync(entities: new)
+        .onChange(of: store.assets) { old, new in
+            let oldEvents = Set(old.compactMap { ReminderPlanner.identifier(for: $0) })
+            let newEvents = Set(new.compactMap { ReminderPlanner.identifier(for: $0) })
+            NotificationScheduler.sync(entities: new, requestPermission: !newEvents.subtracting(oldEvents).isEmpty)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            store.refreshTimeSensitiveViews()
+            NotificationScheduler.sync(entities: store.assets)
         }
         .appLock()
         .modifier(WindowPrivacyModifier())
@@ -106,6 +116,7 @@ struct TabEntrance: ViewModifier {
     let index: Int
     @EnvironmentObject private var store: Store
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var direction: CGFloat {
         index >= store.previousTab ? 1 : -1
@@ -122,6 +133,7 @@ struct TabEntrance: ViewModifier {
     }
 
     private func play() {
+        guard !reduceMotion else { shown = true; return }
         shown = false
         withAnimation(AtlasMotion.smooth) { shown = true }
     }
@@ -154,6 +166,54 @@ struct PrivacyShield: View {
         .animation(AtlasMotion.quick, value: isActive)
     }
 }
+
+#if DEBUG
+/// Synthetic-only test store. A stable session survives process termination without touching the user's vault.
+@MainActor
+private enum UITestVault {
+    static func makeStore() -> Store {
+        let arguments = ProcessInfo.processInfo.arguments
+        func argument(_ name: String) -> String? {
+            guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+            return arguments[index + 1]
+        }
+        let session = argument("--atlas-test-session").flatMap(UUID.init(uuidString:)) ?? UUID()
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AtlasUITests", isDirectory: true)
+            .appendingPathComponent(session.uuidString, isDirectory: true)
+        do {
+            if arguments.contains("--atlas-test-reset"), FileManager.default.fileExists(atPath: directory.path) {
+                try FileManager.default.removeItem(at: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let keyURL = directory.appendingPathComponent("synthetic-test-key")
+            let key: SymmetricKey
+            if FileManager.default.fileExists(atPath: keyURL.path) {
+                let data = try Data(contentsOf: keyURL)
+                guard data.count == 32 else { throw VaultError.invalidArchive("测试密钥长度错误") }
+                key = SymmetricKey(data: data)
+            } else {
+                key = SymmetricKey(size: .bits256)
+                try key.withUnsafeBytes { try Data($0).write(to: keyURL, options: [.atomic, .completeFileProtection]) }
+            }
+            let storage = VaultStorage(directory: directory, debugKey: key)
+            if arguments.contains("--atlas-test-reset"), let rawCount = argument("--atlas-test-seed-count"), let count = Int(rawCount) {
+                var archive = Store.Archive()
+                archive.assets = (0..<min(max(count, 0), 1000)).map { index in
+                    var value = Entity(kind: .note)
+                    value.name = String(format: "Seed Asset %03d", index + 1)
+                    return value
+                }
+                try storage.write(JSONEncoder().encode(archive))
+            }
+            return Store(storage: storage, automaticBackups: false)
+        } catch {
+            // A broken test fixture must fail its test, never fall back to a real user vault.
+            fatalError("Unable to prepare synthetic UI test vault: \(error.localizedDescription)")
+        }
+    }
+}
+#endif
 
 
 

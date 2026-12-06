@@ -58,6 +58,7 @@ struct PlatformDetailSheet: View {
             }
         }
         .storageFailureAlert()
+        .undoFeedback()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -79,11 +80,11 @@ struct PlatformDetailSheet: View {
                         .foregroundStyle(AtlasColor.label)
                     if !platform.domain.isEmpty {
                         Text(platform.domain)
-                            .font(.system(size: 13))
+                            .font(.caption)
                             .foregroundStyle(AtlasColor.secondary)
                     }
                     Text(platform.category)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(AtlasColor.secondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -107,13 +108,13 @@ struct PlatformDetailSheet: View {
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
                                             Text(account.loginMethod.short)
-                                                .font(.system(size: 12))
+                                                .font(.caption)
                                                 .foregroundStyle(AtlasColor.secondary)
                                         }
                                         Spacer(minLength: 8)
                                         IdentityDots(identities: store.identities(ofAccount: account))
                                         Image(systemName: "chevron.right")
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.caption2.weight(.semibold))
                                             .foregroundStyle(AtlasColor.tertiary)
                                     }
                                     .padding(.horizontal, 16)
@@ -143,7 +144,7 @@ struct PlatformDetailSheet: View {
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
                                             Text(asset.subtitle)
-                                                .font(.system(size: 12))
+                                                .font(.caption)
                                                 .foregroundStyle(AtlasColor.secondary)
                                                 .lineLimit(1)
                                         }
@@ -160,6 +161,8 @@ struct PlatformDetailSheet: View {
                     }
                     .staggerIn(2)
                 }
+
+                RecordNotes(text: platform.note)
 
                 SheetGroup {
                     ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
@@ -185,94 +188,69 @@ struct PlatformDetailSheet: View {
 
 struct PlatformEditor: View {
     @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-
     @State private var draft: Platform
+    @State private var original: Platform
     private let onFinish: () -> Void
-
+    @State private var more = false
+    @State private var duplicatePrompt = false
+    @State private var pendingContinue = false
+    @State private var toast: String?
     init(platform: Platform, onFinish: @escaping () -> Void = {}) {
         _draft = State(initialValue: platform)
+        _original = State(initialValue: platform)
         self.onFinish = onFinish
     }
-
+    private var isNew: Bool { !store.platforms.contains { $0.id == original.id } }
+    private var canSave: Bool { !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.storageBlocked }
+    private var hasDuplicate: Bool {
+        store.platforms.contains { $0.id != draft.id && ($0.name.caseInsensitiveCompare(draft.name.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame || (!draft.domain.isEmpty && $0.domain.caseInsensitiveCompare(draft.domain) == .orderedSame)) }
+    }
     var body: some View {
         ZStack {
             AtlasBackdrop()
             ScrollView {
-                VStack(spacing: 20) {
-                    VStack(spacing: 10) {
-                        PlatformTile(platform: draft, size: 76)
-                            .shadow(color: draft.color.opacity(0.3), radius: 16, y: 8)
-                            .animation(AtlasMotion.smooth, value: draft.domain)
-                        Text(draft.name.isEmpty ? "未命名" : draft.name)
-                            .font(AtlasFont.h2)
-                            .foregroundStyle(draft.name.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
-                    }
-                    .padding(.top, 6)
-
-                    SheetGroup {
-                        EditField(label: "名称", text: $draft.name, placeholder: "平台名称")
-                        SheetDivider()
-                        EditField(
-                            label: "域名",
-                            text: $draft.domain,
-                            placeholder: "example.com",
-                            keyboard: .URL,
-                            autocapitalize: .never
-                        )
-                        SheetDivider()
-                        OptionRow(
-                            title: "分类",
-                            selection: $draft.category,
-                            options: PlatformPreset.categories,
-                            label: { $0 }
-                        )
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SheetHeader(title: "备注")
-                        SheetGroup {
-                            NotesEditor(text: $draft.note, placeholder: "官网、客服、注意事项…")
-                        }
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
+                VStack(alignment: .leading, spacing: 20) {
+                    SheetGroup { EditField(label: "名称", text: $draft.name, placeholder: "平台名称") }
+                    DisclosureGroup(isExpanded: $more) {
+                        VStack(spacing: 18) {
+                            SheetGroup {
+                                EditField(label: "域名", text: $draft.domain, placeholder: "example.com（选填）", keyboard: .URL, autocapitalize: .never)
+                                SheetDivider()
+                                OptionRow(title: "分类", selection: $draft.category, options: PlatformPreset.categories, label: { $0 })
+                            }
+                            RecordNotesEditor(text: $draft.note)
+                        }.padding(.top, 12)
+                    } label: { Text("补充资料（选填）").font(.headline) }
+                    .accessibilityIdentifier("atlas.editor.more")
+                }.padding(18)
+            }.scrollDismissesKeyboard(.interactively)
         }
-        .onChange(of: draft.domain) { _, newValue in
-            guard let preset = AutoDetect.platform(domain: newValue) else { return }
-            if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = preset.name }
-            draft.category = preset.category
-            draft.hex = preset.hex
+        .navigationTitle("平台资料").navigationBarTitleDisplayMode(.inline)
+        .captureActions(isNew: isNew, isDirty: draft != original, canSave: canSave) { continueAdding in
+            if hasDuplicate { pendingContinue = continueAdding; duplicatePrompt = true }
+            else { save(continueAdding) }
         }
-        .onChange(of: draft.name) { _, newValue in
-            guard draft.domain.isEmpty, let preset = AutoDetect.platform(name: newValue) else { return }
-            draft.domain = preset.domain
-            draft.category = preset.category
-            draft.hex = preset.hex
+        .onAppear { more = !isNew }
+        .storageFailureAlert().overlay { ToastBanner(text: toast) }
+        .confirmationDialog("已有相似平台", isPresented: $duplicatePrompt, titleVisibility: .visible) {
+            Button("仍保存为独立平台") { save(pendingContinue) }
+            Button("返回检查", role: .cancel) {}
+        } message: { Text("同名或同域名的已有平台不会被合并。") }
+    }
+    private func save(_ continueAdding: Bool) {
+        let creating = isNew
+        var result = draft
+        result.name = result.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        result.domain = InputFormat.domain(result.domain)
+        if let preset = PlatformPreset.match(domain: result.domain) ?? PlatformPreset.match(name: result.name) {
+            result.hex = preset.hex
+            if result.domain.isEmpty { result.domain = preset.domain }
         }
-        .storageFailureAlert()
-        .navigationTitle("平台资料")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-                    .foregroundStyle(AtlasColor.secondary)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                SheetDoneButton(title: "保存") {
-                    var result = draft
-                    result.name = result.name.trimmingCharacters(in: .whitespaces)
-                    if let preset = PlatformPreset.match(domain: result.domain) ?? PlatformPreset.match(name: result.name) {
-                        result.hex = preset.hex
-                    }
-                    if store.upsert(result) { onFinish() }
-                }
-                .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
+        if creating { result.id = UUID(); result.createdAt = Date() }
+        guard store.upsert(result) else { return }
+        if creating && continueAdding {
+            draft = Platform(name: ""); original = draft
+            flashToast($toast, "已保存，可以继续记录")
+        } else { onFinish() }
     }
 }
-

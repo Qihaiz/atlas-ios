@@ -158,7 +158,7 @@ struct TimelineSheet: View {
                 .font(AtlasFont.count)
                 .foregroundStyle(AtlasColor.label)
             Text("身份、平台、账户、资产按加入时间排下来，越新越靠上。")
-                .font(.system(size: 13))
+                .font(.caption)
                 .foregroundStyle(AtlasColor.secondary)
         }
         .padding(.top, 8)
@@ -168,10 +168,10 @@ struct TimelineSheet: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "clock")
-                .font(.system(size: 30, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(AtlasColor.tertiary)
             Text("还没有记录")
-                .font(.system(size: 14))
+                .font(.subheadline)
                 .foregroundStyle(AtlasColor.tertiary)
         }
         .frame(maxWidth: .infinity)
@@ -182,7 +182,7 @@ struct TimelineSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Text(month.title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(AtlasColor.label)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -228,18 +228,18 @@ struct TimelineSheet: View {
 
             HStack(spacing: 12) {
                 Image(systemName: beat.symbol)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(beat.color)
                     .frame(width: 34, height: 34)
                     .background(beat.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(beat.title)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
                     Text(beat.subtitle.isEmpty ? beat.layer : beat.layer + " · " + beat.subtitle)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(AtlasColor.secondary)
                         .lineLimit(1)
                 }
@@ -247,7 +247,7 @@ struct TimelineSheet: View {
                 Spacer(minLength: 8)
 
                 Text(Self.dayText(beat.date))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(AtlasColor.tertiary)
                     .monospacedDigit()
             }

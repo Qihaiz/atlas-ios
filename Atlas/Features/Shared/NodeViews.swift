@@ -62,7 +62,7 @@ struct LayerTag: View {
 
     var body: some View {
         Text(node.layerName)
-            .font(.system(size: 9, weight: .bold))
+            .font(.caption2.weight(.bold))
             .foregroundStyle(node.layerColor)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)

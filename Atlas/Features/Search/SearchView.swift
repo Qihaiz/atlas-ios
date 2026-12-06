@@ -4,6 +4,7 @@ struct SearchView: View {
     @EnvironmentObject private var store: Store
 
     @State private var query = ""
+    @State private var showAdd = false
     @FocusState private var focused: Bool
     @State private var detailIdentity: Identity?
     @State private var detailAccount: AccountRef?
@@ -25,11 +26,15 @@ struct SearchView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    HStack {
                     Text("搜索")
                         .font(AtlasFont.display)
                         .tracking(-0.7)
                         .foregroundStyle(AtlasColor.label)
                         .padding(.top, 6)
+                        Spacer()
+                        AddRecordButton { focused = false; showAdd = true }
+                    }
 
                     searchField
 
@@ -45,8 +50,10 @@ struct SearchView: View {
                 .padding(.bottom, 140)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
 
+        .sheet(isPresented: $showAdd) { AddSheet(initialText: trimmedQuery) }
         .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
         .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
         .sheet(item: $detailPlatform) { PlatformDetailSheet(platformID: $0.id) }
@@ -56,7 +63,7 @@ struct SearchView: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AtlasColor.secondary)
 
             TextField("平台、账户、邮箱、卡片…", text: $query)
@@ -67,21 +74,24 @@ struct SearchView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
+                .onSubmit { focused = false }
 
             if !query.isEmpty {
                 Button {
                     withAnimation(AtlasMotion.quick) { query = "" }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(AtlasColor.tertiary)
                 }
                 .buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .accessibilityLabel("清除搜索")
                 .transition(.scale.combined(with: .opacity))
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 46)
+        .frame(minHeight: 46)
         .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -93,13 +103,13 @@ struct SearchView: View {
     private var placeholder: some View {
         VStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 34, weight: .light))
+                .font(.largeTitle.weight(.light))
                 .foregroundStyle(AtlasColor.tertiary)
             Text("搜索")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(AtlasColor.label)
             Text("输入平台名看它下面有哪些账户\n输入邮箱、号码或卡尾号，看它关联了什么")
-                .font(.system(size: 13))
+                .font(.caption)
                 .foregroundStyle(AtlasColor.secondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
@@ -111,11 +121,13 @@ struct SearchView: View {
     private var noResults: some View {
         VStack(spacing: 8) {
             Image(systemName: "questionmark.folder")
-                .font(.system(size: 30, weight: .light))
+                .font(.largeTitle.weight(.light))
                 .foregroundStyle(AtlasColor.tertiary)
             Text("没有找到「\(query)」")
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.secondary)
+            Button("记录这条信息") { focused = false; showAdd = true }
+                .buttonStyle(.borderedProminent).frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 120)
@@ -133,12 +145,12 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     highlight(platform.name).font(AtlasFont.cell)
                                     Text(platform.domain.isEmpty ? platform.category : platform.domain)
-                                        .font(.system(size: 12.5))
+                                        .font(.caption)
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
                                 Spacer(minLength: 6)
                                 Text("\(store.accounts(ofPlatform: platform.id).count)")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(AtlasColor.secondary)
                             }
                             .padding(.horizontal, 14)
@@ -146,6 +158,7 @@ struct SearchView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
+                        .accessibilityIdentifier("atlas.search.platformResult." + platform.id.uuidString)
                     }
                 }
             }
@@ -163,7 +176,7 @@ struct SearchView: View {
                                     highlight(Mask.of(account.username.isEmpty ? "未命名账户" : account.username))
                                         .font(AtlasFont.cell)
                                     Text(store.platform(account.platformID)?.name ?? "")
-                                        .font(.system(size: 12.5))
+                                        .font(.caption)
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
                                 Spacer(minLength: 6)
@@ -174,6 +187,7 @@ struct SearchView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
+                        .accessibilityIdentifier("atlas.search.accountResult." + account.id.uuidString)
                     }
                 }
             }
@@ -188,7 +202,7 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     highlight(asset.name).font(AtlasFont.cell)
                                     Text(asset.subtitle)
-                                        .font(.system(size: 12.5))
+                                        .font(.caption)
                                         .foregroundStyle(AtlasColor.secondary)
                                         .lineLimit(1)
                                 }
@@ -200,6 +214,7 @@ struct SearchView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
+                        .accessibilityIdentifier("atlas.search.assetResult." + asset.id.uuidString)
                     }
                 }
             }
@@ -214,7 +229,7 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     highlight(Mask.of(identity.value)).font(AtlasFont.cell)
                                     Text("\(identity.label) · \(store.accounts(ofIdentity: identity.id).count) 个账户")
-                                        .font(.system(size: 12.5))
+                                        .font(.caption)
                                         .foregroundStyle(AtlasColor.secondary)
                                 }
                                 Spacer(minLength: 6)
@@ -224,6 +239,7 @@ struct SearchView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
+                        .accessibilityIdentifier("atlas.search.identityResult." + identity.id.uuidString)
                     }
                 }
             }

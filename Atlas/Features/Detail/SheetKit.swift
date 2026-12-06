@@ -21,7 +21,7 @@ struct SheetHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 12.5, weight: .medium))
+            .font(.caption.weight(.medium))
             .foregroundStyle(AtlasColor.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18)
@@ -48,24 +48,29 @@ struct EditField: View {
     var keyboard: UIKeyboardType = .default
     var autocapitalize: TextInputAutocapitalization = .sentences
     var labelWidth: CGFloat = 70
+    var identifier: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(label)
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-                .frame(width: labelWidth, alignment: .leading)
-
-            TextField(placeholder, text: $text)
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-                .keyboardType(keyboard)
-                .textInputAutocapitalization(autocapitalize)
-                .autocorrectionDisabled()
-                .multilineTextAlignment(.trailing)
+        Group {
+            if dynamicType.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { title; field }
+            } else {
+                HStack(spacing: 10) { title; Spacer(minLength: 4); field.multilineTextAlignment(.trailing) }
+            }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 16).padding(.vertical, 8)
         .frame(minHeight: AtlasSpace.row)
+    }
+    private var title: some View {
+        Text(label).font(AtlasFont.cell).foregroundStyle(AtlasColor.label)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    private var field: some View {
+        TextField(placeholder, text: $text)
+            .font(AtlasFont.cell).foregroundStyle(AtlasColor.label)
+            .keyboardType(keyboard).textInputAutocapitalization(autocapitalize).autocorrectionDisabled()
+            .accessibilityLabel(label).accessibilityIdentifier(identifier ?? label)
     }
 }
 
@@ -81,6 +86,7 @@ struct ValueRow: View {
             if let action {
                 Button(action: action) { content }
                     .buttonStyle(RowButtonStyle())
+                    .accessibilityIdentifier(title == "编辑" ? "atlas.detail.edit" : title.hasPrefix("删除") ? "atlas.detail.delete" : title)
             } else {
                 content
             }
@@ -97,12 +103,12 @@ struct ValueRow: View {
                 Text(value)
                     .font(AtlasFont.cell)
                     .foregroundStyle(AtlasColor.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(AtlasColor.tertiary)
             }
         }
@@ -119,41 +125,24 @@ struct OptionRow<T: Hashable>: View {
     let options: [T]
     let label: (T) -> String
     var placeholder: String = "未选择"
-
     var body: some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-
-            Spacer(minLength: 8)
-
-            Menu {
-                ForEach(options, id: \.self) { option in
-                    Button {
-                        withAnimation(AtlasMotion.quick) { selection = option }
-                    } label: {
-                        if option == selection {
-                            Label(label(option), systemImage: "checkmark")
-                        } else {
-                            Text(label(option))
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(label(selection).isEmpty ? placeholder : label(selection))
-                        .font(AtlasFont.cell)
-                        .foregroundStyle(label(selection).isEmpty ? AtlasColor.tertiary : AtlasColor.secondary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tertiary)
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Button { selection = option } label: {
+                    if option == selection { Label(label(option).isEmpty ? placeholder : label(option), systemImage: "checkmark") }
+                    else { Text(label(option).isEmpty ? placeholder : label(option)) }
                 }
             }
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
+        } label: {
+            HStack(spacing: 10) {
+                Text(title).foregroundStyle(AtlasColor.label)
+                Spacer(minLength: 8)
+                Text(label(selection).isEmpty ? placeholder : label(selection)).foregroundStyle(AtlasColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(AtlasColor.tertiary)
+            }.font(AtlasFont.cell).padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(minHeight: AtlasSpace.row).contentShape(Rectangle())
+        }.accessibilityLabel(title).accessibilityValue(label(selection).isEmpty ? placeholder : label(selection))
     }
 }
 
@@ -169,7 +158,7 @@ struct DateRow: View {
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
             Spacer(minLength: 8)
-            DatePicker("", selection: $date, displayedComponents: components)
+            DatePicker(title, selection: $date, displayedComponents: components)
                 .labelsHidden()
                 .datePickerStyle(.compact)
                 .environment(\.locale, Locale(identifier: "zh_CN"))
@@ -190,7 +179,7 @@ struct ToggleRow: View {
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
             Spacer(minLength: 8)
-            Toggle("", isOn: $isOn)
+            Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .tint(tint)
         }
@@ -222,7 +211,7 @@ struct CopyableValueRow: View {
 
             Button(action: onCopy) {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(AtlasColor.tint)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -249,10 +238,10 @@ struct StatusBadge: View {
             HStack(spacing: 3) {
                 if showsIcon {
                     Image(systemName: iconName)
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.weight(.bold))
                 }
                 Text(state.shortTitle)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
             }
             .foregroundStyle(state.color)
             .padding(.horizontal, 7)
@@ -315,11 +304,11 @@ struct ToastBanner: View {
             if let text {
                 HStack(spacing: 14) {
                     Text(text)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white)
                     if let actionTitle, let action {
                         Button(actionTitle, action: action)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AtlasColor.tint)
                     }
                 }
@@ -331,7 +320,7 @@ struct ToastBanner: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(AtlasMotion.bounce, value: text)
+        .animation(reduceMotion ? nil : AtlasMotion.bounce, value: text)
         .allowsHitTesting(action != nil)
     }
 }
@@ -356,7 +345,7 @@ struct SheetDoneButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
         }
@@ -371,13 +360,14 @@ struct SheetDoneButton: View {
 struct StaggerIn: ViewModifier {
     let index: Int
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 12)
+            .offset(y: shown || reduceMotion ? 0 : 12)
             .onAppear {
-                withAnimation(AtlasMotion.smooth.delay(Double(index) * 0.04)) {
+                withAnimation(reduceMotion ? nil : AtlasMotion.smooth.delay(Double(index) * 0.04)) {
                     shown = true
                 }
             }
@@ -393,16 +383,19 @@ extension View {
 // MARK: - 行按压反馈
 
 struct RowButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? AtlasColor.fill : Color.clear)
-            .animation(AtlasMotion.quick, value: configuration.isPressed)
+            .animation(reduceMotion ? nil : AtlasMotion.quick, value: configuration.isPressed)
     }
 }
 
 /// 撤销提示：顶部横幅，不是底部小胶囊
 struct UndoBanner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String?
+    var fillsSpace = true
     var onUndo: () -> Void
     var onDismiss: () -> Void
 
@@ -411,18 +404,20 @@ struct UndoBanner: View {
             if let text {
                 HStack(spacing: 10) {
                     Image(systemName: "trash.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AtlasColor.danger)
 
                     Text(text)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(AtlasColor.label)
                         .lineLimit(1)
 
                     Spacer(minLength: 8)
 
                     Button("撤销") { onUndo() }
-                        .font(.system(size: 13, weight: .semibold))
+                        .accessibilityIdentifier("atlas.undo")
+                        .frame(minHeight: 44)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -430,12 +425,13 @@ struct UndoBanner: View {
 
                     Button { onDismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(AtlasColor.tertiary)
-                            .frame(width: 26, height: 26)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("关闭撤销提示")
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -449,11 +445,33 @@ struct UndoBanner: View {
                 .padding(.top, 6)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
-            Spacer()
+            if fillsSpace { Spacer() }
         }
-        .animation(AtlasMotion.bounce, value: text)
+        .animation(reduceMotion ? nil : AtlasMotion.bounce, value: text)
         .allowsHitTesting(text != nil)
     }
+}
+
+/// A sheet has its own presentation layer; keep its undo action inside that layer.
+struct UndoFeedbackModifier: ViewModifier {
+    @EnvironmentObject private var store: Store
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.undoMessage != nil {
+                UndoBanner(text: store.undoMessage, fillsSpace: false) {
+                    store.undo()
+                } onDismiss: {
+                    store.undoMessage = nil
+                }
+                .padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+extension View {
+    func undoFeedback() -> some View { modifier(UndoFeedbackModifier()) }
 }
 
 /// 连续添加：保存后不退出，问「继续吗」
@@ -470,14 +488,14 @@ struct ContinueBar: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(AtlasColor.green)
                     Text("已添加 \(count) 个")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(AtlasColor.label)
                     Spacer(minLength: 8)
                     Button("完成", action: onDone)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AtlasColor.secondary)
                     Button("继续添加", action: onContinue)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AtlasColor.tint)
                 }
                 .padding(.horizontal, 16)

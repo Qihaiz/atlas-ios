@@ -7,6 +7,7 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
     case server
     case subscription
     case domain
+    case note
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .server: return "服务器"
         case .subscription: return "订阅"
         case .domain: return "域名"
+        case .note: return "随手记"
         }
     }
 
@@ -25,6 +27,7 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .server: return "server.rack"
         case .subscription: return "arrow.triangle.2.circlepath"
         case .domain: return "globe.asia.australia.fill"
+        case .note: return "square.and.pencil"
         }
     }
 
@@ -34,12 +37,13 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .server: return 0xFF9900
         case .subscription: return 0xD97757
         case .domain: return 0x30D158
+        case .note: return 0x64D2FF
         }
     }
 
     var color: Color { Color(hex: hex) }
 
-    var hasExpiry: Bool { true }
+    var hasExpiry: Bool { self != .note }
 
     var expiryLabel: String {
         switch self {
@@ -47,6 +51,7 @@ enum EntityKind: String, Codable, CaseIterable, Identifiable {
         case .server: return "到期日"
         case .subscription: return "下次扣款"
         case .domain: return "到期日"
+        case .note: return "稍后补充"
         }
     }
 }
@@ -61,6 +66,7 @@ enum NewKind: String, CaseIterable, Identifiable {
     case server
     case subscription
     case domain
+    case note
 
     var id: String { rawValue }
 
@@ -74,6 +80,7 @@ enum NewKind: String, CaseIterable, Identifiable {
         case .server: return "服务器"
         case .subscription: return "订阅"
         case .domain: return "域名"
+        case .note: return "随手记"
         }
     }
 
@@ -103,6 +110,7 @@ enum NewKind: String, CaseIterable, Identifiable {
         case .server: return .server
         case .subscription: return .subscription
         case .domain: return .domain
+        case .note: return .note
         default: return nil
         }
     }
@@ -194,11 +202,13 @@ struct Entity: Identifiable, Codable, Hashable {
             return parts.joined(separator: " · ")
         case .domain:
             return [region].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .note:
+            return "稍后整理"
         }
     }
 
     var expiryState: ExpiryState {
-        ExpiryState(date: expiryEnabled && status == .active ? expiry : nil)
+        ExpiryState(date: kind.hasExpiry && expiryEnabled && status == .active ? expiry : nil)
     }
 }
 
@@ -211,10 +221,9 @@ enum ExpiryState {
     case urgent(days: Int)
     case overdue(days: Int)
 
-    init(date: Date?) {
-        guard let date else { self = .none; return }
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+    init(date: Date?, now: Date = Date(), calendar: Calendar = .current) {
+        guard let date, ArchivePolicy.validDate(date), ArchivePolicy.validDate(now) else { self = .none; return }
+        let today = calendar.startOfDay(for: now)
         let target = calendar.startOfDay(for: date)
         let days = calendar.dateComponents([.day], from: today, to: target).day ?? 0
         if days < 0 { self = .overdue(days: -days) }

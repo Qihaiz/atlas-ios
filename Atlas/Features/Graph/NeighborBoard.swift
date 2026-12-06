@@ -5,6 +5,11 @@ import SwiftUI
 /// 点任一节点以它为中心，重新收拢再展开；顶部面包屑可回退。
 struct NeighborBoard: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @State private var boardWidth: CGFloat = 320
+    @State private var showPicker = false
+    @State private var query = ""
 
     @Binding var centerID: String?
     var onOpen: (GraphNode) -> Void
@@ -36,14 +41,17 @@ struct NeighborBoard: View {
 
     // MARK: 数据
 
-    private var centerNode: GraphNode? {
-        guard let centerID else { return store.identities.first.map { .identity($0) } }
-        if let value = store.identities.first(where: { "id-" + $0.id.uuidString == centerID }) { return .identity(value) }
-        if let value = store.accounts.first(where: { "ac-" + $0.id.uuidString == centerID }) { return .account(value) }
-        if let value = store.platforms.first(where: { "pf-" + $0.id.uuidString == centerID }) { return .platform(value) }
-        if let value = store.assets.first(where: { "as-" + $0.id.uuidString == centerID }) { return .asset(value) }
-        return store.identities.first.map { .identity($0) }
+    private var nodes: [GraphNode] {
+        var result = store.identities.map { GraphNode.identity($0) }
+        result += store.accounts.map { GraphNode.account($0) }
+        result += store.platforms.map { GraphNode.platform($0) }
+        result += store.assets.map { GraphNode.asset($0) }
+        return result
     }
+    private var relationships: [AtlasRelationship] {
+        AtlasRelationships.edges(identities: store.identities, platforms: store.platforms, accounts: store.accounts, assets: store.assets)
+    }
+    private var centerNode: GraphNode? { nodes.first { $0.id == centerID } ?? nodes.first }
 
     private var allChips: [Chip] {
         guard let center = centerNode else { return [] }
@@ -92,7 +100,7 @@ struct NeighborBoard: View {
         }
 
         let gap: CGFloat = 8
-        let rowHeight: CGFloat = 40
+        let rowHeight: CGFloat = 44
         let bandGap: CGFloat = 34
         let inset: CGFloat = 12
         let usable = max(availableWidth - inset * 2, 120)
@@ -144,58 +152,13 @@ struct NeighborBoard: View {
             height: 40
         )
 
-        // 只连相邻层（同层里订阅→卡也算一条）
         var edges: [Edge] = []
-        for a in placed {
-            for b in placed where b.chip.layer == a.chip.layer + 1 {
-                if related(a.chip.node, b.chip.node), let from = centers[a.id], let to = centers[b.id] {
-                    edges.append(Edge(
-                        id: "\(a.id)->\(b.id)",
-                        from: from,
-                        to: to,
-                        color: b.chip.node.layerColor
-                    ))
-                }
-            }
-            for b in placed where b.chip.layer == a.chip.layer && a.id != b.id {
-                if let card = cardLink(a.chip.node, b.chip.node), let from = centers[a.id], let to = centers[b.id] {
-                    edges.append(Edge(id: "same-\(a.id)-\(b.id)", from: from, to: to, color: card))
-                }
-            }
+        for relationship in relationships {
+            guard let from = centers[relationship.from], let to = centers[relationship.to] else { continue }
+            edges.append(Edge(id: relationship.id, from: from, to: to, color: AtlasColor.tint))
         }
 
         return BoardLayout(placed: placed, edges: edges, height: height, centerRect: centerRect)
-    }
-
-    private func related(_ upper: GraphNode, _ lower: GraphNode) -> Bool {
-        switch (upper, lower) {
-        case (.identity(let identity), .account(let account)):
-            return account.identityIDs.contains(identity.id)
-        case (.account(let account), .platform(let platform)):
-            return account.platformID == platform.id
-        case (.platform(let platform), .asset(let asset)):
-            return asset.platformID == platform.id
-        case (.account(let account), .asset(let asset)):
-            return asset.accountID == account.id
-        case (.asset(let asset), .account(let account)):
-            return asset.accountID == account.id
-        case (.asset(let asset), .platform(let platform)):
-            return asset.platformID == platform.id
-        case (.platform(let platform), .account(let account)):
-            return account.platformID == platform.id
-        case (.account(let account), .identity(let identity)):
-            return account.identityIDs.contains(identity.id)
-        default:
-            return false
-        }
-    }
-
-    private func cardLink(_ a: GraphNode, _ b: GraphNode) -> Color? {
-        guard case .asset(let first) = a, case .asset(let second) = b else { return nil }
-        if first.cardAssetID == second.id || second.cardAssetID == first.id {
-            return first.kind.color
-        }
-        return nil
     }
 
     private func name(of node: GraphNode) -> String {
@@ -208,67 +171,28 @@ struct NeighborBoard: View {
     }
 
     private func neighbors(of node: GraphNode) -> [(GraphNode, String)] {
-        var result: [(GraphNode, String)] = []
-        switch node {
-        case .identity(let identity):
-            for account in store.accounts(ofIdentity: identity.id) {
-                result.append((.account(account), "账户"))
-                if let platform = store.platform(account.platformID) {
-                    result.append((.platform(platform), "在 \(platform.name)"))
-                }
-                for asset in store.assets(ofAccount: account.id) {
-                    result.append((.asset(asset), "资产"))
-                }
-            }
-        case .account(let account):
-            for identity in store.identities(ofAccount: account) {
-                result.append((.identity(identity), "绑定"))
-            }
-            if let platform = store.platform(account.platformID) {
-                result.append((.platform(platform), "平台"))
-            }
-            for asset in store.assets(ofAccount: account.id) {
-                result.append((.asset(asset), "资产"))
-            }
-        case .platform(let platform):
-            for account in store.accounts(ofPlatform: platform.id) {
-                result.append((.account(account), "账户"))
-                for identity in store.identities(ofAccount: account) {
-                    result.append((.identity(identity), "绑定"))
-                }
-            }
-            for asset in store.assets(ofPlatform: platform.id) {
-                result.append((.asset(asset), "资产"))
-                if let account = store.account(asset.accountID) {
-                    result.append((.account(account), "账户"))
-                }
-            }
-        case .asset(let asset):
-            if let platform = store.platform(asset.platformID) {
-                result.append((.platform(platform), "平台"))
-                for account in store.accounts(ofPlatform: platform.id) {
-                    result.append((.account(account), "账户"))
-                }
-            }
-            if let account = store.account(asset.accountID) {
-                result.append((.account(account), "账户"))
-                for identity in store.identities(ofAccount: account) {
-                    result.append((.identity(identity), "绑定"))
-                }
-            }
-            if let card = store.asset(asset.cardAssetID) {
-                result.append((.asset(card), "扣款卡"))
-            }
-        }
-        return result
+        let ids = AtlasRelationships.neighborIDs(of: node.id, edges: relationships)
+        return nodes.filter { ids.contains($0.id) }.map { ($0, $0.layerName) }
     }
 
     // MARK: 视图
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Button { showPicker = true } label: {
+                HStack {
+                    Label(centerNode.map { name(of: $0) } ?? "选择一条记录", systemImage: "magnifyingglass")
+                        .font(.body).lineLimit(2)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                }.frame(minHeight: 44).padding(.horizontal, AtlasSpace.gutter)
+            }.accessibilityIdentifier("atlas.graph.choose")
             breadcrumb
-
+            if nodes.isEmpty {
+                ContentUnavailableView("还没有记录", systemImage: "point.3.connected.trianglepath.dotted", description: Text("添加一条记录，就可以从这里查看关联。"))
+            } else if dynamicType.isAccessibilitySize {
+                accessibleNeighbors
+            } else {
             GeometryReader { geo in
                 let layout = makeLayout(width: geo.size.width)
                 let collapsed = CGRect(
@@ -284,7 +208,7 @@ struct NeighborBoard: View {
                             linkPath(edge)
                                 .trim(from: 0, to: phase)
                                 .stroke(edge.color.opacity(0.5), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                                .animation(.easeOut(duration: 0.5).delay(0.05), value: phase)
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.5).delay(0.05), value: phase)
                                 .transition(.opacity)
                         }
                     }
@@ -299,19 +223,68 @@ struct NeighborBoard: View {
                             .opacity(expanded || item.chip.isCenter ? (expanded ? 1 : (item.chip.isCenter ? 1 : 0)) : 0)
                             .scaleEffect(expanded ? 1 : (item.chip.isCenter ? 1 : 0.6))
                             .animation(
-                                AtlasMotion.cover.delay(expanded ? Double(item.chip.layer) * 0.05 : 0),
+                                reduceMotion ? nil : AtlasMotion.cover.delay(expanded ? Double(item.chip.layer) * 0.05 : 0),
                                 value: expanded
                             )
                     }
                 }
             }
-            .frame(height: expanded ? makeLayout(width: UIScreen.main.bounds.width - 36).height : 300)
-            .animation(AtlasMotion.cover, value: expanded)
+            .frame(height: expanded ? makeLayout(width: boardWidth).height : 300)
+            .background(GeometryReader { geo in Color.clear.preference(key: GraphWidthKey.self, value: geo.size.width) })
+            .onPreferenceChange(GraphWidthKey.self) { boardWidth = $0 }
+            .animation(reduceMotion ? nil : AtlasMotion.cover, value: expanded)
+            }
         }
         .onAppear { unfold() }
+        .onDisappear { unfoldTask?.cancel() }
+        .sheet(isPresented: $showPicker) { nodePicker }
         .onChange(of: centerID) { _, _ in
             collapseThenUnfold()
         }
+    }
+
+    private var nodePicker: some View {
+        NavigationStack {
+            List(nodes.filter { query.isEmpty || searchableName($0).localizedCaseInsensitiveContains(query) }) { node in
+                Button {
+                    centerID = node.id; history = []; showPicker = false
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(name(of: node)).font(.body)
+                        Text(node.layerName).font(.caption).foregroundStyle(AtlasColor.secondary)
+                    }.frame(minHeight: 44)
+                }
+            }.searchable(text: $query, prompt: "查找记录").navigationTitle("查看关联")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showPicker = false } } }
+        }
+    }
+    private func searchableName(_ node: GraphNode) -> String {
+        switch node {
+        case .identity(let value): return value.label + " " + value.value
+        case .account(let value): return (store.platform(value.platformID)?.name ?? "") + " " + value.username
+        case .platform(let value): return value.name + " " + value.domain
+        case .asset(let value): return value.name
+        }
+    }
+    private var accessibleNeighbors: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let center = centerNode {
+                Button { onOpen(center) } label: {
+                    Label("查看 \(name(of: center))", systemImage: "info.circle").font(.body).frame(minHeight: 44)
+                }
+                let near = neighbors(of: center)
+                if near.isEmpty { Text("这条记录还没有关联，可以在编辑时补充。").font(.body).foregroundStyle(AtlasColor.secondary) }
+                ForEach(near.map { $0.0 }) { node in
+                    Button { centerID = node.id } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(name(of: node)).font(.body)
+                            Text(node.layerName).font(.caption)
+                        }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(12)
+                            .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+        }.padding(.horizontal, AtlasSpace.gutter)
     }
 
     private var breadcrumb: some View {
@@ -344,7 +317,7 @@ struct NeighborBoard: View {
         .scrollIndicators(.hidden)
         .padding(.horizontal, AtlasSpace.gutter)
         .opacity(history.isEmpty ? 0 : 1)
-        .frame(height: history.isEmpty ? 0 : 22)
+        .frame(height: history.isEmpty ? 0 : 44)
     }
 
     private func breadcrumbName(_ id: String) -> String {
@@ -384,7 +357,7 @@ struct NeighborBoard: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 10)
-            .frame(height: 40)
+            .frame(height: 44)
             .frame(maxWidth: .infinity)
             .background(
                 chip.isCenter
@@ -401,6 +374,8 @@ struct NeighborBoard: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(chip.node.layerName)，\(name(of: chip.node))")
+        .accessibilityHint(chip.isCenter ? "打开详情" : "查看这条记录的关联")
     }
 
     private func linkPath(_ edge: Edge) -> Path {
@@ -418,6 +393,7 @@ struct NeighborBoard: View {
     }
 
     private func unfold() {
+        if reduceMotion { expanded = true; phase = 1; return }
         expanded = false
         phase = 0
         DispatchQueue.main.async {
@@ -430,6 +406,7 @@ struct NeighborBoard: View {
 
     private func collapseThenUnfold() {
         unfoldTask?.cancel()
+        if reduceMotion { expanded = true; phase = 1; return }
         withAnimation(AtlasMotion.cover) { expanded = false }
         phase = 0
         unfoldTask = Task {
@@ -439,4 +416,9 @@ struct NeighborBoard: View {
             withAnimation(.easeOut(duration: 0.5)) { phase = 1 }
         }
     }
+}
+
+private struct GraphWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 320
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

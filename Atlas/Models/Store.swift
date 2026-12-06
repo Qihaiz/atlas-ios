@@ -9,10 +9,12 @@ final class Store: ObservableObject {
     @Published private(set) var assets: [Entity] = [] { didSet { scheduleSave() } }
     @Published var tab: Int = 0
     @Published var previousTab: Int = 0
-        @Published var lastBackup: Date?
+    @Published private(set) var lastBackup: Date?
     @Published var undoMessage: String?
     @Published private(set) var storageError: String?
     @Published private(set) var storageBlocked = false
+    @Published private(set) var migrationNotice: String?
+    @Published private(set) var revision: UInt64 = 0
 
     private var isLoading = false
     private var saveTask: Task<Void, Never>?
@@ -37,7 +39,9 @@ final class Store: ObservableObject {
     // MARK: - 存档
 
     struct Archive: Codable {
-        var version: Int = 2
+        var version: Int = ArchivePolicy.version
+        var sourceVersion: Int = ArchivePolicy.version
+        var migrationWarnings: [String] = []
         var identities: [Identity] = []
         var platforms: [Platform] = []
         var accounts: [Account] = []
@@ -49,11 +53,12 @@ final class Store: ObservableObject {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
-            guard version == 1 || version == 2 else {
+            sourceVersion = version
+            guard (1...ArchivePolicy.version).contains(version) else {
                 throw VaultError.invalidArchive("不支持此备份版本")
             }
             identities = try c.decode([Identity].self, forKey: .identities)
-            if version == 2 {
+            if version >= 2 {
                 platforms = try c.decode([Platform].self, forKey: .platforms)
                 accounts = try c.decode([Account].self, forKey: .accounts)
                 assets = try c.decode([Entity].self, forKey: .assets)
@@ -76,7 +81,7 @@ final class Store: ObservableObject {
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(2, forKey: .version)
+            try container.encode(ArchivePolicy.version, forKey: .version)
             try container.encode(identities, forKey: .identities)
             try container.encode(platforms, forKey: .platforms)
             try container.encode(accounts, forKey: .accounts)
@@ -97,15 +102,24 @@ final class Store: ObservableObject {
     }
 
     private func encoded(_ archive: Archive) throws -> Data {
+        try Self.validateStructure(archive)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(archive)
+        let data = try encoder.encode(archive)
+        try ArchivePolicy.validateSize(data)
+        return data
     }
 
     static func decodeArchive(_ data: Data) throws -> Archive {
-        guard data.count <= 25 * 1024 * 1024 else { throw VaultError.invalidArchive("备份超过 25 MB") }
-        var a = try JSONDecoder().decode(Archive.self, from: data)
-        if a.version < 2 { a = migrate(a) }
+        try ArchivePolicy.validateSize(data)
+        var a: Archive
+        if let legacy = try LegacyArchiveImporter.decodeIfRecognized(data) { a = legacy }
+        else {
+            try NativeArchiveValidator.validate(data)
+            a = try JSONDecoder().decode(Archive.self, from: data)
+        }
+        if a.version < 2 { a = try migrate(a) }
+        try validateStructure(a)
         func unique<T: Identifiable>(_ values: [T]) -> Bool where T.ID == UUID {
             Set(values.map(\.id)).count == values.count
         }
@@ -113,7 +127,8 @@ final class Store: ObservableObject {
               a.assets.allSatisfy({ unique($0.nodes) }) else {
             throw VaultError.invalidArchive("发现重复记录 ID，未改动原数据")
         }
-        // 修复旧版本造成的悬空引用，保留所有实际记录。
+        // Repair old dangling references, but report each class of repair to the user.
+        var repairs = 0
         let identities = Set(a.identities.map(\.id))
         var platforms = Set(a.platforms.map(\.id))
         let accounts = Dictionary(uniqueKeysWithValues: a.accounts.map { ($0.id, $0.platformID) })
@@ -122,21 +137,37 @@ final class Store: ObservableObject {
             let p = a.accounts[i].platformID
             if platforms.insert(p).inserted {
                 a.platforms.append(Platform(id: p, name: "待确认平台", note: "从旧数据恢复的缺失平台，请编辑名称"))
+                repairs += 1
             }
             var seen = Set<UUID>()
+            let oldCount = a.accounts[i].identityIDs.count
             a.accounts[i].identityIDs = a.accounts[i].identityIDs.filter { identities.contains($0) && seen.insert($0).inserted }
+            repairs += oldCount - a.accounts[i].identityIDs.count
         }
         for i in a.assets.indices {
-            if let p = a.assets[i].platformID, !platforms.contains(p) { a.assets[i].platformID = nil }
+            if let p = a.assets[i].platformID, !platforms.contains(p) { a.assets[i].platformID = nil; repairs += 1 }
             if let id = a.assets[i].accountID {
                 if let p = accounts[id] {
-                    if a.assets[i].platformID == nil { a.assets[i].platformID = p }
-                    else if a.assets[i].platformID != p { a.assets[i].accountID = nil }
-                } else { a.assets[i].accountID = nil }
+                    if a.assets[i].platformID == nil { a.assets[i].platformID = p; repairs += 1 }
+                    else if a.assets[i].platformID != p { a.assets[i].accountID = nil; repairs += 1 }
+                } else { a.assets[i].accountID = nil; repairs += 1 }
             }
-            if let id = a.assets[i].cardAssetID, !cards.contains(id) || id == a.assets[i].id { a.assets[i].cardAssetID = nil }
+            if let id = a.assets[i].cardAssetID, !cards.contains(id) || id == a.assets[i].id { a.assets[i].cardAssetID = nil; repairs += 1 }
         }
+        if repairs > 0 { a.migrationWarnings.append("已修复 \(repairs) 处失效关联，所有实际记录均保留，请检查关系。") }
         return a
+    }
+
+    private static func validateStructure(_ archive: Archive) throws {
+        func unique<T: Identifiable>(_ values: [T]) -> Bool where T.ID == UUID { Set(values.map(\.id)).count == values.count }
+        guard unique(archive.identities), unique(archive.platforms), unique(archive.accounts), unique(archive.assets),
+              archive.assets.allSatisfy({ unique($0.nodes) }) else { throw VaultError.invalidArchive("记录标识重复，未保存本次修改") }
+        let dates = archive.identities.compactMap(\.createdAt)
+            + archive.platforms.map(\.createdAt) + archive.accounts.map(\.createdAt)
+            + archive.accounts.compactMap(\.registeredAt)
+            + archive.assets.map(\.createdAt) + archive.assets.compactMap(\.expiry)
+            + [archive.lastBackup].compactMap { $0 }
+        guard dates.allSatisfy(ArchivePolicy.validDate) else { throw VaultError.invalidArchive("记录包含无效日期，原数据未改动") }
     }
 
     private func apply(_ archive: Archive) {
@@ -147,6 +178,8 @@ final class Store: ObservableObject {
         accounts = archive.accounts
         assets = archive.assets
         lastBackup = archive.lastBackup
+        Self.clearSearchCaches()
+        revision &+= 1
         isLoading = prior
     }
 
@@ -172,17 +205,23 @@ final class Store: ObservableObject {
                 return
             }
             let archive = try Self.decodeArchive(loaded.data)
-            apply(archive)
             let canonical = try encoded(archive)
-            if loaded.legacy {
-                // 确认新加密存档写成功后才移除明文旧文件。
+            if archive.sourceVersion < ArchivePolicy.version {
+                try storage.preserveUpgradeOriginal()
+            }
+            if loaded.legacy || loaded.data != canonical {
+                // Commit the validated schema now; a later edit is not required to finish migration.
                 try storage.write(canonical)
+            }
+            if loaded.legacy {
                 try storage.removeLegacy()
             } else if FileManager.default.fileExists(atPath: storage.legacyURL.path) {
                 // 上次迁移已写成功但尚未来得及清理明文。
                 try storage.removeLegacy()
             }
             savedData = canonical
+            apply(archive)
+            migrationNotice = archive.migrationWarnings.isEmpty ? nil : archive.migrationWarnings.joined(separator: "\n")
         } catch {
             storageBlocked = true
             storageError = "原存档无法读取或迁移。原文件保留，请重试或从备份恢复。\n" + error.localizedDescription
@@ -195,6 +234,8 @@ final class Store: ObservableObject {
         storageError = nil
         load()
     }
+
+    func dismissMigrationNotice() { migrationNotice = nil }
 
     private func scheduleSave() {
         guard !isLoading, !storageBlocked else { return }
@@ -214,7 +255,7 @@ final class Store: ObservableObject {
             if data != savedData {
                 try storage.write(data)
                 savedData = data
-                if automaticBackups && backup && !isEmpty { CloudBackup.shared.schedule(data) }
+                if automaticBackups && backup { CloudBackup.shared.schedule(data) }
             }
             storageError = nil
             return true
@@ -242,6 +283,8 @@ final class Store: ObservableObject {
         change()
         isLoading = wasLoading
         if saveNow() {
+            Self.clearSearchCaches()
+            revision &+= 1
             if let message {
                 undoState = snapshot(before)
                 undoMessage = nil
@@ -319,6 +362,8 @@ final class Store: ObservableObject {
 
     var warningCount: Int { assets.filter { $0.status == .active && $0.expiryState.isWarning }.count }
 
+    func refreshTimeSensitiveViews() { objectWillChange.send() }
+
     var dueThisWeek: [Entity] {
         assets.filter {
             guard $0.status == .active else { return false }
@@ -346,6 +391,7 @@ final class Store: ObservableObject {
                 }
             case .server, .card: cost = value
             case .domain: cost = value / 12
+            case .note: continue
             }
             if cost > 0 { totals[asset.currency, default: 0] += cost }
         }
@@ -376,6 +422,7 @@ final class Store: ObservableObject {
     @discardableResult
     func add(_ identity: Identity) -> Bool {
         guard !identities.contains(where: { $0.id == identity.id }) else { return false }
+        guard InputFormat.validIdentity(identity.value, kind: identity.kind) else { return reject("请填写有效的邮箱或手机号") }
         var copy = identity
         if copy.createdAt == nil { copy.createdAt = Date() }
         return mutate { identities.append(copy) }
@@ -384,6 +431,7 @@ final class Store: ObservableObject {
     @discardableResult
     func update(_ identity: Identity) -> Bool {
         guard let i = identities.firstIndex(where: { $0.id == identity.id }) else { return false }
+        guard InputFormat.validIdentity(identity.value, kind: identity.kind) else { return reject("请填写有效的邮箱或手机号") }
         return mutate { identities[i] = identity }
     }
 
@@ -397,7 +445,8 @@ final class Store: ObservableObject {
 
     @discardableResult
     func upsert(_ platform: Platform) -> Bool {
-        mutate {
+        guard !platform.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return reject("请填写平台名称") }
+        return mutate {
             if let i = platforms.firstIndex(where: { $0.id == platform.id }) { platforms[i] = platform }
             else { platforms.append(platform) }
         }
@@ -411,7 +460,7 @@ final class Store: ObservableObject {
 
     @discardableResult
     func upsert(_ account: Account) -> Bool {
-        guard platform(account.platformID) != nil else { return false }
+        guard platform(account.platformID) != nil else { return reject("请选择或填写平台") }
         var copy = account
         var seen = Set<UUID>()
         copy.identityIDs = copy.identityIDs.filter { identity($0) != nil && seen.insert($0).inserted }
@@ -434,6 +483,8 @@ final class Store: ObservableObject {
 
     @discardableResult
     func upsert(_ asset: Entity) -> Bool {
+        guard !asset.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return reject("请填写名称") }
+        guard InputFormat.validAmount(asset.amount) else { return reject("请填写有效的非负金额，或暂时留空") }
         var copy = asset
         if let p = copy.platformID, platform(p) == nil { copy.platformID = nil }
         if let id = copy.accountID {
@@ -443,6 +494,9 @@ final class Store: ObservableObject {
         return mutate {
             if let i = assets.firstIndex(where: { $0.id == copy.id }) { assets[i] = copy }
             else { assets.append(copy) }
+            if copy.kind != .card {
+                for i in assets.indices where assets[i].cardAssetID == copy.id { assets[i].cardAssetID = nil }
+            }
         }
     }
 
@@ -454,25 +508,102 @@ final class Store: ObservableObject {
         }
     }
 
-    /// 按名称找平台，没有就建一个
     @discardableResult
-    func ensurePlatform(name: String, domain: String = "", category: String = "其他", hex: UInt32? = nil) -> Platform {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if let existing = platforms.first(where: {
-            $0.name.lowercased() == trimmed.lowercased()
-                || (!domain.isEmpty && $0.domain.lowercased() == domain.lowercased())
-        }) {
-            return existing
+    private func reject(_ message: String) -> Bool {
+        storageError = message
+        return false
+    }
+
+    /// Save all new related objects once. A failed write never leaves a partial platform or identity.
+    @discardableResult
+    func saveAccount(_ account: Account, platformName: String? = nil, platformDomain: String = "", newIdentities: [Identity] = []) -> Bool {
+        var result = account
+        var newPlatform: Platform?
+        if let raw = platformName {
+            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return reject("请填写平台名称") }
+            let matches = platforms.filter { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame }
+            if let selected = matches.first(where: { $0.id == account.platformID }) {
+                result.platformID = selected.id
+            } else if matches.count == 1 {
+                result.platformID = matches[0].id
+            } else if matches.count > 1 {
+                return reject("找到多个同名平台，请明确选择其中一个")
+            } else {
+                let preset = AutoDetect.platform(name: name) ?? AutoDetect.platform(domain: platformDomain)
+                let created = Platform(name: name, domain: platformDomain.isEmpty ? (preset?.domain ?? "") : InputFormat.domain(platformDomain), category: preset?.category ?? "其他", hex: preset?.hex ?? 0x8E8E93)
+                newPlatform = created
+                result.platformID = created.id
+            }
         }
-        let preset = PlatformPreset.match(name: trimmed) ?? PlatformPreset.match(domain: domain)
-        let platform = Platform(
-            name: trimmed,
-            domain: domain.isEmpty ? (preset?.domain ?? "") : domain,
-            category: category == "其他" ? (preset?.category ?? "其他") : category,
-            hex: hex ?? preset?.hex ?? 0x8E8E93
-        )
-        _ = upsert(platform)
-        return platform
+        guard newPlatform != nil || platform(result.platformID) != nil else { return reject("请选择或填写平台") }
+        guard Set(newIdentities.map(\.id)).count == newIdentities.count,
+              newIdentities.allSatisfy({ identity($0.id) == nil && InputFormat.validIdentity($0.value, kind: $0.kind) }) else {
+            return reject("新联系方式无效或存在重复标识，请检查后重试")
+        }
+        let validIDs = Set(identities.map(\.id) + newIdentities.map(\.id))
+        guard result.identityIDs.allSatisfy({ validIDs.contains($0) }) else { return reject("关联的联系方式已不存在，请重新选择") }
+        var seen = Set<UUID>()
+        result.identityIDs = result.identityIDs.filter { seen.insert($0).inserted }
+        result.username = result.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        return mutate {
+            if let newPlatform { platforms.append(newPlatform) }
+            identities.append(contentsOf: newIdentities.map { value in
+                var copy = value
+                if copy.createdAt == nil { copy.createdAt = Date() }
+                return copy
+            })
+            if let i = accounts.firstIndex(where: { $0.id == result.id }) { accounts[i] = result }
+            else { accounts.append(result) }
+            for i in assets.indices where assets[i].accountID == result.id && assets[i].platformID != result.platformID {
+                assets[i].accountID = nil
+            }
+        }
+    }
+
+    @discardableResult
+    func saveAsset(_ asset: Entity, newPlatform: Platform? = nil, newAccount: Account? = nil) -> Bool {
+        var result = asset
+        guard !result.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              InputFormat.validAmount(result.amount) else { return reject("请填写名称和有效金额；不确定的金额可以留空") }
+        if let newPlatform {
+            guard platform(newPlatform.id) == nil, !newPlatform.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return reject("新平台信息不完整或标识已存在") }
+            if result.platformID == nil { result.platformID = newPlatform.id }
+            guard result.platformID == newPlatform.id else { return reject("资产与新平台的关联不一致") }
+        }
+        if let id = result.platformID, platform(id) == nil && id != newPlatform?.id { return reject("所选平台已不存在") }
+        if let newAccount {
+            guard account(newAccount.id) == nil, newAccount.platformID == result.platformID,
+                  newAccount.identityIDs.allSatisfy({ identity($0) != nil }) else { return reject("新账户与资产的关联不一致") }
+            if result.accountID == nil { result.accountID = newAccount.id }
+            guard result.accountID == newAccount.id else { return reject("资产与新账户的关联不一致") }
+        }
+        if let id = result.accountID {
+            guard let linked = account(id) ?? (newAccount?.id == id ? newAccount : nil), linked.platformID == result.platformID else { return reject("请选择属于当前平台的账户") }
+        }
+        if let card = result.cardAssetID, card == result.id || self.asset(card)?.kind != .card { return reject("扣款卡不存在，请重新选择") }
+        return mutate {
+            if let newPlatform { platforms.append(newPlatform) }
+            if let newAccount { accounts.append(newAccount) }
+            if let i = assets.firstIndex(where: { $0.id == result.id }) { assets[i] = result }
+            else { assets.append(result) }
+            if result.kind != .card {
+                for i in assets.indices where assets[i].cardAssetID == result.id { assets[i].cardAssetID = nil }
+            }
+        }
+    }
+
+    func duplicateIdentities(value: String, kind: IdentityKind, excluding id: UUID? = nil) -> [Identity] {
+        func normalized(_ value: String) -> String { kind == .email ? InputFormat.email(value) : InputFormat.digits(InputFormat.phoneStored(value)) }
+        let key = normalized(value)
+        guard !key.isEmpty else { return [] }
+        return identities.filter { $0.id != id && $0.kind == kind && normalized($0.value) == key }
+    }
+
+    func duplicateAccounts(platformID: UUID, username: String, excluding id: UUID? = nil) -> [Account] {
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return [] }
+        return accounts.filter { $0.id != id && $0.platformID == platformID && $0.username == name }
     }
 
     // MARK: - 搜索
@@ -495,8 +626,9 @@ final class Store: ObservableObject {
         func hit(_ text: String) -> Bool {
             let lower = text.lowercased()
             if lower.contains(query) { return true }
-            if Store.latinForm(text).contains(query) { return true }
-            if Store.initials(text).hasPrefix(query) { return true }
+            let searchable = String(text.prefix(256))
+            if Store.latinForm(searchable).contains(query) { return true }
+            if Store.initials(searchable).hasPrefix(query) { return true }
             return false
         }
 
@@ -507,13 +639,23 @@ final class Store: ObservableObject {
             hit(account.username)
                 || hit(platform(account.platformID)?.name ?? "")
                 || hit(account.note)
+                || identities(ofAccount: account).contains { hit($0.value) || hit($0.label) }
         }
-        results.assets = assets.filter { hit($0.name) || hit($0.subtitle) || hit($0.note) || hit($0.region) }
+        results.assets = assets.filter { hit($0.name) || hit($0.subtitle) || hit($0.note) || hit($0.region) || hit(platform($0.platformID)?.name ?? "") || hit(account($0.accountID)?.username ?? "") }
         return results
     }
 
     private static var latinCache: [String: String] = [:]
     private static var initialsCache: [String: String] = [:]
+
+    private static func clearSearchCaches() {
+        latinCache.removeAll(keepingCapacity: false)
+        initialsCache.removeAll(keepingCapacity: false)
+    }
+
+    #if DEBUG
+    static var searchCacheEntryCount: Int { latinCache.count + initialsCache.count }
+    #endif
 
     static func latinForm(_ text: String) -> String {
         if let hit = latinCache[text] { return hit }
@@ -521,6 +663,7 @@ final class Store: ObservableObject {
         let result = latin.folding(options: .diacriticInsensitive, locale: .current)
             .replacingOccurrences(of: " ", with: "")
             .lowercased()
+        if latinCache.count >= ArchivePolicy.searchCacheLimit { latinCache.removeAll(keepingCapacity: true) }
         latinCache[text] = result
         return result
     }
@@ -535,6 +678,7 @@ final class Store: ObservableObject {
             .joined()
             .folding(options: .diacriticInsensitive, locale: .current)
             .lowercased()
+        if initialsCache.count >= ArchivePolicy.searchCacheLimit { initialsCache.removeAll(keepingCapacity: true) }
         initialsCache[text] = result
         return result
     }
@@ -645,17 +789,34 @@ final class Store: ObservableObject {
         guard !storageBlocked else { return nil }
         var archive = currentArchive
         archive.lastBackup = Date()
-        return try? JSONEncoder().encode(archive)
+        return try? encoded(archive)
     }
 
     func refreshAutomaticBackup() {
-        guard automaticBackups, !storageBlocked, !isEmpty, let data = try? encoded(currentArchive) else { return }
+        guard automaticBackups, !storageBlocked, let data = try? encoded(currentArchive) else { return }
         CloudBackup.shared.refresh(data)
     }
 
     func markBackupSucceeded(at date: Date = Date()) {
+        let previous = lastBackup
         lastBackup = date
-        _ = saveNow(backup: false)
+        if !saveNow(backup: false) { lastBackup = previous }
+    }
+
+    var hasRecovery: Bool { storage.hasRecovery }
+
+    func recoverySummary() throws -> String {
+        guard let data = try storage.readRecovery() else { throw VaultError.invalidArchive("没有可恢复的本机版本") }
+        let archive = try Self.decodeArchive(data)
+        return "\(archive.identities.count) 个联系方式、\(archive.accounts.count) 个账户、\(archive.assets.count) 个资产"
+    }
+
+    @discardableResult
+    func restorePreviousVersion() -> Bool {
+        do {
+            guard let data = try storage.readRecovery() else { return reject("没有可恢复的本机版本") }
+            return importData(data)
+        } catch { return reject("本机版本无法读取，当前账本未改动。\n" + error.localizedDescription) }
     }
 
     @discardableResult
@@ -668,8 +829,7 @@ final class Store: ObservableObject {
             if wasBlocked {
                 try storage.restorePreservingOriginal(newData)
             } else {
-                try storage.writeRecovery(try encoded(before))
-                try storage.write(newData)
+                try storage.replaceWithRecovery(newData, previousData: encoded(before))
             }
             if automaticBackups { CloudBackup.shared.cancelPending() }
             saveTask?.cancel()
@@ -677,6 +837,7 @@ final class Store: ObservableObject {
             savedData = newData
             storageBlocked = false
             storageError = nil
+            migrationNotice = archive.migrationWarnings.isEmpty ? nil : archive.migrationWarnings.joined(separator: "\n")
             if wasBlocked {
                 invalidateUndo()
             } else {

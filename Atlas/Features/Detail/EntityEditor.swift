@@ -6,8 +6,9 @@ struct AddSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
 
-    private let identityKinds: [NewKind] = [.email, .phone]
-    private let structureKinds: [NewKind] = [.platform, .account]
+    var initialText: String = ""
+    private let identityKinds: [NewKind] = [.account, .email, .phone, .note]
+    private let structureKinds: [NewKind] = [.platform]
     private let assetKinds: [NewKind] = [.card, .server, .subscription, .domain]
 
     var body: some View {
@@ -17,9 +18,9 @@ struct AddSheet: View {
 
                 ScrollView {
                     VStack(spacing: 20) {
-                        group("身份", identityKinds, 0)
-                        group("结构", structureKinds, 1)
-                        group("资产", assetKinds, 2)
+                        group("记一条", identityKinds, 0)
+                        group("资产", assetKinds, 1)
+                        group("其他", structureKinds, 2)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
@@ -32,6 +33,7 @@ struct AddSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .accessibilityIdentifier("atlas.add.cancel")
                         .foregroundStyle(AtlasColor.secondary)
                 }
             }
@@ -52,7 +54,7 @@ struct AddSheet: View {
             IdentityEditorBody(
                 identity: Identity(
                     kind: kind == .email ? .email : .phone,
-                    value: "",
+                    value: initialText,
                     label: "",
                     skin: kind == .email ? .deepSea : .lime
                 ),
@@ -63,23 +65,19 @@ struct AddSheet: View {
             PlatformEditor(platform: Platform(name: "", domain: "")) { dismiss() }
 
         case .account:
-            if store.platforms.isEmpty {
-                VStack(spacing: 18) {
-                    Image(systemName: "square.grid.2x2").font(.largeTitle).foregroundStyle(AtlasColor.tint)
-                    Text("先添加一个平台").font(.headline)
-                    Text("账户需要知道属于哪个网站或服务。").font(.subheadline).foregroundStyle(AtlasColor.secondary)
-                    NavigationLink(value: NewKind.platform) { Text("添加平台").padding() }.buttonStyle(.borderedProminent)
-                }.padding().navigationTitle("新增账户")
-            } else { AccountEditor(
-                account: Account(platformID: store.platforms.first?.id ?? UUID()),
-                isNew: true
-            ) { dismiss() } }
+            AccountEditor(account: Account(platformID: UUID()), isNew: true, initialPlatformName: initialText) { dismiss() }
 
         default:
             if let entityKind = kind.entityKind {
-                EntityEditor(entity: Entity(kind: entityKind), isNew: true) { dismiss() }
+                EntityEditor(entity: newAsset(entityKind), isNew: true) { dismiss() }
             }
         }
+    }
+
+    private func newAsset(_ kind: EntityKind) -> Entity {
+        var result = Entity(kind: kind)
+        result.name = initialText
+        return result
     }
 
     private func group(_ title: String, _ kinds: [NewKind], _ index: Int) -> some View {
@@ -94,7 +92,7 @@ struct AddSheet: View {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .fill(Color(hex: kind.hex).opacity(0.18))
                                 Image(systemName: kind.symbol)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.body.weight(.semibold))
                                     .foregroundStyle(Color(hex: kind.hex))
                             }
                             .frame(width: 36, height: 36)
@@ -106,7 +104,7 @@ struct AddSheet: View {
                             Spacer(minLength: 8)
 
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(AtlasColor.tertiary)
                         }
                         .padding(.horizontal, 14)
@@ -126,461 +124,323 @@ struct AddSheet: View {
 
 struct EntityEditor: View {
     @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-
     @State private var draft: Entity
+    @State private var original: Entity
     private let isNew: Bool
     private let onFinish: () -> Void
-
-    @State private var confirmDelete = false
-    @State private var addedCount = 0
-    @State private var showContinue = false
+    @State private var more = false
+    @State private var showRelationship = false
+    @State private var newPlatform: Platform?
+    @State private var newAccount: Account?
+    @State private var duplicatePrompt = false
+    @State private var pendingContinue = false
+    @State private var toast: String?
 
     init(entity: Entity, isNew: Bool, onFinish: @escaping () -> Void = {}) {
         var initial = entity
         if isNew && initial.expiry == nil { initial.expiryEnabled = false }
         _draft = State(initialValue: initial)
+        _original = State(initialValue: initial)
+        _more = State(initialValue: !isNew)
         self.isNew = isNew
         self.onFinish = onFinish
     }
-
     private var canSave: Bool {
-        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && InputFormat.validAmount(draft.amount) && (draft.kind != .card || draft.last4.isEmpty || (draft.last4.count == 4 && draft.last4.allSatisfy(\.isASCII) && draft.last4.allSatisfy(\.isNumber)))
+        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && InputFormat.validAmount(draft.amount) && !store.storageBlocked
+        && (draft.kind != .card || draft.last4.isEmpty || (draft.last4.count == 4 && draft.last4.allSatisfy(\.isASCII) && draft.last4.allSatisfy(\.isNumber)))
     }
-
-    private var expiryBinding: Binding<Date> {
-        Binding(
-            get: { draft.expiry ?? Calendar.current.date(byAdding: .day, value: 30, to: Date()) ?? Date() },
-            set: { draft.expiry = $0 }
-        )
-    }
-
-    private var instanceOptions: [String] {
-        var list = AutoDetect.instanceTypes(platformName: store.platform(draft.platformID)?.name ?? "")
-        if !draft.brand.isEmpty, !list.contains(draft.brand) { list.insert(draft.brand, at: 0) }
-        return list
-    }
-
-    /// 候选集按语义过滤：服务器只列云厂商，域名只列注册商，卡片只列支付/加密
-    private var platformChoices: [Platform] {
-        switch draft.kind {
-        case .server:
-            return store.platforms.filter { $0.category == "云服务" }
-        case .domain:
-            return store.platforms.filter { $0.category == "域名" }
-        case .card:
-            return store.platforms.filter { $0.category == "支付金融" || $0.category == "加密" }
-        case .subscription:
-            return store.platforms.sorted {
-                let a = store.accounts(ofPlatform: $0.id).count
-                let b = store.accounts(ofPlatform: $1.id).count
-                if (a > 0) != (b > 0) { return a > 0 }
-                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
-            }
-        }
-    }
-
-    private var platformEmptyHint: String {
-        switch draft.kind {
-        case .server: return "还没有云厂商平台，先去平台库加一个"
-        case .domain: return "还没有注册商平台，先去平台库加一个"
-        case .card: return "还没有发卡平台，先去平台库加一个"
-        default: return "还没有平台"
-        }
-    }
-
+    private var isDirty: Bool { draft != original || newPlatform != nil || newAccount != nil }
+    private var selectedPlatform: Platform? { store.platform(draft.platformID) ?? newPlatform }
+    private var selectedAccount: Account? { store.account(draft.accountID) ?? newAccount }
     private var platformAccounts: [Account] {
-        guard let id = draft.platformID else { return [] }
-        return store.accounts(ofPlatform: id)
+        store.accounts.filter { $0.platformID == draft.platformID } + (newAccount.map { [$0] } ?? [])
     }
-
+    private var expiryBinding: Binding<Date> {
+        Binding(get: { draft.expiry ?? Calendar.current.date(byAdding: .day, value: 30, to: Date()) ?? Date() }, set: { draft.expiry = $0 })
+    }
+    private var likelyDomain: Bool {
+        let value = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.contains("."), !value.contains("@"), !value.contains(" "),
+              let suffix = value.split(separator: ".").last else { return false }
+        return suffix.contains { $0.isLetter }
+    }
+    private var hasDuplicate: Bool {
+        store.assets.contains { $0.id != draft.id && $0.kind == draft.kind && $0.name.caseInsensitiveCompare(draft.name.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame }
+    }
     var body: some View {
         ZStack {
             AtlasBackdrop()
-
             ScrollView {
-                VStack(spacing: 20) {
-                    preview.staggerIn(0)
-                    basicSection.staggerIn(1)
-                    typeSection.staggerIn(2)
-                    expirySection.staggerIn(3)
-                    noteSection.staggerIn(4)
-                    if !isNew { deleteSection.staggerIn(5) }
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .storageFailureAlert()
-        .onChange(of: draft.platformID) { _, _ in
-            if let account = store.account(draft.accountID), account.platformID != draft.platformID { draft.accountID = nil }
-            guard isNew, let platform = store.platform(draft.platformID) else { return }
-            if draft.kind == .subscription && draft.amount.isEmpty {
-                draft.currency = AutoDetect.currencyDefault(platformName: platform.name)
-            }
-            if draft.kind == .server, draft.brand.isEmpty {
-                draft.brand = AutoDetect.instanceTypes(platformName: platform.name).first ?? ""
-            }
+                VStack(alignment: .leading, spacing: 20) {
+                    SheetGroup {
+                        EditField(label: "名称", text: $draft.name, placeholder: draft.kind == .note ? "先记下你知道的内容" : "\(draft.kind.title)名称", identifier: "atlas.asset.name")
+                        if original.kind == .note || isNew {
+                            SheetDivider()
+                            OptionRow(title: "类型", selection: $draft.kind, options: EntityKind.allCases, label: { $0.title })
+                                .accessibilityIdentifier("atlas.asset.kind")
+                        }
+                    }
+                    if draft.kind == .note {
+                        Text("暂时不分类也可以。以后编辑这条记录，就能补充类型和关联。")
+                            .font(.caption).foregroundStyle(AtlasColor.secondary)
+                        if likelyDomain {
+                            Button { draft.kind = .domain } label: {
+                                Label("看起来是域名，改为域名", systemImage: "sparkle").font(.subheadline).frame(minHeight: 44)
+                            }
+                        }
+                        RecordNotesEditor(text: $draft.note)
+                    }
+                    if hasDuplicate {
+                        Label("已有同名记录，保存时可以保留为独立记录。", systemImage: "info.circle")
+                            .font(.caption).foregroundStyle(AtlasColor.orange)
+                    }
+                    DisclosureGroup(isExpanded: $more) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            relationships
+                            SheetGroup { OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title }) }
+                            typeSection
+                            if draft.kind.hasExpiry { expirySection }
+                            if draft.kind != .note { RecordNotesEditor(text: $draft.note) }
+                        }.padding(.top, 12)
+                    } label: { Text("补充资料（选填）").font(.headline) }
+                    .accessibilityIdentifier("atlas.editor.more")
+                }.padding(18).padding(.bottom, 24)
+            }.scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle(isNew ? "新建\(draft.kind.title)" : "编辑\(draft.kind.title)")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-                    .foregroundStyle(AtlasColor.secondary)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                SheetDoneButton(title: "保存", action: save)
-                    .disabled(!canSave || showContinue || store.storageBlocked)
-                    .opacity(canSave ? 1 : 0.4)
+        .captureActions(isNew: isNew, isDirty: isDirty, canSave: canSave) { continueAdding in
+            if hasDuplicate { pendingContinue = continueAdding; duplicatePrompt = true }
+            else { save(continueAdding) }
+        }
+        .storageFailureAlert()
+        .overlay { ToastBanner(text: toast) }
+        .sheet(isPresented: $showRelationship) {
+            InlineAssetRelationshipEditor { platform, account, platformIsNew in
+                newPlatform = platformIsNew ? platform : nil
+                newAccount = account
+                draft.platformID = platform.id
+                draft.accountID = account?.id
             }
         }
-        .overlay(alignment: .bottom) {
-            if showContinue {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(AtlasColor.green)
-                    Text("已添加 \(addedCount) 个")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(AtlasColor.label)
-                    Spacer(minLength: 8)
-                    Button("完成") { onFinish() }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AtlasColor.secondary)
-                    Button("继续添加") { withAnimation(AtlasMotion.quick) { showContinue = false } }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tint)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 18)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .confirmationDialog("删除这个资产？", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
-                if store.delete(draft) { onFinish() }
-            }
-            Button("取消", role: .cancel) {}
-        }
+        .confirmationDialog("发现同名记录", isPresented: $duplicatePrompt, titleVisibility: .visible) {
+            Button("仍保存为独立记录") { save(pendingContinue) }
+            Button("返回检查", role: .cancel) {}
+        } message: { Text("已有记录不会被覆盖或自动合并。") }
     }
-
-    private var preview: some View {
-        VStack(spacing: 10) {
-            if let platform = store.platform(draft.platformID) {
-                PlatformTile(platform: platform, size: 72)
-                    .shadow(color: platform.color.opacity(0.32), radius: 14, y: 6)
-            } else {
-                EntityBadge(kind: draft.kind, size: 72)
-            }
-
-            Text(draft.name.isEmpty ? "未命名" : draft.name)
-                .font(AtlasFont.h2)
-                .tracking(-0.4)
-                .foregroundStyle(draft.name.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
-
-            if !draft.subtitle.isEmpty {
-                Text(draft.subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(AtlasColor.secondary)
-            }
-
-            StatusBadge(state: draft.expiryState, showsIcon: true)
-        }
-        .padding(.top, 6)
-        .animation(AtlasMotion.smooth, value: draft.platformID)
-    }
-
-    private var basicSection: some View {
+    private var relationships: some View {
         SheetGroup {
-            EditField(label: "名称", text: $draft.name, placeholder: placeholderName)
-            SheetDivider()
-            platformRow
-            SheetDivider()
-            accountRow
-            SheetDivider()
-            OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title })
-        }
-    }
-
-    private var placeholderName: String {
-        switch draft.kind {
-        case .card: return "OneKey · 4321"
-        case .server: return "Lightsail 东京"
-        case .subscription: return "Claude Pro"
-        case .domain: return "example.com"
-        }
-    }
-
-    private var platformRow: some View {
-        menuRow(
-            "平台",
-            store.platform(draft.platformID)?.name ?? "",
-            placeholder: "选择平台"
-        ) {
-            Button("不关联") { draft.platformID = nil; draft.accountID = nil }
-            ForEach(platformChoices) { platform in
-                Button(platform.name) { draft.platformID = platform.id }
-            }
-            if !store.platforms.isEmpty && platformChoices.count < store.platforms.count {
-                Menu("其他平台") { ForEach(store.platforms.filter { candidate in !platformChoices.contains(where: { $0.id == candidate.id }) }) { item in Button(item.name) { draft.platformID = item.id } } }
-            }
-        }
-    }
-
-    private var accountRow: some View {
-        menuRow(
-            "账户",
-            store.account(draft.accountID)?.username ?? "",
-            placeholder: "不关联"
-        ) {
-            Button("不关联") { draft.accountID = nil }
-            ForEach(platformAccounts) { account in
-                Button(account.username.isEmpty ? "未命名账户" : Mask.of(account.username)) {
-                    draft.accountID = account.id
+            menuRow("平台", selectedPlatform?.name ?? "", placeholder: "不关联") {
+                Button("不关联") { draft.platformID = nil; draft.accountID = nil; newPlatform = nil; newAccount = nil }
+                ForEach(store.platforms) { platform in
+                    Button(platform.name) {
+                        draft.platformID = platform.id; draft.accountID = nil; newPlatform = nil; newAccount = nil
+                    }
                 }
             }
+            SheetDivider()
+            menuRow("账户", selectedAccount.map { Mask.of($0.username.isEmpty ? "未填用户名" : $0.username) } ?? "", placeholder: "不关联") {
+                Button("不关联") { draft.accountID = nil; newAccount = nil }
+                ForEach(platformAccounts) { account in
+                    Button(account.username.isEmpty ? "未填用户名" : Mask.of(account.username)) { draft.accountID = account.id; if newAccount?.id != account.id { newAccount = nil } }
+                }
+            }
+            SheetDivider()
+            Button { showRelationship = true } label: {
+                Label("新建平台或账户并关联", systemImage: "plus.circle")
+                    .font(AtlasFont.cell).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 16)
+            }.accessibilityIdentifier("atlas.asset.addRelationship")
         }
     }
-
-    @ViewBuilder
-    private var typeSection: some View {
+    @ViewBuilder private var typeSection: some View {
         switch draft.kind {
         case .card:
             SheetGroup {
-                OptionRow(
-                    title: "卡组织",
-                    selection: $draft.brand,
-                    options: ["Visa", "Mastercard", "银联", "Amex", "其他"],
-                    label: { $0 },
-                    placeholder: "选择"
-                )
+                OptionRow(title: "卡组织", selection: $draft.brand, options: ["", "Visa", "Mastercard", "银联", "Amex", "其他"], label: { $0 }, placeholder: "选填")
                 SheetDivider()
-                EditField(label: "后四位", text: $draft.last4, placeholder: "4321", keyboard: .numberPad)
+                EditField(label: "后四位", text: $draft.last4, placeholder: "4321（选填）", keyboard: .numberPad)
                 SheetDivider()
-                EditField(label: "月费", text: $draft.amount, placeholder: "0", keyboard: .decimalPad)
-                SheetDivider()
-                currencyRow
+                EditField(label: "月费", text: $draft.amount, placeholder: "未知可留空", keyboard: .decimalPad)
+                SheetDivider(); currencyRow
             }
-
         case .server:
-            VStack(spacing: 20) {
+            VStack(spacing: 18) {
                 SheetGroup {
-                    OptionRow(
-                        title: "区域",
-                        selection: $draft.region,
-                        options: [""] + RegionOption.all.map(\.label),
-                        label: { $0 },
-                        placeholder: "选择区域"
-                    )
+                    OptionRow(title: "区域", selection: $draft.region, options: [""] + RegionOption.all.map(\.label), label: { $0 }, placeholder: "选填")
                     SheetDivider()
-                    OptionRow(title: "实例类型", selection: $draft.brand, options: instanceOptions, label: { $0 }, placeholder: "选择")
+                    EditField(label: "实例类型", text: $draft.brand, placeholder: "选填")
                     SheetDivider()
-                    EditField(label: "配置", text: $draft.spec, placeholder: "Linux / 2GB")
+                    EditField(label: "配置", text: $draft.spec, placeholder: "Linux / 2GB（选填）")
                     SheetDivider()
-                    EditField(label: "月费", text: $draft.amount, placeholder: "5", keyboard: .decimalPad)
-                    SheetDivider()
-                    currencyRow
-                    SheetDivider()
-                    ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
+                    EditField(label: "月费", text: $draft.amount, placeholder: "未知可留空", keyboard: .decimalPad)
+                    SheetDivider(); currencyRow
+                    SheetDivider(); ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
                 }
                 nodesSection
             }
-
         case .subscription:
             SheetGroup {
-                EditField(label: "金额", text: $draft.amount, placeholder: "20", keyboard: .decimalPad)
+                EditField(label: "金额", text: $draft.amount, placeholder: "未知可留空", keyboard: .decimalPad)
+                SheetDivider(); currencyRow
                 SheetDivider()
-                currencyRow
-                SheetDivider()
-                OptionRow(
-                    title: "周期",
-                    selection: $draft.cycle,
-                    options: ["每月", "每季", "每年", "一次性"],
-                    label: { $0 }
-                )
+                OptionRow(title: "周期", selection: $draft.cycle, options: ["每月", "每季", "每年", "一次性"], label: { $0 })
                 SheetDivider()
                 menuRow("扣款卡", store.asset(draft.cardAssetID)?.name ?? "", placeholder: "不关联") {
                     Button("不关联") { draft.cardAssetID = nil }
-                    ForEach(store.cards) { card in
-                        Button(card.name) { draft.cardAssetID = card.id }
-                    }
+                    ForEach(store.cards.filter { $0.id != draft.id }) { card in Button(card.name) { draft.cardAssetID = card.id } }
                 }
-                SheetDivider()
-                ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
+                SheetDivider(); ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
             }
-
         case .domain:
             SheetGroup {
-                EditField(label: "年费", text: $draft.amount, placeholder: "0", keyboard: .decimalPad)
-                SheetDivider()
-                currencyRow
-                SheetDivider()
-                ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
+                EditField(label: "年费", text: $draft.amount, placeholder: "未知可留空", keyboard: .decimalPad)
+                SheetDivider(); currencyRow
+                SheetDivider(); ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
             }
+        case .note: EmptyView()
         }
     }
-
     private var currencyRow: some View {
         OptionRow(title: "币种", selection: $draft.currency,
-                  options: Array(Set(["USD", "CNY", "HKD", "EUR", "JPY", "SGD", "GBP", "AUD", "CAD", draft.currency])).sorted(),
-                  label: { $0 })
+                  options: Array(Set(["USD", "CNY", "HKD", "EUR", "JPY", "SGD", "GBP", "AUD", "CAD", draft.currency])).sorted(), label: { $0 })
     }
-
-    private func menuRow<M: View>(
-        _ title: String,
-        _ value: String,
-        placeholder: String,
-        @ViewBuilder menu: () -> M
-    ) -> some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .font(AtlasFont.cell)
-                .foregroundStyle(AtlasColor.label)
-            Spacer(minLength: 8)
-            Menu {
-                menu()
-            } label: {
-                HStack(spacing: 5) {
-                    Text(value.isEmpty ? placeholder : value)
-                        .font(AtlasFont.cell)
-                        .foregroundStyle(value.isEmpty ? AtlasColor.tertiary : AtlasColor.secondary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AtlasColor.tertiary)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: AtlasSpace.row)
+    private func menuRow<M: View>(_ title: String, _ value: String, placeholder: String, @ViewBuilder menu: () -> M) -> some View {
+        Menu { menu() } label: {
+            HStack(spacing: 10) {
+                Text(title).foregroundStyle(AtlasColor.label)
+                Spacer(minLength: 8)
+                Text(value.isEmpty ? placeholder : value).foregroundStyle(AtlasColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }.font(AtlasFont.cell).padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(minHeight: AtlasSpace.row).contentShape(Rectangle())
+        }.accessibilityLabel(title).accessibilityValue(value.isEmpty ? placeholder : value)
     }
-
     private var nodesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SheetHeader(title: "节点 · \(draft.nodes.count)")
             SheetGroup {
-                ForEach(Array(draft.nodes.enumerated()), id: \.element.id) { index, node in
-                    if index > 0 { SheetDivider(inset: 16) }
-                    HStack(spacing: 10) {
-                        Menu {
-                            ForEach(ProxyNode.protocols, id: \.self) { proto in
-                                Button(proto) { draft.nodes[index].protocolName = proto }
-                            }
-                        } label: {
-                            Text(node.protocolName)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(AtlasColor.tint)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(AtlasColor.tint.opacity(0.14), in: Capsule())
+                ForEach(draft.nodes) { node in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Menu(node.protocolName) {
+                                ForEach(ProxyNode.protocols, id: \.self) { proto in
+                                    Button(proto) { updateNode(node.id) { $0.protocolName = proto } }
+                                }
+                            }.frame(minHeight: 44).accessibilityLabel("节点协议")
+                            Spacer()
+                            Button(role: .destructive) { draft.nodes.removeAll { $0.id == node.id } } label: {
+                                Image(systemName: "minus.circle.fill").frame(width: 44, height: 44)
+                            }.accessibilityLabel("删除节点")
                         }
-
-                        TextField("端口", text: Binding(
-                            get: { draft.nodes[index].port },
-                            set: { draft.nodes[index].port = $0 }
-                        ))
-                        .font(AtlasFont.cell)
-                        .keyboardType(.numberPad)
-                        .frame(width: 64)
-
-                        TextField("备注", text: Binding(
-                            get: { draft.nodes[index].note },
-                            set: { draft.nodes[index].note = $0 }
-                        ))
-                        .font(.system(size: 13))
-                        .foregroundStyle(AtlasColor.secondary)
-
-                        Spacer(minLength: 0)
-
-                        Button {
-                            withAnimation(AtlasMotion.smooth) { _ = draft.nodes.remove(at: index) }
-                        } label: {
-                            Image(systemName: "minus.circle.fill")
-                                .font(.system(size: 17))
-                                .foregroundStyle(AtlasColor.danger.opacity(0.8))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 46)
+                        TextField("端口", text: nodeBinding(node.id, \.port)).keyboardType(.numberPad).accessibilityLabel("节点端口")
+                        TextField("备注", text: nodeBinding(node.id, \.note)).accessibilityLabel("节点备注")
+                    }.padding(16)
+                    SheetDivider()
                 }
-
-                if !draft.nodes.isEmpty { SheetDivider(inset: 16) }
-
-                Button {
-                    withAnimation(AtlasMotion.bounce) { draft.nodes.append(ProxyNode()) }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "plus.circle.fill").foregroundStyle(AtlasColor.tint)
-                        Text("添加节点")
-                            .font(AtlasFont.cell)
-                            .foregroundStyle(AtlasColor.tint)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 46)
-                    .contentShape(Rectangle())
+                Button { draft.nodes.append(ProxyNode()) } label: {
+                    Label("添加节点", systemImage: "plus.circle").font(AtlasFont.cell)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 16)
                 }
-                .buttonStyle(RowButtonStyle())
             }
         }
     }
-
-    @ViewBuilder
+    private func updateNode(_ id: UUID, change: (inout ProxyNode) -> Void) {
+        guard let index = draft.nodes.firstIndex(where: { $0.id == id }) else { return }
+        change(&draft.nodes[index])
+    }
+    private func nodeBinding(_ id: UUID, _ keyPath: WritableKeyPath<ProxyNode, String>) -> Binding<String> {
+        Binding(get: { draft.nodes.first { $0.id == id }?[keyPath: keyPath] ?? "" },
+                set: { value in updateNode(id) { $0[keyPath: keyPath] = value } })
+    }
     private var expirySection: some View {
         SheetGroup {
             ToggleRow(title: "记录\(draft.kind.expiryLabel)", isOn: $draft.expiryEnabled)
             if draft.expiryEnabled {
-                SheetDivider()
-                DateRow(title: draft.kind.expiryLabel, date: expiryBinding)
-                if draft.expiry != nil {
-                    SheetDivider()
-                    ValueRow(title: "到期状态", value: draft.expiryState.title)
-                }
+                SheetDivider(); DateRow(title: draft.kind.expiryLabel, date: expiryBinding)
             }
         }
     }
-
-    private var noteSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SheetHeader(title: "备注")
-            SheetGroup {
-                NotesEditor(text: $draft.note, placeholder: "两步验证、找回方式、到期提醒…")
-            }
-        }
-    }
-
-    private var deleteSection: some View {
-        SheetGroup {
-            ValueRow(title: "删除这个\(draft.kind.title)", tint: AtlasColor.danger) {
-                confirmDelete = true
-            }
-        }
-    }
-
-    private func save() {
+    private func save(_ continueAdding: Bool) {
         var result = draft
-        result.name = result.name.trimmingCharacters(in: .whitespaces)
-        if result.expiryEnabled && result.expiry == nil {
-            result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date())
-        }
-        guard store.upsert(result) else { return }
-
-        if isNew {
-            addedCount += 1
-            showContinue = true
-            var next = Entity(kind: result.kind)
-            next.expiryEnabled = false
-            draft = next
-        } else {
-            onFinish()
-        }
+        result.name = result.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isNew { result.id = UUID(); result.createdAt = Date() }
+        if result.kind == .note { result.expiryEnabled = false }
+        if result.expiryEnabled && result.expiry == nil { result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date()) }
+        guard store.saveAsset(result, newPlatform: newPlatform, newAccount: newAccount) else { return }
+        if isNew && continueAdding {
+            var next = Entity(kind: result.kind); next.expiryEnabled = false
+            draft = next; original = next; newPlatform = nil; newAccount = nil
+            flashToast($toast, "已保存，可以继续记录")
+        } else { onFinish() }
     }
 }
 
-
-
-
+/// The inline relationship only returns a draft; the asset save commits all records together.
+struct InlineAssetRelationshipEditor: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let onSelect: (Platform, Account?, Bool) -> Void
+    @State private var name = ""
+    @State private var domain = ""
+    @State private var selectedID: UUID?
+    @State private var includeAccount = true
+    @State private var username = ""
+    @State private var discard = false
+    @State private var message: String?
+    @State private var duplicateAccount = false
+    private var dirty: Bool { !name.isEmpty || !username.isEmpty }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    PlatformNameInput(name: $name, domain: $domain, identifier: "atlas.inlineAsset.platformName") { selectedID = $0.id }
+                    SheetGroup {
+                        ToggleRow(title: "同时新建账户", isOn: $includeAccount)
+                        if includeAccount { EditField(label: "用户名", text: $username, placeholder: "选填", autocapitalize: .never, identifier: "atlas.inlineAsset.username") }
+                    }
+                    if let message { Text(message).font(.caption).foregroundStyle(AtlasColor.orange) }
+                    Text("这些信息先保留在当前草稿，保存记录时一起保存。").font(.caption).foregroundStyle(AtlasColor.secondary)
+                }.padding(18)
+            }
+            .background(AtlasBackdrop()).navigationTitle("添加关联")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { if dirty { discard = true } else { dismiss() } } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("加入") { apply() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("atlas.inlineAsset.confirm")
+                }
+            }
+        }.interactiveDismissDisabled(dirty)
+        .confirmationDialog("已有相同用户名的账户", isPresented: $duplicateAccount, titleVisibility: .visible) {
+            Button("仍新建独立账户") { apply(allowDuplicate: true) }
+            Button("返回检查", role: .cancel) {}
+        } message: { Text("这会新建一条独立账户，不会合并或覆盖已有记录。") }
+        .confirmationDialog("放弃未保存的关联？", isPresented: $discard) {
+            Button("放弃修改", role: .destructive) { dismiss() }
+            Button("继续编辑", role: .cancel) {}
+        }
+    }
+    private func apply(allowDuplicate: Bool = false) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidates = store.platforms.filter { $0.name.caseInsensitiveCompare(clean) == .orderedSame }
+        let selected = candidates.first { $0.id == selectedID }
+        if candidates.count > 1 && selected == nil {
+            message = "已有多个同名平台，请从上方建议中明确选择。"
+            return
+        }
+        let existing = selected ?? candidates.first
+        if !allowDuplicate, includeAccount, let existing,
+           !store.duplicateAccounts(platformID: existing.id, username: username).isEmpty {
+            duplicateAccount = true
+            return
+        }
+        let preset = AutoDetect.platform(name: clean) ?? AutoDetect.platform(domain: domain)
+        let platform = existing ?? Platform(name: clean, domain: domain, category: preset?.category ?? "其他", hex: preset?.hex ?? 0x8E8E93)
+        var account: Account?
+        if includeAccount { account = Account(platformID: platform.id); account?.username = username.trimmingCharacters(in: .whitespacesAndNewlines) }
+        onSelect(platform, account, existing == nil)
+        dismiss()
+    }
+}

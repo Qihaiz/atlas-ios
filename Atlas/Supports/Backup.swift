@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 
 /// 备份文件（.json），用于导出 / 导入
 struct BackupDocument: FileDocument {
@@ -24,6 +25,8 @@ struct BackupDocument: FileDocument {
 struct SettingsSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var authorization = SensitiveActionAuthorizer()
 
     @State private var showExporter = false
     @State private var pickingFolder = false
@@ -34,11 +37,16 @@ struct SettingsSheet: View {
     @State private var pickedFolder: URL?
     @State private var showDisable = false
     @ObservedObject private var cloud = CloudBackup.shared
+    @ObservedObject private var reminders = NotificationScheduler.shared
     private enum PasswordAction: String, Identifiable { case export, restore, cloud; var id: String { rawValue } }
     @State private var showImporter = false
     @State private var document = BackupDocument()
     @State private var toast: String?
     @State private var confirmImport = false
+    @State private var confirmLocalRecovery = false
+    @State private var localRecoverySummary = ""
+    @State private var importSummary = ""
+    @State private var operationGeneration = UUID()
     @State private var pendingData: Data?
     @AppStorage("atlas.requireUnlock") private var requireUnlock = false
     @AppStorage("atlas.mask") private var maskOn = false
@@ -62,6 +70,7 @@ struct SettingsSheet: View {
                                     guard !store.storageBlocked else { flashToast($toast, "原账本不可读取，请先恢复"); return }
                                     passwordSheet = .export
                                 }
+                                .accessibilityIdentifier("atlas.backup.export")
                                 SheetDivider()
                                 ValueRow(title: cloud.enabled ? "更换自动备份位置" : "开启自动备份", tint: AtlasColor.tint) {
                                     pickingFolder = true
@@ -70,9 +79,13 @@ struct SettingsSheet: View {
                                 if cloud.enabled {
                                     SheetDivider()
                                     ValueRow(title: "立即备份", value: cloud.busy ? "处理中" : "", tint: AtlasColor.tint) {
-                                        if let data = store.exportData(), !store.isEmpty { cloud.schedule(data, immediate: true) }
-                                        else { flashToast($toast, "暂无可备份的有效数据") }
+                                        Task {
+                                            guard let permit = await authorize("立即备份 Atlas 账本"), authorization.isValid(permit) else { return }
+                                            if let data = store.exportData() { cloud.schedule(data, immediate: true) }
+                                            else { flashToast($toast, "原账本暂不可读取，请先恢复") }
+                                        }
                                     }
+                                    .disabled(cloud.busy || authorization.busy)
                                     SheetDivider()
                                     ValueRow(title: "关闭自动备份", tint: AtlasColor.danger) { showDisable = true }
                                 }
@@ -81,10 +94,19 @@ struct SettingsSheet: View {
                                     pickingFolder = false
                                     showImporter = true
                                 }
+                                .accessibilityIdentifier("atlas.backup.import")
+                                if store.hasRecovery {
+                                    SheetDivider()
+                                    ValueRow(title: "恢复上次本机版本", tint: AtlasColor.tint) {
+                                        do { localRecoverySummary = try store.recoverySummary(); confirmLocalRecovery = true }
+                                        catch { flashToast($toast, "本机恢复版本暂不可读取：" + error.localizedDescription) }
+                                    }
+                                        .accessibilityIdentifier("atlas.backup.local-recovery")
+                                }
                                 SheetDivider()
                                 ValueRow(title: "导出 CSV（明文，不含密码）", tint: AtlasColor.tint) {
                                     Task {
-                                        guard await Biometrics.authenticate("导出个人资料") else { return }
+                                        guard let permit = await authorize("导出个人资料"), authorization.isValid(permit) else { return }
                                         if let data = store.csvData(), !store.storageBlocked {
                                             document = BackupDocument(data: data)
                                             exportCSV = true
@@ -97,6 +119,8 @@ struct SettingsSheet: View {
                                 .font(.caption).foregroundStyle(AtlasColor.secondary).frame(maxWidth: .infinity, alignment: .leading)
                             Text("选 iCloud Drive 中的文件夹即可跨设备恢复。备份以密码加密，每次写入独立文件，不会覆盖另一台设备的数据。它不是实时双向同步。")
                                 .font(.caption).foregroundStyle(AtlasColor.tertiary)
+                            Text("自动备份会合并更改；切到后台时会尽力完成。旧备份不会自动删除，可在“文件”中管理。本机恢复版本仅用于误导入回退，换设备请用加密备份。")
+                                .font(.caption).foregroundStyle(AtlasColor.tertiary)
                         }
                         .staggerIn(1)
 
@@ -105,7 +129,7 @@ struct SettingsSheet: View {
                             SheetGroup {
                                 ToggleRow(title: "启动时要求身份验证", isOn: Binding(get: { requireUnlock }, set: { value in
                                     Task {
-                                        guard await Biometrics.authenticate(value ? "开启 Atlas 应用锁" : "关闭 Atlas 应用锁") else { return }
+                                        guard let permit = await authorize(value ? "开启 Atlas 应用锁" : "关闭 Atlas 应用锁"), authorization.isValid(permit) else { return }
                                         requireUnlock = value
                                     }
                                 }))
@@ -113,7 +137,7 @@ struct SettingsSheet: View {
                                 ToggleRow(title: "打码显示", isOn: $maskOn)
                             }
                             Text("打码只影响显示：邮箱变 a•••@g•••，号码只留后四位，数据本身不变。")
-                                .font(.system(size: 11.5))
+                                .font(.caption)
                                 .foregroundStyle(AtlasColor.tertiary)
                                 .padding(.horizontal, 4)
                         }
@@ -137,11 +161,27 @@ struct SettingsSheet: View {
                                 }
                             }
                             Text("照片只存在本机；铺满时会自动压暗，保证文字看得清。")
-                                .font(.system(size: 11.5))
+                                .font(.caption)
                                 .foregroundStyle(AtlasColor.tertiary)
                                 .padding(.horizontal, 4)
                         }
                         .staggerIn(2)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            SheetHeader(title: "到期提醒")
+                            SheetGroup {
+                                ValueRow(title: reminders.authorized ? "更新到期提醒" : "开启到期提醒", tint: AtlasColor.tint) {
+                                    NotificationScheduler.sync(entities: store.assets, requestPermission: true)
+                                }
+                                SheetDivider()
+                                ValueRow(title: "打开系统通知设置", tint: AtlasColor.tint) {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                                }
+                            }
+                            Text(reminders.status).font(.caption).foregroundStyle(AtlasColor.secondary)
+                            Text("仅提醒已启用到期日的在用资产，锁屏不显示资产名称。实际送达由系统管理。")
+                                .font(.caption).foregroundStyle(AtlasColor.tertiary)
+                        }
 
                         VStack(alignment: .leading, spacing: 8) {
                             SheetHeader(title: "关于")
@@ -158,7 +198,7 @@ struct SettingsSheet: View {
                         .staggerIn(2)
 
                         Text("本机账本已加密；换机或重装前，请确认已保存可移植备份，并牢记备份密码。")
-                            .font(.system(size: 12.5))
+                            .font(.caption)
                             .foregroundStyle(AtlasColor.tertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 4)
@@ -173,7 +213,7 @@ struct SettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    SheetDoneButton(title: "完成") { dismiss() }
+                    SheetDoneButton(title: "完成") { dismiss() }.disabled(processing || authorization.busy)
                 }
             }
             .overlay { ToastBanner(text: toast) }
@@ -208,33 +248,39 @@ struct SettingsSheet: View {
                 switch result {
                 case .success(let url):
                     if pickingFolder { pickedFolder = url; passwordSheet = .cloud; return }
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > PortableBackup.maxBytes { flashToast($toast, "备份文件过大"); return }
-                    if let data = try? Data(contentsOf: url), data.count <= PortableBackup.maxBytes {
-                        pendingData = data
-                        if PortableBackup.isEncrypted(data) { passwordSheet = .restore }
-                        else { validateImport(data) }
-                    } else {
-                        flashToast($toast, "文件读不出来")
-                    }
+                    readBackup(url)
                 case .failure:
                     flashToast($toast, "选择文件失败")
                 }
             }
-            .confirmationDialog("导入会覆盖当前数据", isPresented: $confirmImport, titleVisibility: .visible) {
-                Button("覆盖导入", role: .destructive) {
-                    if let data = pendingData, store.importData(data) {
-                        flashToast($toast, "已导入")
-                    } else {
-                        flashToast($toast, "恢复失败，原数据保留")
+            .confirmationDialog("恢复这份备份？", isPresented: $confirmImport, titleVisibility: .visible) {
+                Button("替换并恢复", role: .destructive) {
+                    Task {
+                        guard let permit = await authorize("恢复备份并替换 Atlas 账本"), authorization.isValid(permit) else { pendingData = nil; return }
+                        if let data = pendingData, store.importData(data) { flashToast($toast, "已恢复备份") }
+                        else { flashToast($toast, "恢复失败，原数据保留") }
+                        pendingData = nil
                     }
-                    pendingData = nil
                 }
                 Button("取消", role: .cancel) { pendingData = nil }
-            } message: { Text("仅在验证备份后才恢复。现有文件保留恢复副本。") }
+            } message: { Text(importSummary + "\n当前账本会被替换，并保留为可恢复的本机版本。") }
+            .confirmationDialog("恢复上次本机版本？", isPresented: $confirmLocalRecovery, titleVisibility: .visible) {
+                Button("恢复本机版本", role: .destructive) {
+                    Task {
+                        guard let permit = await authorize("恢复 Atlas 上次本机版本"), authorization.isValid(permit) else { return }
+                        flashToast($toast, store.restorePreviousVersion() ? "已恢复本机版本" : "恢复失败，原数据保留")
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: { Text(localRecoverySummary + "\n这会恢复上次导入前的账本；当前版本也会保留为本机恢复版本。此副本需要原本机密钥，不能用来换设备。") }
             .confirmationDialog("关闭自动备份？", isPresented: $showDisable) {
-                Button("关闭", role: .destructive) { cloud.disable() }
+                Button("关闭", role: .destructive) {
+                    Task {
+                        guard let permit = await authorize("关闭 Atlas 自动备份"), authorization.isValid(permit) else { return }
+                        do { try cloud.disable(); flashToast($toast, "自动备份已关闭") }
+                        catch { flashToast($toast, error.localizedDescription) }
+                    }
+                }
                 Button("取消", role: .cancel) {}
             } message: { Text("已保存的备份文件不会删除。") }
             .sheet(item: $passwordSheet, onDismiss: {
@@ -253,15 +299,24 @@ struct SettingsSheet: View {
                     })
             }
             .overlay {
-                if processing {
+                if processing || authorization.busy {
                     ZStack {
                         Color.black.opacity(0.65).ignoresSafeArea()
-                        ProgressView("正在处理加密备份…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                        ProgressView(authorization.busy ? "等待身份验证…" : "正在处理备份…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
                     }
                 }
             }
         }
-        .interactiveDismissDisabled(processing)
+        .interactiveDismissDisabled(processing || authorization.busy)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { cancelSensitiveWork() }
+        }
+        .onDisappear {
+            // Discard asynchronous permits if this settings presentation is removed.
+            // Keep modal input state; presenting Files or a password sheet must not erase it.
+            authorization.invalidate()
+            operationGeneration = UUID()
+        }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
@@ -270,7 +325,11 @@ struct SettingsSheet: View {
 
     private func validateImport(_ data: Data) {
         do {
-            _ = try Store.decodeArchive(data)
+            let archive = try Store.decodeArchive(data)
+            importSummary = "备份内有 \(archive.identities.count) 个联系方式、\(archive.platforms.count) 个平台、\(archive.accounts.count) 个账户、\(archive.assets.count) 条资产或随手记。"
+            if !archive.migrationWarnings.isEmpty {
+                importSummary += "\n" + archive.migrationWarnings.joined(separator: "\n")
+            }
             pendingData = data
             confirmImport = true
         } catch {
@@ -280,41 +339,87 @@ struct SettingsSheet: View {
     }
 
     private func handlePassword(_ pass: String, action: PasswordAction) {
-        if action == .cloud {
-            guard let folder = pickedFolder else {
-                pickingFolder = true
-                showImporter = true
-                return
-            }
-            pickedFolder = nil
-            do {
-                try cloud.configure(folder: folder, password: pass)
-                if let data = store.exportData(), !store.isEmpty { cloud.schedule(data, immediate: true) }
-            } catch { flashToast($toast, error.localizedDescription) }
-            return
-        }
-        guard let data = action == .export ? store.exportData() : pendingData else {
-            flashToast($toast, "没有可用的账本数据")
-            return
-        }
+        let operation = operationGeneration
         processing = true
         Task {
-            defer { processing = false }
+            defer { if operation == operationGeneration { processing = false } }
             do {
+                try PortableBackup.validatePassword(pass, creating: action != .restore)
+                var permit: SensitiveActionAuthorizer.Permit?
+                if action != .restore {
+                    permit = await authorize(action == .cloud ? "设置 Atlas 自动备份位置和密码" : "导出 Atlas 完整加密备份")
+                    guard let permit, authorization.isValid(permit), operation == operationGeneration else { return }
+                }
+                if action == .cloud {
+                    guard let folder = pickedFolder else { throw VaultError.invalidArchive("请重新选择备份文件夹。") }
+                    pickedFolder = nil
+                    try cloud.configure(folder: folder, password: pass)
+                    if let data = store.exportData() { cloud.schedule(data, immediate: true) }
+                    else { flashToast($toast, "自动备份已设置；请先恢复可读取的账本。") }
+                    return
+                }
+                guard let data = action == .export ? store.exportData() : pendingData else {
+                    throw VaultError.invalidArchive("没有可用的账本数据。")
+                }
                 let output = try await Task.detached(priority: .userInitiated) {
                     if action == .export { return try PortableBackup.seal(data, password: pass) }
                     return try PortableBackup.open(data, password: pass)
                 }.value
+                guard operation == operationGeneration, scenePhase != .background else { return }
                 if action == .export {
+                    guard let permit, authorization.isValid(permit) else { return }
                     document = BackupDocument(data: output)
                     exportCSV = false
                     showExporter = true
                 } else { validateImport(output) }
             } catch {
+                guard operation == operationGeneration, scenePhase != .background else { return }
                 flashToast($toast, error.localizedDescription)
                 if action == .restore { passwordSheet = .restore }
             }
         }
+    }
+
+    private func authorize(_ reason: String) async -> SensitiveActionAuthorizer.Permit? {
+        let permit = await authorization.authorize(reason)
+        if permit == nil, scenePhase != .background {
+            flashToast($toast, authorization.failureMessage ?? "操作未执行，请重试。")
+        }
+        return permit
+    }
+
+    private func readBackup(_ url: URL) {
+        operationGeneration = UUID()
+        let operation = operationGeneration
+        processing = true
+        Task {
+            defer { if operation == operationGeneration { processing = false } }
+            do {
+                let data = try await Task.detached(priority: .userInitiated) { try BackupFileReader.read(url) }.value
+                guard operation == operationGeneration, scenePhase != .background else { return }
+                pendingData = data
+                if PortableBackup.isEncrypted(data) { passwordSheet = .restore }
+                else { validateImport(data) }
+            } catch {
+                guard operation == operationGeneration, scenePhase != .background else { return }
+                flashToast($toast, "读取备份失败：" + error.localizedDescription)
+            }
+        }
+    }
+
+    private func cancelSensitiveWork() {
+        authorization.invalidate()
+        operationGeneration = UUID()
+        pendingPassword = nil
+        pendingData = nil
+        pickedFolder = nil
+        passwordSheet = nil
+        confirmImport = false
+        confirmLocalRecovery = false
+        showExporter = false
+        showImporter = false
+        document = BackupDocument()
+        processing = false
     }
 
     private var backupHeader: some View {
@@ -326,7 +431,7 @@ struct SettingsSheet: View {
                 .background(AtlasColor.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
             Text(backupLine)
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(AtlasColor.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -348,10 +453,10 @@ struct SettingsSheet: View {
     }
 
     private var backupLine: String {
+        if store.storageBlocked { return "本机账本暂不可读取，请从备份恢复" }
+        if cloud.enabled && (cloud.busy || cloud.nextAttempt != nil) { return "自动备份处理中" }
         guard let last = [store.lastBackup, cloud.lastSuccess].compactMap({ $0 }).max() else { return "还没有备份过" }
-        let days = Calendar.current.dateComponents([.day], from: last, to: Date()).day ?? 0
-        if days <= 0 { return "今天已备份" }
-        return "上次备份：\(days) 天前"
+        return "最近备份记录：" + last.formatted(date: .abbreviated, time: .shortened)
     }
 
     private static func stamp() -> String {
@@ -379,9 +484,20 @@ private struct BackupPasswordSheet: View {
             Form {
                 Section {
                     SecureField("备份密码", text: $password).textContentType(confirm ? .newPassword : .password)
-                    if confirm { SecureField("确认密码", text: $again).textContentType(.newPassword) }
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("atlas.backup.password")
+                    if confirm {
+                        SecureField("确认密码", text: $again).textContentType(.newPassword)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityIdentifier("atlas.backup.confirm-password")
+                    }
                 } footer: {
-                    Text(confirm ? "至少 10 个字符。请牢记此密码，换机后需要它恢复数据；Atlas 无法找回忘记的密码。" : "输入创建此备份时使用的密码。")
+                    Text(confirm ? "至少 10 个字符，最多 1024 字节。请牢记此密码，换机后需要它恢复数据；Atlas 无法找回忘记的密码。" : "输入创建此备份时使用的密码。")
+                    if !password.isEmpty, let issue = PortableBackup.passwordIssue(password, creating: confirm) {
+                        Text(issue).foregroundStyle(.red)
+                    } else if confirm && !again.isEmpty && password != again {
+                        Text("两次输入的密码还不一致。").foregroundStyle(.red)
+                    }
                 }
             }
             .navigationTitle(title)
@@ -390,7 +506,8 @@ private struct BackupPasswordSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("继续") { let value = password; password = ""; again = ""; action(value) }
-                        .disabled(confirm ? password.count < 10 || password != again : password.isEmpty)
+                        .disabled(PortableBackup.passwordIssue(password, creating: confirm) != nil || (confirm && password != again))
+                        .accessibilityIdentifier("atlas.backup.password-continue")
                 }
             }
         }.presentationDetents([.medium, .large])

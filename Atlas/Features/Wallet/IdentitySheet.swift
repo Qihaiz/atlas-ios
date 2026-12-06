@@ -43,7 +43,7 @@ struct IdentitySheet: View {
                                 value: Mask.of(current.value),
                                 copied: $copied
                             ) {
-                                UIPasteboard.general.string = current.value
+                                SecureClipboard.copy(current.value)
                                 copied = true
                                 flashToast($toastText, "已复制")
                                 Task {
@@ -77,16 +77,16 @@ struct IdentitySheet: View {
                                                     .font(AtlasFont.cell)
                                                     .foregroundStyle(AtlasColor.label)
                                                 Text(Mask.of(account.username.isEmpty ? account.loginMethod.title : account.username))
-                                                    .font(.system(size: 12.5))
+                                                    .font(.caption)
                                                     .foregroundStyle(AtlasColor.secondary)
                                                     .lineLimit(1)
                                             }
                                             Spacer(minLength: 8)
                                             Image(systemName: account.loginMethod.symbol)
-                                                .font(.system(size: 11, weight: .semibold))
+                                                .font(.caption2.weight(.semibold))
                                                 .foregroundStyle(AtlasColor.tertiary)
                                             Image(systemName: "chevron.right")
-                                                .font(.system(size: 11, weight: .semibold))
+                                                .font(.caption2.weight(.semibold))
                                                 .foregroundStyle(AtlasColor.tertiary)
                                         }
                                         .padding(.horizontal, 16)
@@ -99,6 +99,8 @@ struct IdentitySheet: View {
                         }
                         .staggerIn(2)
 
+                        RecordNotes(text: current.note)
+
                         SheetGroup {
                             ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
                             SheetDivider()
@@ -107,7 +109,7 @@ struct IdentitySheet: View {
                         .staggerIn(3)
 
                         Text("删除后，它绑定的账户不会被删除，只是少了这条绑定。")
-                            .font(.system(size: 12.5))
+                            .font(.caption)
                             .foregroundStyle(AtlasColor.tertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 4)
@@ -127,7 +129,7 @@ struct IdentitySheet: View {
             }
             .overlay { ToastBanner(text: toastText) }
             .sheet(isPresented: $showEdit) {
-                IdentityEditSheet(identity: current)
+                IdentityEditSheet(identity: current) { showEdit = false }
             }
             .sheet(item: $selectedAccount) { ref in
                 AccountDetailSheet(accountID: ref.id)
@@ -146,6 +148,7 @@ struct IdentitySheet: View {
             }
         }
         .storageFailureAlert()
+        .undoFeedback()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)

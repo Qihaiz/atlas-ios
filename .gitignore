@@ -14,3 +14,17 @@ DerivedData/
 
 # Logs
 build.log
+
+# Local verification evidence and Python caches
+/test-build/
+/verification/
+__pycache__/
+*.pyc
+
+# Signing secrets and user vaults must never be committed
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.vault
+*.key

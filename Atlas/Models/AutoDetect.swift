@@ -132,12 +132,8 @@ enum AutoDetect {
     }
 
     static func loginDefault(platformName: String) -> LoginMethod {
-        let name = platformName.lowercased()
-        if name.contains("google") || name.contains("youtube") || name.contains("gmail") {
-            return .google
-        }
-        if name.contains("apple") || name.contains("icloud") { return .apple }
-        if name.contains("微信") || name.contains("wechat") { return .wechat }
+        // A service's name does not establish how this particular account signs in.
+        // In particular, a Google account can have its own password.
         return .password
     }
 

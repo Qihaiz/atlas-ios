@@ -109,46 +109,63 @@ extension Store {
 
     // MARK: - v1 → v2 迁移
 
-    static func migrate(_ archive: Archive) -> Archive {
+    static func migrate(_ archive: Archive) throws -> Archive {
         var result = archive
-        result.version = 2
+        result.version = ArchivePolicy.version
 
         var byName: [String: Platform] = [:]
         for platform in result.platforms {
-            byName[platform.name.lowercased()] = platform
+            byName[platform.domain.isEmpty ? "name:" + platform.name.lowercased() : "domain:" + InputFormat.domain(platform.domain)] = platform
         }
 
         var newAccounts = result.accounts
 
         for identity in result.identities {
             for app in identity.linked {
-                let key = app.name.lowercased()
+                let key = app.domain.isEmpty ? "name:" + app.name.lowercased() : "domain:" + InputFormat.domain(app.domain)
                 var platform = byName[key]
                 if platform == nil {
                     let created = Platform(
+                        id: LegacyArchiveImporter.stableID(namespace: "native-v1-platform", source: key),
                         name: app.name,
                         domain: app.domain,
                         category: app.category,
-                        hex: app.hex
+                        hex: app.hex,
+                        createdAt: app.createdAt
                     )
                     result.platforms.append(created)
                     byName[key] = created
                     platform = created
                 }
                 guard let platform else { continue }
+                var preservedNote = app.note
+                var metadata: [String] = []
+                if app.name != platform.name { metadata.append("旧平台名称：" + app.name) }
+                if app.domain != platform.domain { metadata.append("旧平台域名：" + app.domain) }
+                if app.category != platform.category { metadata.append("旧平台分类：" + app.category) }
+                if app.hex != platform.hex { metadata.append(String(format: "旧平台颜色：#%06X", app.hex)) }
+                if !metadata.isEmpty { preservedNote += (preservedNote.isEmpty ? "" : "\n") + metadata.joined(separator: "\n") }
 
-                if let index = newAccounts.firstIndex(where: {
-                    !app.handle.isEmpty && $0.platformID == platform.id && $0.username == app.handle
-                }) {
+                // Only the same original ID is evidence for the same account.
+                if let index = newAccounts.firstIndex(where: { $0.id == app.id }) {
+                    guard newAccounts[index].platformID == platform.id,
+                          newAccounts[index].username == app.handle,
+                          newAccounts[index].note == preservedNote,
+                          newAccounts[index].createdAt == app.createdAt else {
+                        throw VaultError.invalidArchive("旧版账户存在冲突标识，原文件未修改")
+                    }
                     if !newAccounts[index].identityIDs.contains(identity.id) {
                         newAccounts[index].identityIDs.append(identity.id)
                     }
                 } else {
                     newAccounts.append(
                         Account(
+                            id: app.id,
                             platformID: platform.id,
                             username: app.handle,
-                            identityIDs: [identity.id]
+                            identityIDs: [identity.id],
+                            note: preservedNote,
+                            createdAt: app.createdAt
                         )
                     )
                 }
@@ -159,6 +176,7 @@ extension Store {
         for index in result.identities.indices {
             result.identities[index].linked = []
         }
+        result.migrationWarnings.append("已迁移旧版记录，保留原备注、时间和独立账户；请确认关联。")
         return result
     }
 }
