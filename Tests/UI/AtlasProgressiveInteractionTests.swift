@@ -90,6 +90,37 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
         waitForEditorToClose(app)
     }
 
+    @MainActor private func cancelDuplicatePrompt(_ app: XCUIApplication) {
+        let popover = app.popovers.firstMatch
+        let keep = app.buttons["atlas.account.duplicate.keep"].firstMatch
+        XCTAssertTrue(popover.waitForExistence(timeout: 8))
+        XCTAssertTrue(keep.waitForExistence(timeout: 8))
+        let dismissRegion = app.otherElements["PopoverDismissRegion"].firstMatch
+        XCTAssertTrue(dismissRegion.waitForExistence(timeout: 8))
+        XCTAssertTrue(dismissRegion.isHittable)
+
+        // iOS presents this confirmation as a popover and omits its cancel-role button.
+        // Use the native dismissal region, at a visible point outside the actual popover.
+        let visibleRegion = dismissRegion.frame.intersection(app.frame)
+        let candidates = [
+            CGPoint(x: visibleRegion.minX + visibleRegion.width * 0.1, y: visibleRegion.midY),
+            CGPoint(x: visibleRegion.maxX - visibleRegion.width * 0.1, y: visibleRegion.midY),
+            CGPoint(x: visibleRegion.midX, y: visibleRegion.maxY - visibleRegion.height * 0.1)
+        ]
+        guard let point = candidates.first(where: {
+            visibleRegion.contains($0) && !popover.frame.insetBy(dx: -8, dy: -8).contains($0)
+        }) else {
+            XCTFail("The duplicate confirmation has no visible native dismissal point.")
+            return
+        }
+        dismissRegion.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.x - dismissRegion.frame.minX, dy: point.y - dismissRegion.frame.minY)).tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: popover)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed)
+        XCTAssertFalse(keep.exists)
+        XCTAssertTrue(app.buttons["atlas.editor.save"].firstMatch.exists)
+    }
+
     @MainActor private func closeTypePicker(_ app: XCUIApplication) {
         tap(app.buttons["atlas.add.cancel"].firstMatch, in: app)
         XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 10))
@@ -101,7 +132,7 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
     }
 
     @MainActor private func search(_ text: String, in app: XCUIApplication) {
-        tap(app.tabBars.buttons["搜索"].firstMatch, in: app)
+        app.atlasSelectTab("搜索")
         fill("atlas.search.field", text + "\n", in: app, towardsTop: true)
     }
 
@@ -203,7 +234,7 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
         begin("account", in: app); fillAccount(); save(app)
         begin("account", in: app); fillAccount()
         tap(app.buttons["atlas.editor.save"].firstMatch, in: app)
-        tap(app.buttons["atlas.account.duplicate.cancel"].firstMatch, in: app)
+        cancelDuplicatePrompt(app)
         XCTAssertEqual(app.textFields["atlas.account.username"].firstMatch.value as? String, "same-user")
         discardEditor(app); closeTypePicker(app)
         search("Duplicate Service", in: app)
@@ -295,7 +326,11 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
         fill("atlas.account.platformName", "Privacy Service", in: app)
         fill("atlas.account.username", username, in: app)
         tap(app.buttons["atlas.editor.more"].firstMatch, in: app, scroll: true)
-        tap(app.switches.matching(NSPredicate(format: "label CONTAINS %@", email)).firstMatch, in: app, scroll: true)
+        let identityLink = app.switches["关联 Example 邮箱"].firstMatch
+        reach(identityLink, in: app)
+        XCTAssertEqual(identityLink.value as? String, "0")
+        tap(identityLink, in: app)
+        XCTAssertEqual(identityLink.value as? String, "1")
         save(app)
         search("privacy", in: app)
         reach(results("identity", in: app).firstMatch, in: app)
@@ -311,7 +346,7 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", secret)).firstMatch.exists)
         }
         snapshot("atlas-masked-search", app: app)
-        tap(app.tabBars.buttons["关系"].firstMatch, in: app)
+        app.atlasSelectTab("关系")
         XCTAssertTrue(app.buttons["atlas.graph.choose"].firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["账户，p••••••"].firstMatch.waitForExistence(timeout: 8))
         for secret in [email, username] {
@@ -340,7 +375,15 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(position.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(position.frame.maxX, app.frame.maxX)
         snapshot("atlas-sixty-contact-wallet", app: app)
+        let cardFrame = card.frame
+        XCTAssertGreaterThan(cardFrame.width, 0)
+        XCTAssertGreaterThan(cardFrame.height, 0)
+        XCTAssertGreaterThanOrEqual(cardFrame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(cardFrame.maxX, app.frame.maxX)
+        XCTAssertGreaterThanOrEqual(cardFrame.minY, app.frame.minY)
+        XCTAssertLessThanOrEqual(cardFrame.maxY, app.frame.maxY)
         tap(card, in: app)
+        XCTAssertTrue(app.navigationBars["Seed Contact 060"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["seed060@example.com"].firstMatch.waitForExistence(timeout: 8))
         closeDetail(app)
         relaunch(app)

@@ -197,7 +197,8 @@ final class AtlasDataTests: XCTestCase {
         let key = SymmetricKey(size: .bits256)
         let storage = VaultStorage(directory: directory, debugKey: key)
         let platform = Platform(name: "Version two platform")
-        let account = Account(platformID: platform.id, username: "retained", secret: "synthetic-secret")
+        let secret = "atlas-secret-only-42d159c2-b273-485c-ae1c-9870d1c72e6a"
+        let account = Account(platformID: platform.id, username: "retained", secret: secret)
         var archive = Store.Archive(); archive.platforms = [platform]; archive.accounts = [account]
         var root = try object(archive); root["version"] = 2
         let original = try json(root)
@@ -215,6 +216,26 @@ final class AtlasDataTests: XCTestCase {
         XCTAssertFalse(reopened.storageBlocked)
         XCTAssertEqual(reopened.accounts, [account])
         XCTAssertEqual(try Data(contentsOf: storage.vaultURL), committed)
+        for ledger in [store, reopened] {
+            let results = ledger.search(secret)
+            XCTAssertTrue(results.identities.isEmpty)
+            XCTAssertTrue(results.platforms.isEmpty)
+            XCTAssertTrue(results.accounts.isEmpty)
+            XCTAssertTrue(results.assets.isEmpty)
+            let csv = try XCTUnwrap(ledger.csvData())
+            let text = try XCTUnwrap(String(data: csv, encoding: .utf8))
+            XCTAssertTrue(text.contains(account.username), "CSV must still include the account record.")
+            XCTAssertFalse(text.contains(secret), "Saved passwords must never be included in CSV.")
+        }
+        let backup = try XCTUnwrap(reopened.exportData())
+        let password = "synthetic-portable-backup-password"
+        let sealed = try PortableBackup.seal(backup, password: password)
+        XCTAssertTrue(PortableBackup.isEncrypted(sealed))
+        XCTAssertNil(sealed.range(of: Data(secret.utf8)))
+        let restored = try Store.decodeArchive(PortableBackup.open(sealed, password: password))
+        XCTAssertEqual(restored.platforms, [platform])
+        XCTAssertEqual(restored.accounts, [account], "The encrypted backup must retain the complete credential.")
+        XCTAssertEqual(restored.accounts.first?.secret, secret)
     }
 
     @MainActor func testWebShortIDsAndDivergentPlatformMetadataMigrateStablyWithoutAccountMerge() throws {
@@ -276,9 +297,16 @@ final class AtlasDataTests: XCTestCase {
         let storage = VaultStorage(directory: directory, debugKey: SymmetricKey(size: .bits256))
         let store = try seededStore(storage)
         let before = try Data(contentsOf: storage.vaultURL)
+        let original = try Store.decodeArchive(XCTUnwrap(storage.read()?.data))
         var huge = Entity(kind: .note); huge.name = "Too large"; huge.note = String(repeating: "x", count: ArchivePolicy.maxBytes + 1)
         XCTAssertFalse(store.saveAsset(huge))
         XCTAssertNil(store.asset(huge.id))
+        XCTAssertEqual(try Data(contentsOf: storage.vaultURL), before)
+        let exported = try Store.decodeArchive(XCTUnwrap(store.exportData(), "A rejected oversized edit must not prevent exporting the original ledger."))
+        XCTAssertEqual(exported.identities, original.identities)
+        XCTAssertEqual(exported.platforms, original.platforms)
+        XCTAssertEqual(exported.accounts, original.accounts)
+        XCTAssertEqual(exported.assets, original.assets)
         XCTAssertEqual(try Data(contentsOf: storage.vaultURL), before)
         let reopened = Store(storage: storage, automaticBackups: false)
         XCTAssertFalse(reopened.storageBlocked)

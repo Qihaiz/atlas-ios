@@ -439,7 +439,7 @@ final class Store: ObservableObject {
 
     @discardableResult
     func deleteIdentity(_ identity: Identity) -> Bool {
-        mutate(undo: "已删除身份") {
+        mutate(undo: "已删除联系方式") {
             identities.removeAll { $0.id == identity.id }
             for i in accounts.indices { accounts[i].identityIDs.removeAll { $0 == identity.id } }
         }

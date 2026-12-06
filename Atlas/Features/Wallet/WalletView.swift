@@ -36,12 +36,16 @@ struct WalletView: View {
                                 width: cardWidth,
                                 focused: currentID == identity.id
                             )
+                            .contentShape(.interaction, RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("\(identity.kind.title)，\(identity.label)，\(Mask.of(identity.value))")
                         .accessibilityHint("打开详情")
                         .accessibilityValue(currentID == identity.id ? "当前卡片" : "")
                         .accessibilityIdentifier("atlas.wallet.identity." + identity.id.uuidString)
+                        .accessibilityAction { onSelect(identity) }
                         .containerRelativeFrame(.horizontal)
                         .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
                             let d = reduceMotion ? 0 : phase.value

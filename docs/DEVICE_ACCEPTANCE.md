@@ -4,13 +4,13 @@
 
 ## 1. 确定待测安装包
 
-从本轮独立分支 Actions 的 `Atlas-unsigned-ipa-<完整提交SHA>` 下载 IPA 与 `Atlas-manifest.json`，核对二者的 SHA256。自行签名后，在 macOS 对**最终签名 IPA**执行：
+从本轮独立分支 Actions 的 `Atlas-unsigned-ipa-<完整提交SHA>` 下载 IPA 与 `Atlas-manifest.json`。计算下载的**未签名 IPA** 的 SHA256，与 manifest 的 `ipa_sha256` 字段比较；重签会改变包内容，应另外记录最终签名 IPA 的摘要，不能要求它等于原未签名包。自行签名后，在 macOS 对**最终签名 IPA**执行：
 
 ```sh
 python3 tools/verification/check_signing.py /absolute/path/Atlas-signed.ipa
 ```
 
-工具只读本地包，不上传证书、描述文件或账本。无需提供私钥或 p12 密码。可在本机添加 `--device-udid` 验证 Development/Ad Hoc 设备许可，不要把设备标识提交到仓库。工具返回 0 仅表示已检查的元数据匹配；返回 2 表示缺材料或需人工复核，均不能代替实际安装和系统调用。
+工具只读本地包，不上传证书、描述文件或账本。无需提供私钥或 p12 密码。可在本机添加 `--device-udid` 验证 Development/Ad Hoc 设备许可，不要把设备标识提交到仓库。工具返回 0 仅表示已检查的元数据匹配；返回 2 表示缺材料或需人工复核，均不能代替实际安装和系统调用。它不向 Apple 或 iCloud 远端查询，不能证明证书商家的私钥独占、签名者没有另改业务代码或云端已经上传。
 
 |项目|必须核对的结果|本次记录|
 |---|---|---|

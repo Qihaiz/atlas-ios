@@ -88,7 +88,7 @@ struct ThreadsView: View {
                 .font(AtlasFont.display)
                 .tracking(-0.7)
                 .foregroundStyle(AtlasColor.label)
-            Text("\(store.identities.count) 身份 · \(store.accounts.count) 账户 · \(store.platforms.count) 平台 · \(store.assets.count) 资产")
+            Text("\(store.identities.count) 联系方式 · \(store.accounts.count) 账户 · \(store.platforms.count) 平台 · \(store.assets.count) 资产")
                 .font(.system(size: 13))
                 .foregroundStyle(AtlasColor.secondary)
         }
@@ -152,7 +152,7 @@ struct ThreadsView: View {
 
     private var hint: String {
         switch mode {
-        case 0: return "点一个节点只看它连着的；再点一次打开详情。"
+        case 0: return "点一条记录查看关联，再点一次打开详情。"
         case 1: return "选择一条记录查看直接关联；再次点中间的记录打开详情。"
         default: return "关联较多的邮箱和手机号值得定期检查，确认仍然可以正常使用。"
         }
@@ -704,7 +704,7 @@ struct ThreadsView: View {
             }
         case .account(let account):
             for identity in store.identities(ofAccount: account) {
-                result.append((.identity(identity), "绑定"))
+                result.append((.identity(identity), "关联"))
             }
             if let platform = store.platform(account.platformID) {
                 result.append((.platform(platform), "平台"))
@@ -761,7 +761,7 @@ struct ThreadsView: View {
             .padding(.horizontal, AtlasSpace.gutter)
             HStack(spacing: 10) {
                 statCard("资产", "\(health.assetCount)", Color(hex: 0xBF5AF2))
-                statCard("身份", "\(health.identityCount)", AtlasColor.tint)
+                statCard("联系方式", "\(health.identityCount)", AtlasColor.tint)
             }
             .padding(.horizontal, AtlasSpace.gutter)
 

@@ -34,6 +34,7 @@ struct IdentityCardView: View {
     var body: some View {
         ZStack {
             identity.skin.gradient
+                .accessibilityHidden(true)
             poster
             sheen
             content
@@ -48,10 +49,13 @@ struct IdentityCardView: View {
             )
             .frame(height: height * 0.20)
             .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
         .overlay {
             RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous))
         .shadow(color: identity.skin.color.opacity(focused ? 0.60 : 0.42),
@@ -83,6 +87,7 @@ struct IdentityCardView: View {
             .drawingGroup()
         }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var sheen: some View {
@@ -102,6 +107,7 @@ struct IdentityCardView: View {
             .offset(x: sheenShift * w, y: -geo.size.height * 0.3)
         }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func runSheen() async {

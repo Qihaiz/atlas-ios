@@ -75,7 +75,7 @@ final class AtlasInteractionTests: XCTestCase {
     }
 
     @MainActor private func search(_ text: String, in app: XCUIApplication) {
-        tap(app.tabBars.buttons["搜索"], in: app)
+        app.atlasSelectTab("搜索")
         let field = app.textFields["atlas.search.field"].firstMatch
         tap(field, in: app)
         field.atlasReplaceText(with: text)
@@ -86,6 +86,18 @@ final class AtlasInteractionTests: XCTestCase {
         // Presented sheets and confirmation dialogs can retain covered or parent AX nodes.
         let candidates = app.buttons.matching(identifier: identifier).allElementsBoundByIndex
         return candidates.last(where: { $0.isHittable }) ?? candidates.last ?? app.buttons[identifier].firstMatch
+    }
+
+    @MainActor private func waitForHittableButton(_ identifier: String, in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            // Re-resolve on each poll: dismissal changes both the number and order of matching buttons.
+            if app.buttons.matching(identifier: identifier).allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable }) {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        } while Date() < deadline
+        return false
     }
 
     @MainActor private func result(_ kind: String, in app: XCUIApplication) -> XCUIElement {
@@ -109,6 +121,15 @@ final class AtlasInteractionTests: XCTestCase {
         if cancel.waitForExistence(timeout: 3) { tap(cancel, in: app) }
     }
 
+    @MainActor private func dismissNodeKeyboard(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 8))
+        tap(app.buttons["收起键盘"].firstMatch, in: app)
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: keyboard)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 8), .completed,
+                       "Dismiss the number pad before scrolling or adding another node.")
+    }
+
     /// Preserves baseline two-email/search coverage and performs a real cancel.
     @MainActor func testCoreTabsAndAddCancel() {
         let app = launch()
@@ -125,7 +146,7 @@ final class AtlasInteractionTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "first@example.com")).firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "second@example.com")).firstMatch.waitForExistence(timeout: 8))
         for title in ["记录", "关系", "卡包", "搜索"] {
-            tap(app.tabBars.buttons[title], in: app)
+            app.atlasSelectTab(title)
             XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 8))
         }
         begin("email", in: app)
@@ -140,7 +161,7 @@ final class AtlasInteractionTests: XCTestCase {
         XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 10))
         snapshot("atlas-empty-home", app: app)
         for title in ["记录", "关系", "搜索", "卡包"] {
-            tap(app.tabBars.buttons[title], in: app)
+            app.atlasSelectTab(title)
             XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 8))
         }
         if let index = app.launchArguments.firstIndex(of: "-atlas.onboarded") {
@@ -281,8 +302,8 @@ final class AtlasInteractionTests: XCTestCase {
         tap(app.buttons["atlas.inlineAsset.confirm"], in: app)
         save(app)
 
-        tap(app.tabBars.buttons["关系"], in: app)
-        XCTAssertTrue(app.staticTexts["0 身份 · 1 账户 · 1 平台 · 1 资产"].waitForExistence(timeout: 8))
+        app.atlasSelectTab("关系")
+        XCTAssertTrue(app.staticTexts["0 联系方式 · 1 账户 · 1 平台 · 1 资产"].waitForExistence(timeout: 8))
         let accountNode = app.buttons["账户，nested-user"]
         let platformNode = app.buttons["平台，Nested Provider"]
         let assetNode = app.buttons["资产，Nested Undo Server"]
@@ -310,12 +331,19 @@ final class AtlasInteractionTests: XCTestCase {
         tap(app.buttons["atlas.asset.accountLink"], in: app, scroll: true)
         tap(topButton("atlas.detail.delete", in: app), in: app, scroll: true)
         tap(topButton("删除", in: app), in: app)
-        let undo = topButton("atlas.undo", in: app)
-        XCTAssertTrue(undo.waitForExistence(timeout: 8))
+        // Deletion first renames the account title, then dismisses its sheet. Wait for the actual
+        // presenting asset to become interactive, without using the disappearing account title.
+        let assetReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: app.navigationBars["Nested Undo Server"])
+        XCTAssertEqual(XCTWaiter.wait(for: [assetReady], timeout: 8), .completed)
+        let linkRemoved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["atlas.asset.accountLink"])
+        XCTAssertEqual(XCTWaiter.wait(for: [linkRemoved], timeout: 8), .completed)
+        XCTAssertTrue(waitForHittableButton("atlas.undo", in: app, timeout: 8), "Deletion must expose a current, tappable undo action.")
         Thread.sleep(forTimeInterval: 6) // Regression: the former root-only banner vanished after 5 seconds.
-        XCTAssertTrue(undo.isHittable)
+        let survivingUndo = topButton("atlas.undo", in: app)
+        XCTAssertTrue(survivingUndo.waitForExistence(timeout: 8))
+        XCTAssertTrue(survivingUndo.isHittable)
         XCTAssertFalse(app.buttons["atlas.asset.accountLink"].exists)
-        tap(undo, in: app)
+        tap(survivingUndo, in: app)
         XCTAssertTrue(app.buttons["atlas.asset.accountLink"].waitForExistence(timeout: 8))
         snapshot("atlas-nested-delete-undo", app: app)
         closeDetail(app)
@@ -332,7 +360,7 @@ final class AtlasInteractionTests: XCTestCase {
         XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
         snapshot("atlas-large-data-search", app: app)
 
-        tap(app.tabBars.buttons["记录"], in: app)
+        app.atlasSelectTab("记录")
         tap(app.buttons["资产"].firstMatch, in: app)
         fill("atlas.records.query", "Seed Asset 060\n", in: app)
         let records = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "atlas.record."))
@@ -398,6 +426,7 @@ final class AtlasInteractionTests: XCTestCase {
             XCTAssertTrue(newPort.identifier.hasPrefix(portPrefix))
             portIdentifiers.append(newPort.identifier)
             fill(newPort.identifier, port, in: app)
+            dismissNodeKeyboard(app)
         }
         XCTAssertEqual(Set(portIdentifiers).count, 3)
         let deleteIdentifiers = portIdentifiers.map { "atlas.node.delete." + String($0.dropFirst(portPrefix.count)) }
@@ -415,6 +444,7 @@ final class AtlasInteractionTests: XCTestCase {
 
         // Editing the surviving last row also verifies its binding still addresses the same UUID.
         fill(portIdentifiers[2], "10033", in: app)
+        dismissNodeKeyboard(app)
         reveal(firstPort, in: app, towardsTop: true)
         XCTAssertEqual(firstPort.value as? String, "10001")
         reveal(app.buttons[deleteIdentifiers[0]], in: app, towardsTop: true)

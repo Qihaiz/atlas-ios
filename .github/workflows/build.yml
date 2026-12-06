@@ -180,7 +180,8 @@ jobs:
           **提交**：${GITHUB_SHA:0:7}
 
           用 Seal / Sideloadly 以 Apple ID 签名后安装（可放进 LiveContainer）。
-          数据只存在本机，换机前记得先导出备份。
+          账本保存在本机。开启自动备份后，密码加密副本会写入你选择的文件夹。
+          换机或重签前请先导出并验证可移植加密备份；具体系统能力仍需最终签名包真机验收。
           EOF
           )
           gh release create "$TAG" "Atlas-${VER}-${GITHUB_RUN_NUMBER}.ipa" \

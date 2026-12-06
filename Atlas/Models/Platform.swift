@@ -173,7 +173,7 @@ enum GraphNode: Identifiable {
 
     var layerName: String {
         switch self {
-        case .identity: return "身份"
+        case .identity: return "联系方式"
         case .account: return "账户"
         case .platform: return "平台"
         case .asset: return "资产"

@@ -87,7 +87,7 @@ flowchart TD
 - **Keychain 与账本加密分工明确。** 本机随机 256 位密钥保存在 Keychain；`Account.secret` 等记录字段位于整份 AES-GCM 加密账本中。应用解密后的数据在当前进程中用于查询。应用锁、打码和窗口遮罩是访问及显示控制，不代表每个字段单独使用 Keychain 加密。
 - **自动备份写入用户授权的文件夹。** 该位置可以是 Files 提供的 iCloud Drive 或其他文件服务。当前实现没有 CloudKit 数据库、证书商家的共享容器、App Group 数据仓库或自建服务端上传路径。项目配置没有将描述文件可能包含的云权限当作已验证能力。
 - **自动备份采用不可变文件快照。** 没有持续下载、记录合并、删除传播或冲突裁决，不是实时双向同步。选择 iCloud Drive 后的上传、下载与跨设备可见性由系统文件服务管理。
-- **系统接受不等于实际完成外部效果。** 备份状态证明文件服务写入回调成功，不证明云端已上传；通知状态证明系统接受安排，不证明通知已经递送。后台备份使用有限的系统后台时间，不能保证 App 被终止后继续运行。
+- **系统接受不等于实际完成外部效果。** 备份状态证明协调文件写入成功，不证明云端已上传；通知状态证明系统接受安排，不证明通知已经递送。后台备份使用有限的系统后台时间，不能保证 App 被终止后继续运行。
 - **快捷指令没有直接读写私密记录。** 它只打开受现有保护机制约束的添加页面，不返回凭据，也不自动创建条目。当前工程没有桌面组件扩展。
 - **签名后的系统行为仍需核验。** 当前工程保持未签名构建配置。Keychain 可访问性、换 Team/证书后的隔离、文件提供商授权、快捷指令注册、Face ID/设备密码和真实通知递送需要与最终签名结果及真机行为分别核对。
 
@@ -278,6 +278,6 @@ flowchart TD
 
 ## 6. 与验证交付的对应关系
 
-本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口是 [AtlasRegressionTests.swift](../Tests/Unit/AtlasRegressionTests.swift)、[AtlasDataTests.swift](../Tests/Unit/AtlasDataTests.swift)、[AtlasRelationshipTests.swift](../Tests/Unit/AtlasRelationshipTests.swift)、[AtlasSecurityTests.swift](../Tests/Unit/AtlasSecurityTests.swift)、[AtlasInteractionTests.swift](../Tests/UI/AtlasInteractionTests.swift) 与 [GitHub Actions 构建流程](../.github/workflows/build.yml)。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。
+本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口包括数据、关系、安全恢复、通知及三组真实 UI 交互测试，具体方法与全部 51 项固定验收的对应关系见 [TEST_MATRIX.md](TEST_MATRIX.md)；实际执行由 [GitHub Actions 构建流程](../.github/workflows/build.yml) 统一检查。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。
 
 证书、描述文件、实际 entitlement、真机 Keychain/设备认证、Files 提供商、通知递送与后台限制的最终验证，不由这些结构图替代。未签名 IPA 的可下载入口和它对应的源码提交应与构建产物一同交付。

@@ -68,8 +68,15 @@ P0=严重可即时数据丢失/安全，P1=高风险或核心验收阻断，P2=�
 |UX-019|P2|独立复审源码确认|PlatformSheets.PlatformEditor.save 每次命中预置即覆盖 hex；平台无颜色编辑入口，与产品规范可后补颜色不符|编辑保留既有颜色，仅新建提供可修改建议；复用现有色板提供颜色选择|导入或自定义颜色的平台仅改备注仍保留颜色；改色后详情与重启一致|开放|
 |TEST-006|P1验收|Actions与完整层级确认|run47687856713 的fill/search仅按旧长度退格，光标居中时残留后缀；实际保存“Old Server Service”，实际搜索“Large Text New RecordAsset 060”|测试输入采用系统整段选择，清空后与输入后均断言字段真实值；保持原精确名称/重启断言|同一固定用例在新SHA通过，不能将错误输入误报为业务保存失败|开放|
 |TEST-007|P1验收|Actions层级确认/部分待定位|run47687856713 的discard同一确认sheet暴露父/子两个同标识Button，唯一元素查询失败；嵌套删除firstMatch命中不可交互底层节点|按实际顶层可操作元素定位，保留取消不保存、嵌套删除及撤销的实际结果断言|新SHA完整UI通过并检查对应截图，不绕过不可达错误|开放|
+|UX-020|P2|源码及实际截图确认|AccountSheets/IdentitySheet/ThreadsView/SearchView/TimelineSheet仍把邮箱手机号称为“身份”，删除平台提示“移走子项”；与无需理解技术模型的规范不一致|用户界面使用“联系方式”或“邮箱和手机号”，关系操作用记录/关联；保留“身份验证”、服务器节点与内部模型名，CSV既有表头兼容不改|既有UI完整回归保持记录/计数语义，截图核对简明文案，不改变存档及关系结构|开放|
+|TEST-008|P1验收|Actions层级与视频确认|run47690157006：Compact保存后TabBar“记录”为“已折叠”；Duplicate有PopoverDismissRegion而无cancel角色按钮；Masked实际Switch标签为“关联 Example 邮箱”；Nodes数字键盘覆盖添加行，第二次点击未新增节点|测试采用系统展开Tab、真实弹窗取消区域、实际Toggle语义与收起键盘操作；原功能、名称、计数、重启及隐私断言保持|原18个UI方法全部完整执行；不得删除原生交互、改用直接Store操作或跳过剩余断言|开放|
+|UX-021|P2|Actions实际界面确认|run47690157006的第60卡可见区域约x44…358pt，Button AX范围却为x−118.9/宽1310.6pt，超出402pt屏幕；标准button.tap后仍为首页、无详情导航栏。IdentityCardView含超宽移动poster/sheen装饰层|装饰层不参与无障碍；卡片Button用既有明确标签、值和提示统一语义，并限定真实卡面交互形状；不改变卡面视觉或用测试坐标绕过|当前卡AX范围在屏内；普通button.tap打开正确联系方式详情；位置/60条选择/重启原断言保留|开放|
+
+TEST-007复核追加：run47690157006的NestedUndo停在等待已缓存的第3个按钮索引，尚未执行六秒保持或撤销。完整失败层级只有两个atlas.undo，视频确认资产详情底部撤销可见。等待账户详情关闭后重新定位当前可点入口，六秒后再活查询；不得把本次失败称为数据恢复失败，也不得据入口可见关闭恢复验收。
 
 SEC-001/002复审细化：SecretRow的复制任务必须在离页/后台后失效；备注采用明确安全复制入口，避免原生选区复制绕过本机60秒剪贴板策略。用权限generation检查与统一SecureClipboard，仍须真机LA回调时序验收。
+
+SEC-05/DATA-05验收补强：固定覆盖矩阵指出密码不被搜索/CSV读取、超限保存失败后原库仍可导出，原先主要由分层源码推断。对既有数据回归补直接结果断言；这不是新增已确认产品缺陷，也不将源码检查冒充实际执行。
 
 DATA-001/MIG-001复审细化：同域名多账户可能携带不同原平台名称/分类/颜色，迁移不能静默舍弃后出现的描述字段；保留在相应账户迁移备注中。测试增加重复域名不同元数据场景，不以账户数量正确代替字段正确。
 
@@ -92,6 +99,67 @@ SYS-001决定：仅打开添加页的App Intent，保留App锁，不读取/输�
 |DEVICE-004|iCloud目录授权/上传/跨设备恢复|文件提供程序写入与远端上传严格区分|BACKUP-04/06|
 |DEVICE-005|通知送达/快捷指令锁屏/LiveContainer差异|模拟器不能代替第三方签名设备|NOTIF-05/SYS-01|
 |DEVICE-006|真实UI触感/VoiceOver/大字号/透明度|待Actions截图与真机主观复核|UI-06/07|
+
+## 实施位置与验收证据索引
+
+下表说明实际修复路径，**不自动表示问题已经关闭**。全部固定验收及具体命名断言见 [TEST_MATRIX](docs/TEST_MATRIX.md)。业务改造主要在 `76b1e24`，集成修正在 `db94bf7`、`0c9e8a1` 及本文件所在后续提交；完整执行结果按相同 SHA 记录在 [PROGRESS](PROGRESS.md)。源码定位以文件内类型/方法为准，避免新增代码使基线行号失效。
+
+|问题|实际实施位置与行为|固定验收与直接验证路径|
+|---|---|---|
+|SEC-001|SensitiveActionAuthorizer + Backup.SettingsSheet + SecretRow：每次敏感出口取得许可，后台/离页使旧许可失效|SEC-01/02；许可拒绝、取消、在途失效单元；真实每个敏感入口待真机|
+|SEC-002|SecureClipboard；IdentitySheet及共享RecordNotes显式复制：localOnly、最长60秒、不延时清空|SEC-03；PrivateClipboard策略断言，实际系统到期与跨App待真机|
+|DATA-001|Samples.Store.migrate：保存旧LinkedApp UUID、时间、备注；冲突拒绝，差异平台元数据保留|DATA-03；RealNativeV1LinkedFixture、ConflictingNativeV1AccountID|
+|DATA-002|VaultStorage恢复journal及Store恢复接口；Settings提供摘要与恢复按钮|DATA-07/BACKUP-06；Store跨重开双向恢复与故障保持，真实恢复UI待真机|
+|DATA-003|ArchivePolicy与Store.encoded、VaultStorage、BackupFileReader统一体积边界|DATA-05；超限回滚、原字节不变、仍可导出/解码/重开|
+|DATA-004|移除未使用的不可靠ensurePlatform，采用saveAccount/saveAsset一次提交关联记录|DATA-02；复合保存成功及故障重开断言|
+|NOTIF-001|ReminderPlanner稳定事件ID；NotificationScheduler成功后记账、保留去重历史、可见失败|NOTIF-01…05；22项通知单元与待真机递送|
+|BACKUP-001|PortableBackup密码长度/UTF8共同校验；配置与输入复用同一规则|BACKUP-03；边界长度、中文多字节、配置拒绝一致|
+|BACKUP-002|CloudBackup合并、至少5分钟常规间隔、指纹去重、空快照、用户管理版本|BACKUP-04/05；调度、关闭代际失效、writer失败状态；文件服务待真机|
+|UX-001|PlatformNameInput、AccountEditor、InlineIdentityEditor、InlineAssetRelationshipEditor|CAP-02/05；仅平台名账户、内联邮箱/手机号、复合原子保存|
+|UX-002|OnboardingView可跳过的一屏介绍；空账本可进入全部主页面|CAP-01；FirstLaunchCanSkipWithoutRecords|
+|UX-003|IdentitySheet把编辑完成回调接回展示状态|UI-02；IdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue|
+|UX-004|共享RecordNotes展示完整备注，账户/平台/资产/联系方式详情采用该组件|UI-03；长备注完整AX值与平台备注编辑截图；读屏/视觉末行人工复核|
+|UX-005|EntityKind.note与EntityEditor后续分类；Store及ReminderPlanner排除不完整费用/提醒|CAP-04/DATA-09；分类保持ID/时间/备注单元与真实UI重启|
+|UX-006|四Tab调用同一AddSheet；CaptureRouter系统入口复用|UI-01；四页添加存在，实际卡包/记录/搜索录入；系统入口待真机|
+|UX-007|账户/联系方式/资产/平台相似提示；账户另存保留独立ID|CAP-07；DuplicateAccountCancelAndExplicitKeepNeverMerge及空用户名连续保存|
+|UX-008|CaptureEditorActions：dirty时确认取消、隐藏默认返回、阻止下滑误丢|CAP-08/UI-03；已保存首条/放弃第二草稿/重启；手势仍人工验证|
+|UX-009|EntitiesView就地查询、状态/待补充筛选、最近与名称排序|UI-04；60条记录查询/筛选/重置/排序/新增/重启|
+|UX-010|Tokens语义字体、共享44pt操作、减少动态/透明度处理、无障碍标签|UI-06/07；最大字号标准/小屏实际操作与截图；VoiceOver及全量开关待人工|
+|UX-011|Graph/关联选择/详情使用Mask；密码不进入搜索或CSV|SEC-05；MaskedSearchAndRelationshipLabelsHidePrivateIdentifiers与密码搜索/CSV直接单元断言；其他页面人工|
+|UX-012|NeighborBoard可从任意已有记录选中心，无联系方式时仍显示账户/平台/资产|UI-05；NestedAccountDeletionUndoRemainsAvailable的无联系方式图操作|
+|UX-013|AtlasRelationships统一方向边，包含账户—资产与扣款卡反向关系|UI-05/DATA-06；4项关系投影单元、无联系方式图实际点击；付款卡图形人工|
+|UX-014|PlatformLibrary调用Store结果失败时显示storageFailureAlert，草稿不假成功|UI-09；共享提交故障单元及实际保存失败UI；平台库故障入口仍需人工|
+|UX-015|EntityEditor服务器节点以UUID解析Binding，不保留可失效数组索引|UI-08；三节点删除中/首/末、改剩余端口、重启空节点|
+|UX-016|WalletView.Dots多记录显示当前位置；HomeView可搜索选择联系方式|UI-10；SixtyContactsRemainSelectableWithoutOverflow|
+|UX-017|AutoDetect不猜第三方登录；AccountEditor改变登录方式/存放位置不静默删除secret|CAP-07/SEC-05；密码保留与明确删除路径源码，数据保存/备份完整断言；真实密码操作待真机|
+|BUILD-001|workflow精确触发本分支，标准和compact测试均为强制门禁|CI-01；真实run失败即停止IPA打包|
+|BUILD-002|完整tee日志、always导出xcresult/附件、环境与工件；截图逐名称绑定|CI-03；真实失败工件及新提交成功工件；强制平台取消边界另记|
+|BUILD-003|固定Xcode26.6/XcodeGen2.49.0，隔离标准及最小可用设备，记录运行环境|CI-03/UI-06；environment/simulators/xcresult与实际截图|
+|BUILD-004|ipa_manifest检查完整SHA/Bundle/arm64/未签名与摘要；check_signing只读材料|CI-04/05；工具反例与实际IPA；最终签名兼容仍未验证|
+|TEST-001|18项UI覆盖主要新增/编辑/取消/重复/删除/撤销/重启/打码/节点/大量数据|CAP/UI；完整51项覆盖矩阵逐一保留未覆盖子条件，不能把测试数量视为全验收|
+|TEST-002|Root.UITestVault稳定UUID测试会话、独立目录与密钥，relaunch移除reset|CAP-06/08；连续录入及多种重启真实UI；Release无测试入口|
+|TEST-003|新增真实原生v1/v2及历史Web/旧原生格式合成fixture|DATA-03；不以当前Archive明文加密用例代替历史schema|
+|TEST-004|DEBUG可注入存储/Keychain错误；Store与journal集成，页面首次写失败再重试|DATA-01/07/08/BACKUP-02/UI-09；内存、密文、恢复副本、UI和重启断言|
+|TEST-005|费用、通知、缓存、60资产/60联系方式、标准及compact大字覆盖|DATA-09/NOTIF/UI-04…10；固定用例+截图；真实资源占用与完整无障碍待人工|
+|MIG-001|LegacyArchiveImporter识别历史短ID，固定命名空间映射，严格验证元数据/墓碑|DATA-03/04；同名不合并、稳定ID、未知字段及畸形时间拒绝|
+|PERF-001|Store拼音缓存各512项、共享转换最多256字符、删除/导入清缓存|UI-10；容量1300轮输入、长文本限制及新旧查询断言|
+|SYS-001|QuickCaptureIntent仅打开常规添加；本轮不增加Widget/共享组|SYS-01；源码与Release编译；系统Shortcuts/锁屏/容器待真机|
+|DATA-005|Store.load旧密文规范化后实际写回，升级前保存原件|DATA-03/08；EncryptedV2UpgradePersistsV3ImmediatelyWithoutAnyEdit|
+|DATA-006|ArchivePolicy统一年1…9999有限日期边界，提醒规划再次拒绝异常日期|DATA-04/NOTIF-01；保存/导入不改原库，极端日期无提醒|
+|DATA-007|Store.validateStructure统一写读节点UUID唯一性|DATA-04/UI-08；DuplicateNodeIDsNeverCommitAFileThatCannotReopen|
+|DATA-008|NativeArchiveValidator递归白名单、LegacyImporter严格时间类型|DATA-04；九层未知字段/非法删除时间拒绝，原密文保留|
+|NOTIF-002|独立合并显式授权意图，await后检查取消，串行旧任务清理|NOTIF-02/03；授权取消、刷新合并、删除期间add竞态|
+|SYS-002|CaptureRouter合并请求并等待现有页面关闭；QuickCaptureIntent要求设备认证|SYS-01；既有草稿/首次启动/锁屏的实际系统入口待真机|
+|UX-018|共享详情UndoFeedback位于当前sheet；撤销不再5秒自动消失|DATA-06/UI-05；嵌套删除后等待6秒撤销、关联及重启一致|
+|BUILD-005|ToastBanner声明reduceMotion，Wallet闭包捕获实际Bool|CI-01；db94及后续Release真实编译，完整新SHA回归|
+|DATA-009|Store.Snapshot捕获并恢复lastBackup，失败整体回滚|DATA-01；导入撤销后时间及内容重启一致|
+|BUILD-006|verify_screenshots按真实manifest绑定文件、完整PNG解码校验、SHA256|CI-03；缺失/错配/截断/损坏反例，真实失败包正确拒绝，实际成功图逐一人工检查|
+|UX-019|PlatformEditor编辑保留hex，新建建议可修改，复用AtlasSkin颜色选择|UI-02；PlatformManualColorSurvivesNoteEditAndRelaunch|
+|TEST-006|InteractionSupport使用真实选择替换，清空及最终value均断言|CAP/UI原精确期待保留；修正后同SHA完整UI运行|
+|TEST-007|实际popover/嵌套详情按可点击顶层节点定位，不查询底层同名按钮|CAP-08/UI-05；取消不保存、删除/撤销/重启原断言保留|
+|UX-020|用户可见的身份记录改为联系方式，删除/关系说明用具体记录语言|原UI计数与数据期待保持；完整新SHA回归及截图核对|
+|TEST-008|InteractionSupport及两组UI用例按实际折叠Tab、PopoverDismissRegion、Toggle标签和键盘呈现操作|同18方法、全部原断言；标准与compact完整重跑|
+|UX-021|IdentityCardView装饰层排除AX，WalletView卡面统一语义与实际交互形状|UI-10/07；当前卡范围、普通点击、详情导航栏、60条选择及重启|
 
 ## 问题关闭记录
 

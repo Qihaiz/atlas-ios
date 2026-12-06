@@ -54,7 +54,7 @@ struct IdentitySheet: View {
                         }
                         .staggerIn(1)
 
-                        section("绑定的账户 · \(boundAccounts.count)") {
+                        section("关联的账户 · \(boundAccounts.count)") {
                             if boundAccounts.isEmpty {
                                 Text("还没有账户")
                                     .font(AtlasFont.cell)
@@ -108,7 +108,7 @@ struct IdentitySheet: View {
                         }
                         .staggerIn(3)
 
-                        Text("删除后，它绑定的账户不会被删除，只是少了这条绑定。")
+                        Text("删除后，相关账户会保留，只解除与这条联系方式的关联。")
                             .font(.caption)
                             .foregroundStyle(AtlasColor.tertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,7 +120,7 @@ struct IdentitySheet: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .navigationTitle(current.label.isEmpty ? "身份" : current.label)
+            .navigationTitle(current.label.isEmpty ? current.kind.title : current.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -144,7 +144,7 @@ struct IdentitySheet: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("它绑定的 \(boundAccounts.count) 个账户不会被删除，只是少了这条绑定。")
+                Text("关联的 \(boundAccounts.count) 个账户会保留，只解除与这条联系方式的关联。")
             }
         }
         .storageFailureAlert()

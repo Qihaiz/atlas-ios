@@ -30,7 +30,7 @@ struct TimelineSheet: View {
                 Beat(
                     id: "i-" + identity.id.uuidString,
                     date: created,
-                    layer: "身份",
+                    layer: "联系方式",
                     title: Mask.of(identity.label.isEmpty ? identity.value : identity.label),
                     subtitle: identity.kind.title,
                     symbol: identity.kind.symbol,
@@ -157,7 +157,7 @@ struct TimelineSheet: View {
             Text("\(beats.count) 条记录")
                 .font(AtlasFont.count)
                 .foregroundStyle(AtlasColor.label)
-            Text("身份、平台、账户、资产按加入时间排下来，越新越靠上。")
+            Text("记录按添加时间排列，最近添加的在前。")
                 .font(.caption)
                 .foregroundStyle(AtlasColor.secondary)
         }

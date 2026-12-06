@@ -54,7 +54,7 @@ struct PlatformDetailSheet: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("平台下还有账户或资产时不能删除，先把它们移走。")
+                Text("只会删除这个平台，删除后可以撤销。")
             }
         }
         .storageFailureAlert()
@@ -172,7 +172,7 @@ struct PlatformDetailSheet: View {
                     ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
                     SheetDivider()
                     ValueRow(
-                        title: accounts.isEmpty && assets.isEmpty ? "删除" : "删除（先移走子项）",
+                        title: accounts.isEmpty && assets.isEmpty ? "删除" : "删除（仍有关联记录）",
                         tint: accounts.isEmpty && assets.isEmpty ? AtlasColor.danger : AtlasColor.tertiary
                     ) {
                         guard accounts.isEmpty && assets.isEmpty else { return }

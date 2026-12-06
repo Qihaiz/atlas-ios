@@ -220,7 +220,7 @@ struct SearchView: View {
             }
 
             if !results.identities.isEmpty {
-                section("身份", results.identities.count) {
+                section("联系方式", results.identities.count) {
                     ForEach(Array(results.identities.enumerated()), id: \.element.id) { index, identity in
                         if index > 0 { SheetDivider(inset: 58) }
                         Button { detailIdentity = identity } label: {

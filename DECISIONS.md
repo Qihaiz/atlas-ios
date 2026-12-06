@@ -49,3 +49,6 @@
 - D-026：快捷入口显式要求本机认证，只保留一个待打开标记，等现有sheet结束再显示，避免丢弃用户草稿。此策略仍须最终签名真机验收。
 - D-027：最终签名检查单独核对 Keychain 访问组归属。允许描述文件中的合法 App ID prefix 与 Team ID 不同；但即使描述文件允许，额外的共享 Keychain 组也不能直接判定安全，必须标记为需复核。Atlas 源码不申请商家共享组，重签工具是否注入其他组须从最终签名 App 检查。Apple 说明 Keychain 未显式指定访问组时使用首个访问组或 App ID，因此只有证书和描述文件匹配不足以验证私人密钥隔离。依据：[kSecAttrAccessGroup](https://developer.apple.com/documentation/security/ksecattraccessgroup)、[Keychain sharing](https://developer.apple.com/documentation/xcode/configuring-keychain-sharing)。
 - D-028：澄清渐进录入的精确平台复用：名称去除首尾空白、忽略大小写后唯一一致时复用平台；多个同名须明确选择，模糊建议须确认。此规则沿用已规划的一平台多独立账户，不合并账户或联系方式，也不变更已有平台元数据。产品规范与原子保存测试统一描述。
+- D-029：本分支中修正历史 Release 模板的“数据只存在本机”说明，使其准确描述用户选择文件夹后的加密备份。仅修改文本，不改变 main-only 发布条件；本轮不修改 main、不运行正式发布。
+- D-030：模拟器测试遵循实际原生交互：收缩Tab先展开，popover通过系统取消区域关闭，表单先收起遮挡的键盘。不能通过取消原生效果、直接改Store或删断言获得通过；控制语义和运行结果分开判断。
+- D-031：卡片光泽/海报装饰保留视觉，但不参与无障碍范围或命中区域。卡片提供单一明确的可访问按钮，测试继续普通激活并确认正确详情，不用测试专属坐标绕开UX-021。依据：[Apple content shape](https://developer.apple.com/documentation/swiftui/contentshapekinds/accessibility)、[单一无障碍元素](https://developer.apple.com/documentation/swiftui/accessibilitychildbehavior/ignore)；装饰、命中和可访问语义分别处理，保留按钮的明确名称与动作。

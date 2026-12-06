@@ -63,7 +63,7 @@ struct AccountDetailSheet: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("绑定的身份不受影响，只是少了一条账户记录。")
+                Text("关联的邮箱和手机号会保留。")
             }
         }
         .storageFailureAlert()
@@ -115,10 +115,10 @@ struct AccountDetailSheet: View {
                 .staggerIn(0)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SheetHeader(title: "绑定的身份 · \(identities.count)")
+                    SheetHeader(title: "邮箱和手机号 · \(identities.count)")
                     SheetGroup {
                         if identities.isEmpty {
-                            Text("还没有绑定任何身份")
+                            Text("还没有关联邮箱或手机号")
                                 .font(AtlasFont.cell)
                                 .foregroundStyle(AtlasColor.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
