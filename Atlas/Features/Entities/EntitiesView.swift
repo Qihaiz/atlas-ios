@@ -2,6 +2,7 @@ import SwiftUI
 
 struct EntitiesView: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     @State private var segment = 0   // 0 账户 / 1 资产 / 2 平台
     @State private var query = ""
@@ -60,25 +61,60 @@ struct EntitiesView: View {
                         .accessibilityLabel("清除查找")
                 }
             }.padding(.horizontal, 12).frame(minHeight: 46).background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 12))
-            HStack {
-                Menu {
-                    Button("最近添加") { newestFirst = true }
-                    Button("名称顺序") { newestFirst = false }
-                } label: { Label(newestFirst ? "最近添加" : "名称顺序", systemImage: "arrow.up.arrow.down").font(.subheadline).frame(minHeight: 44) }
-                Spacer()
-                if segment != 2 {
-                    Menu {
-                        Button("全部状态") { status = nil }
-                        ForEach(EntityStatus.allCases) { item in Button(item.title) { status = item } }
-                        Divider()
-                        Toggle(segment == 0 ? "仅未填用户名" : "仅随手记", isOn: $pendingOnly)
-                    } label: {
-                        Label(pendingOnly ? (segment == 0 ? "未填用户名" : "随手记") : status?.title ?? "全部状态", systemImage: "line.3.horizontal.decrease")
-                            .font(.subheadline).frame(minHeight: 44)
-                    }
-                }
-                if hasFilters { Button("重置") { query = ""; status = nil; pendingOnly = false }.frame(minHeight: 44) }
+            filterControls
+        }
+    }
+
+    @ViewBuilder private var filterControls: some View {
+        if dynamicType.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                sortMenu
+                if segment != 2 { statusMenu }
+                if hasFilters { resetFiltersButton }
             }
+        } else {
+            HStack {
+                sortMenu
+                Spacer()
+                if segment != 2 { statusMenu }
+                if hasFilters { resetFiltersButton }
+            }
+        }
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Button("最近添加") { newestFirst = true }
+            Button("名称顺序") { newestFirst = false }
+        } label: {
+            Label(newestFirst ? "最近添加" : "名称顺序", systemImage: "arrow.up.arrow.down")
+                .font(.subheadline)
+                .frame(maxWidth: dynamicType.isAccessibilitySize ? .infinity : nil, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var statusMenu: some View {
+        Menu {
+            Button("全部状态") { status = nil }
+            ForEach(EntityStatus.allCases) { item in Button(item.title) { status = item } }
+            Divider()
+            Toggle(segment == 0 ? "仅未填用户名" : "仅随手记", isOn: $pendingOnly)
+        } label: {
+            Label(pendingOnly ? (segment == 0 ? "未填用户名" : "随手记") : status?.title ?? "全部状态", systemImage: "line.3.horizontal.decrease")
+                .font(.subheadline)
+                .frame(maxWidth: dynamicType.isAccessibilitySize ? .infinity : nil, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var resetFiltersButton: some View {
+        Button {
+            query = ""; status = nil; pendingOnly = false
+        } label: {
+            Text("重置")
+                .frame(maxWidth: dynamicType.isAccessibilitySize ? .infinity : nil, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
     }
 

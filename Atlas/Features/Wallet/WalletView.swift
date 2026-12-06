@@ -28,38 +28,7 @@ struct WalletView: View {
             } else { ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(identities) { identity in
-                        Button {
-                            onSelect(identity)
-                        } label: {
-                            IdentityCardView(
-                                identity: identity,
-                                width: cardWidth,
-                                focused: currentID == identity.id
-                            )
-                            .contentShape(.interaction, RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("\(identity.kind.title)，\(identity.label)，\(Mask.of(identity.value))")
-                        .accessibilityHint("打开详情")
-                        .accessibilityValue(currentID == identity.id ? "当前卡片" : "")
-                        .accessibilityIdentifier("atlas.wallet.identity." + identity.id.uuidString)
-                        .accessibilityAction { onSelect(identity) }
-                        .containerRelativeFrame(.horizontal)
-                        .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
-                            let d = reduceMotion ? 0 : phase.value
-                            let ad = min(abs(d), 1.6)
-                            return content
-                                .rotation3DEffect(
-                                    .degrees(Double(d) * -16),
-                                    axis: (x: 0, y: 1, z: 0),
-                                    perspective: 0.55
-                                )
-                                .scaleEffect(1 - ad * 0.12)
-                                .opacity(1 - ad * 0.35)
-                        }
-                        .id(identity.id)
+                        positionedCard(identity)
                     }
                 }
                 .scrollTargetLayout()
@@ -81,6 +50,46 @@ struct WalletView: View {
             self.currentID = ids.first
         }
     }
+
+    private func cardButton(_ identity: Identity) -> some View {
+        Button {
+            onSelect(identity)
+        } label: {
+            IdentityCardView(
+                identity: identity,
+                width: cardWidth,
+                focused: currentID == identity.id
+            )
+            .contentShape(.interaction, RoundedRectangle(cornerRadius: AtlasRadius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(identity.kind.title)，\(identity.label)，\(Mask.of(identity.value))")
+        .accessibilityHint("打开详情")
+        .accessibilityValue(currentID == identity.id ? "当前卡片" : "")
+        .accessibilityIdentifier("atlas.wallet.identity." + identity.id.uuidString)
+        .accessibilityAction { onSelect(identity) }
+    }
+
+    private func positionedCard(_ identity: Identity) -> some View {
+        cardButton(identity)
+            .containerRelativeFrame(.horizontal)
+            .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
+                let distance: Double = reduceMotion ? 0 : phase.value
+                let magnitude = min(abs(distance), 1.6)
+                return content
+                    .rotation3DEffect(
+                        .degrees(distance * -16),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.55
+                    )
+                    .scaleEffect(1 - magnitude * 0.12)
+                    .opacity(1 - magnitude * 0.35)
+            }
+            .id(identity.id)
+    }
+
 }
 
 /// 圆点指示器：当前项拉长成 18pt 胶囊（对应 .dots i.on）

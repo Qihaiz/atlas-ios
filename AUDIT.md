@@ -72,6 +72,9 @@ P0=严重可即时数据丢失/安全，P1=高风险或核心验收阻断，P2=�
 |TEST-008|P1验收|Actions层级与视频确认|run47690157006：Compact保存后TabBar“记录”为“已折叠”；Duplicate有PopoverDismissRegion而无cancel角色按钮；Masked实际Switch标签为“关联 Example 邮箱”；Nodes数字键盘覆盖添加行，第二次点击未新增节点|测试采用系统展开Tab、真实弹窗取消区域、实际Toggle语义与收起键盘操作；原功能、名称、计数、重启及隐私断言保持|原18个UI方法全部完整执行；不得删除原生交互、改用直接Store操作或跳过剩余断言|开放|
 |UX-021|P2|Actions实际界面确认|run47690157006的第60卡可见区域约x44…358pt，Button AX范围却为x−118.9/宽1310.6pt，超出402pt屏幕；标准button.tap后仍为首页、无详情导航栏。IdentityCardView含超宽移动poster/sheen装饰层|装饰层不参与无障碍；卡片Button用既有明确标签、值和提示统一语义，并限定真实卡面交互形状；不改变卡面视觉或用测试坐标绕过|当前卡AX范围在屏内；普通button.tap打开正确联系方式详情；位置/60条选择/重启原断言保留|开放|
 
+|BUILD-007|P1构建|Actions编译诊断确认|04a7310 / run47694688364 的 WalletView.swift:31 表达式无法在合理时间内完成类型检查；Release构建失败，UI未执行|拆分卡片Button与滚动位姿表达式，保留普通点击、AX语义、内容形状及动画数值|新SHA Release编译及全部既定回归通过，不删除无障碍修复或放宽门禁|开放|
+|UX-022|P2|原始截图及源码确认|0c9e8a1 / run47690157006 最大辅助字号记录页，EntitiesView.controls固定HStack使最近添加/全部状态逐字竖排；04a未改此布局|仅在辅助功能字号下将排序/筛选/重置改为全宽分行；保持字体缩放、颜色、普通字号布局和筛选行为|标准与小屏最大字号用例及对应截图通过，控件可读可操作、结果仍可滚动访问|开放|
+
 TEST-007复核追加：run47690157006的NestedUndo停在等待已缓存的第3个按钮索引，尚未执行六秒保持或撤销。完整失败层级只有两个atlas.undo，视频确认资产详情底部撤销可见。等待账户详情关闭后重新定位当前可点入口，六秒后再活查询；不得把本次失败称为数据恢复失败，也不得据入口可见关闭恢复验收。
 
 SEC-001/002复审细化：SecretRow的复制任务必须在离页/后台后失效；备注采用明确安全复制入口，避免原生选区复制绕过本机60秒剪贴板策略。用权限generation检查与统一SecureClipboard，仍须真机LA回调时序验收。
@@ -113,7 +116,7 @@ SYS-001决定：仅打开添加页的App Intent，保留App锁，不读取/输�
 |DATA-003|ArchivePolicy与Store.encoded、VaultStorage、BackupFileReader统一体积边界|DATA-05；超限回滚、原字节不变、仍可导出/解码/重开|
 |DATA-004|移除未使用的不可靠ensurePlatform，采用saveAccount/saveAsset一次提交关联记录|DATA-02；复合保存成功及故障重开断言|
 |NOTIF-001|ReminderPlanner稳定事件ID；NotificationScheduler成功后记账、保留去重历史、可见失败|NOTIF-01…05；22项通知单元与待真机递送|
-|BACKUP-001|PortableBackup密码长度/UTF8共同校验；配置与输入复用同一规则|BACKUP-03；边界长度、中文多字节、配置拒绝一致|
+|BACKUP-001|PortableBackup密码长度/UTF8共同校验；配置与输入复用同一规则|BACKUP-03；边界长度、UTF-8多字节emoji、配置拒绝一致|
 |BACKUP-002|CloudBackup合并、至少5分钟常规间隔、指纹去重、空快照、用户管理版本|BACKUP-04/05；调度、关闭代际失效、writer失败状态；文件服务待真机|
 |UX-001|PlatformNameInput、AccountEditor、InlineIdentityEditor、InlineAssetRelationshipEditor|CAP-02/05；仅平台名账户、内联邮箱/手机号、复合原子保存|
 |UX-002|OnboardingView可跳过的一屏介绍；空账本可进入全部主页面|CAP-01；FirstLaunchCanSkipWithoutRecords|
@@ -160,6 +163,9 @@ SYS-001决定：仅打开添加页的App Intent，保留App锁，不读取/输�
 |UX-020|用户可见的身份记录改为联系方式，删除/关系说明用具体记录语言|原UI计数与数据期待保持；完整新SHA回归及截图核对|
 |TEST-008|InteractionSupport及两组UI用例按实际折叠Tab、PopoverDismissRegion、Toggle标签和键盘呈现操作|同18方法、全部原断言；标准与compact完整重跑|
 |UX-021|IdentityCardView装饰层排除AX，WalletView卡面统一语义与实际交互形状|UI-10/07；当前卡范围、普通点击、详情导航栏、60条选择及重启|
+
+|BUILD-007|WalletView.cardButton与positionedCard隔离编译推断，位姿Double显式类型|CI-01/02；同SHA Release与全部固定回归，未运行前不关闭|
+|UX-022|EntitiesView.filterControls按辅助字号采用分行全宽；普通字号保留横排|UI-06/07；标准及小屏真实最大字号操作与原始截图|
 
 ## 问题关闭记录
 
