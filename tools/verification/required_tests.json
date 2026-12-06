@@ -1,0 +1,26 @@
+{
+  "standard": [
+    "AtlasRegressionTests/testFreshLedgerAndDistinctIdentities",
+    "AtlasRegressionTests/testRelationshipCleanupAndUndo",
+    "AtlasRegressionTests/testInvalidArchiveRejectedWithoutMutation",
+    "AtlasRegressionTests/testCorruptOriginalIsNotOverwritten",
+    "AtlasRegressionTests/testLegacyMigrationEncryptsAndPreservesRecords",
+    "AtlasRegressionTests/testSaveFailureRollsBack",
+    "AtlasRegressionTests/testCurrencyAndOneTimeCost",
+    "AtlasRegressionTests/testExportDoesNotClaimSuccessAndImportRecovery",
+    "AtlasRegressionTests/testPortableEncryptionAndWrongPassword",
+    "AtlasRegressionTests/testInputValidation",
+    "AtlasInteractionTests/testCoreTabsAndAddCancel",
+    "AtlasInteractionTests/testFirstLaunchCanSkipWithoutRecords",
+    "AtlasInteractionTests/testNameOnlyAccountAndAsset",
+    "AtlasInteractionTests/testConsecutiveAccountsAndAssetsPersistAfterRelaunch",
+    "AtlasInteractionTests/testSavedRecordSurvivesDiscardAndRelaunch",
+    "AtlasInteractionTests/testInlineIdentityAndCancelEdit",
+    "AtlasInteractionTests/testDeleteUndoAndRelaunch",
+    "AtlasInteractionTests/testCompactLayoutAndLargeText",
+    "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable"
+  ],
+  "compact": [
+    "AtlasInteractionTests/testCompactLayoutAndLargeText"
+  ]
+}

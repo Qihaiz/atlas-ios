@@ -2,7 +2,7 @@ name: Build IPA
 
 on:
   push:
-    branches: [main, 'test/atlas-quality']
+    branches: [main, 'test/atlas-quality', 'audit/atlas-stability-20261207']
   workflow_dispatch:
 
 permissions:
@@ -14,38 +14,45 @@ concurrency:
 
 jobs:
   build:
-    # macos-latest first; if the iOS 26/27 SDK is missing, switch to a pinned image.
+    # Xcode is pinned below to the toolchain observed in baseline run 47684448654.
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Detect toolchain
+      - name: Select and record toolchain
         run: |
-          echo "### Xcode"
-          xcodebuild -version
-          echo
-          echo "### Installed Xcode builds"
-          ls -1 /Applications | grep -i '^xcode' || true
-          echo
-          echo "### SDKs"
-          xcodebuild -showsdks || true
-          echo
-          echo "### iphoneos SDK version"
-          xcrun --sdk iphoneos --show-sdk-version || true
+          set -euo pipefail
+          mkdir -p verification
+          test -d /Applications/Xcode_26.6.app
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version | tee verification/xcode-version.txt
+          xcodebuild -showsdks | tee verification/sdks.txt
+          xcrun --sdk iphoneos --show-sdk-version | tee verification/iphoneos-sdk.txt
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version | tee verification/xcodegen-version.txt
+          python3 -c 'from pathlib import Path; import re; value=Path("verification/xcodegen-version.txt").read_text(); assert re.search(r"\b2\.49\.0\b", value), "XcodeGen version changed; review before updating the pinned baseline"'
+
+      - name: Verification tool regression tests
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/verification/tests -v 2>&1 | tee verification/tool-tests.log
+          python3 tools/verification/record_environment.py --output verification/environment.json
 
       - name: Generate project
         run: |
+          set -euo pipefail
           xcodegen generate
-          ls -la Atlas.xcodeproj
+          xcodebuild -list -project Atlas.xcodeproj | tee verification/project-schemes.txt
 
       - name: Build (unsigned)
         run: |
-          set -o pipefail
+          set -euo pipefail
           xcodebuild \
             -project Atlas.xcodeproj \
             -scheme Atlas \
@@ -58,23 +65,65 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            build 2>&1 | tee build.log | tail -n 60
-          echo "--- app bundle ---"
-          ls -la build/Build/Products/Release-iphoneos/ || true
+            build 2>&1 | tee verification/build.log
 
-      - name: Simulator regression tests
-        if: github.ref == 'refs/heads/test/atlas-quality'
+      - name: Select isolated simulators
         run: |
-          set -eo pipefail
-          xcrun simctl list devices available -j > devices.json
-          SIM_ID=$(python3 -c 'import json; d=json.load(open("devices.json"))["devices"]; candidates=[v for k,vs in sorted(d.items(), reverse=True) if ".iOS-" in k for v in vs if v["isAvailable"] and v["name"].startswith("iPhone")]; print(candidates[0]["udid"] if candidates else "")')
-          test -n "$SIM_ID"
-          xcrun simctl boot "$SIM_ID" || true
-          xcrun simctl bootstatus "$SIM_ID" -b
+          set -euo pipefail
+          xcrun simctl list -j > verification/available-simulators.json
+          python3 tools/verification/select_simulators.py verification/simulators.json
+
+      - name: Mandatory unit and UI regression tests
+        run: |
+          set -euo pipefail
+          ATLAS_STANDARD_SIM=$(python3 -c 'import json; print(json.load(open("verification/simulators.json"))["standard"]["udid"])')
+          xcrun simctl boot "$ATLAS_STANDARD_SIM"
+          xcrun simctl bootstatus "$ATLAS_STANDARD_SIM" -b
           xcodebuild test -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
-            -destination "id=$SIM_ID" -derivedDataPath test-build -parallel-testing-enabled NO \
+            -destination "id=$ATLAS_STANDARD_SIM" -derivedDataPath test-build -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
-            -resultBundlePath AtlasTests.xcresult 2>&1 | tee test.log | tail -n 100
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            -resultBundlePath verification/standard.xcresult 2>&1 | tee verification/standard-test.log
+          xcrun simctl shutdown "$ATLAS_STANDARD_SIM"
+
+      - name: Compact iPhone accessibility UI regression
+        run: |
+          set -euo pipefail
+          ATLAS_COMPACT_SIM=$(python3 -c 'import json; print(json.load(open("verification/simulators.json"))["compact"]["udid"])')
+          xcrun simctl boot "$ATLAS_COMPACT_SIM"
+          xcrun simctl bootstatus "$ATLAS_COMPACT_SIM" -b
+          xcodebuild test -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
+            -destination "id=$ATLAS_COMPACT_SIM" -derivedDataPath test-build -parallel-testing-enabled NO \
+            -only-testing:AtlasUITests/AtlasInteractionTests/testCompactLayoutAndLargeText \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            -resultBundlePath verification/compact.xcresult 2>&1 | tee verification/compact-test.log
+          xcrun simctl shutdown "$ATLAS_COMPACT_SIM"
+
+      - name: Export XCTest summaries and actual screenshots
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p verification
+          xcrun xcresulttool help export attachments > verification/xcresult-attachments-help.txt
+          for ATLAS_LANE in standard compact; do
+            if [ -d "verification/$ATLAS_LANE.xcresult" ]; then
+              xcrun xcresulttool get test-results summary --path "verification/$ATLAS_LANE.xcresult" > "verification/$ATLAS_LANE-xcresult-summary.json"
+              xcrun xcresulttool get test-results tests --path "verification/$ATLAS_LANE.xcresult" > "verification/$ATLAS_LANE-xcresult-tests.json"
+              xcrun xcresulttool export attachments --path "verification/$ATLAS_LANE.xcresult" --output-path "verification/$ATLAS_LANE-screenshots"
+            fi
+          done
+
+      - name: Enforce named tests and screenshot evidence
+        run: |
+          set -euo pipefail
+          python3 tools/verification/verify_test_results.py --log verification/standard-test.log \
+            --required tools/verification/required_tests.json --group standard \
+            --source Tests/Unit --source Tests/UI --output verification/standard-test-gate.json
+          python3 tools/verification/verify_test_results.py --log verification/compact-test.log \
+            --required tools/verification/required_tests.json --group compact --output verification/compact-test-gate.json
+          python3 tools/verification/verify_screenshots.py --directory verification/standard-screenshots --output verification/standard-screenshot-gate.json
+          python3 tools/verification/verify_screenshots.py --directory verification/compact-screenshots --compact --output verification/compact-screenshot-gate.json
 
       - name: Stamp build info
         run: |
@@ -84,21 +133,35 @@ jobs:
           STAMP="${VER} (${GITHUB_RUN_NUMBER}) · ${GITHUB_SHA:0:7} · $(date -u '+%m-%d %H:%M UTC')"
           /usr/libexec/PlistBuddy -c "Delete :AtlasBuild" "$PLIST" >/dev/null 2>&1 || true
           /usr/libexec/PlistBuddy -c "Add :AtlasBuild string ${STAMP}" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :AtlasCommit string ${GITHUB_SHA}" "$PLIST"
           echo "stamp: $(/usr/libexec/PlistBuddy -c 'Print :AtlasBuild' "$PLIST")"
       - name: Package unsigned IPA
         run: |
+          set -euo pipefail
           rm -rf Payload Atlas.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Atlas.app Payload/
           zip -qry Atlas.ipa Payload
           ls -lh Atlas.ipa
-          unzip -l Atlas.ipa | head -n 20
+          unzip -t Atlas.ipa
+
+      - name: Validate IPA and exact revision manifest
+        run: |
+          set -euo pipefail
+          python3 tools/verification/ipa_manifest.py --ipa Atlas.ipa --sha "$GITHUB_SHA" \
+            --environment verification/environment.json --simulators verification/simulators.json \
+            --tests verification/standard-test-gate.json --tests verification/compact-test-gate.json \
+            --screenshots verification/standard-screenshot-gate.json --screenshots verification/compact-screenshot-gate.json \
+            --output verification/Atlas-manifest.json
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Atlas-unsigned-ipa
-          path: Atlas.ipa
+          name: Atlas-unsigned-ipa-${{ github.sha }}
+          path: |
+            Atlas.ipa
+            verification/Atlas-manifest.json
+          if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -123,16 +186,14 @@ jobs:
             --notes "$NOTES" \
             --latest
           echo "released $TAG"
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload full verification evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: |
-            build.log
-            test.log
-            AtlasTests.xcresult
-          retention-days: 7
+          name: Atlas-verification-${{ github.sha }}
+          path: verification/
+          if-no-files-found: error
+          retention-days: 30
 
 
 

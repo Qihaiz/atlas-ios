@@ -1,46 +1,306 @@
 import XCTest
 
+/// Actual UI operations with synthetic data in an isolated disk-backed session.
+/// Relaunch keeps the same session and does not reset previously saved records.
 final class AtlasInteractionTests: XCTestCase {
-    @MainActor func testCoreTabsAndAddCancel() {
+    private let session = UUID().uuidString
+
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    @MainActor private func launch(onboarded: Bool = true, largeText: Bool = false, seedCount: Int = 0) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["--atlas-ui-test", "-atlas.onboarded", "YES", "-atlas.requireUnlock", "NO", "-atlas.mask", "NO"]
+        app.launchArguments = [
+            "--atlas-ui-test", "--atlas-test-session", session, "--atlas-test-reset",
+            "-atlas.onboarded", onboarded ? "YES" : "NO",
+            "-atlas.requireUnlock", "NO", "-atlas.mask", "NO"
+        ]
+        if seedCount > 0 { app.launchArguments += ["--atlas-test-seed-count", String(seedCount)] }
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
-        let add = app.buttons["atlas.add"]
-        XCTAssertTrue(add.waitForExistence(timeout: 15))
-        add.tap()
-        let email = app.descendants(matching: .any)["atlas.new.email"].firstMatch
-        XCTAssertTrue(email.waitForExistence(timeout: 8))
-        email.tap()
-        let field = app.textFields["name@example.com"]
+        return app
+    }
+
+    @MainActor private func relaunch(_ app: XCUIApplication) {
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--atlas-test-reset" }
+        app.launch()
+        XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, scroll: Bool = false) {
+        if scroll {
+            // Lazy containers do not expose offscreen children to XCTest.
+            for _ in 0..<10 where !element.exists || !element.isHittable { app.swipeUp() }
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 8), .completed, "Unreachable control: \(element.identifier)")
+        element.tap()
+    }
+
+    @MainActor private func fill(_ identifier: String, _ value: String, in app: XCUIApplication) {
+        let field = app.textFields[identifier].firstMatch
+        tap(field, in: app, scroll: true)
+        if let previous = field.value as? String, !previous.isEmpty, previous != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        }
+        field.typeText(value)
+    }
+
+    @MainActor private func begin(_ kind: String, in app: XCUIApplication) {
+        tap(app.buttons["atlas.add"].firstMatch, in: app)
+        tap(app.buttons["atlas.new." + kind].firstMatch, in: app, scroll: true)
+        XCTAssertTrue(app.buttons["atlas.editor.save"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func save(_ app: XCUIApplication, continueAdding: Bool = false) {
+        let button = app.buttons[continueAdding ? "atlas.editor.saveContinue" : "atlas.editor.save"].firstMatch
+        XCTAssertTrue(button.isEnabled)
+        tap(button, in: app)
+        if !continueAdding {
+            let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["atlas.editor.save"])
+            XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed)
+        }
+    }
+
+    @MainActor private func search(_ text: String, in app: XCUIApplication) {
+        tap(app.tabBars.buttons["搜索"], in: app)
+        let field = app.textFields["atlas.search.field"]
+        tap(field, in: app)
+        if let previous = field.value as? String, !previous.isEmpty, previous != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        }
+        field.typeText(text + "\n")
+    }
+
+    @MainActor private func result(_ kind: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "atlas.search." + kind + "Result.")).firstMatch
+    }
+
+    @MainActor private func snapshot(_ name: String, app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor private func closeDetail(_ app: XCUIApplication) {
+        tap(app.buttons["完成"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func closeTypePickerIfShown(_ app: XCUIApplication) {
+        let cancel = app.buttons["atlas.add.cancel"]
+        if cancel.waitForExistence(timeout: 3) { tap(cancel, in: app) }
+    }
+
+    /// Preserves baseline two-email/search coverage and performs a real cancel.
+    @MainActor func testCoreTabsAndAddCancel() {
+        let app = launch()
+        begin("email", in: app)
+        XCTAssertFalse(app.buttons["atlas.editor.save"].isEnabled)
+        fill("atlas.identity.value", "first@example.com", in: app)
+        save(app, continueAdding: true)
+        let field = app.textFields["atlas.identity.value"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["保存"].isEnabled)
-        field.tap()
-        field.typeText("first@example.com")
-        let save = app.buttons["保存"]
-        XCTAssertTrue(save.isEnabled)
-        save.tap()
-        let next = app.buttons["继续添加"]
-        XCTAssertTrue(next.waitForExistence(timeout: 8))
-        next.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.tap()
-        field.typeText("second@example.com")
-        save.tap()
-        let done = app.buttons["完成"]
-        XCTAssertTrue(done.waitForExistence(timeout: 8))
-        done.tap()
-        let tab = app.tabBars.buttons["搜索"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 8))
-        tab.tap()
-        let search = app.textFields["atlas.search.field"]
-        XCTAssertTrue(search.waitForExistence(timeout: 8))
-        search.tap()
-        search.typeText("example.com")
+        XCTAssertTrue((field.value as? String)?.contains("first@example.com") != true)
+        fill("atlas.identity.value", "second@example.com", in: app)
+        save(app)
+        search("example.com", in: app)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "first@example.com")).firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "second@example.com")).firstMatch.waitForExistence(timeout: 8))
-        app.tabBars.buttons["实体"].tap()
-        XCTAssertTrue(app.tabBars.buttons["关系"].waitForExistence(timeout: 8))
-        app.tabBars.buttons["关系"].tap()
-        XCTAssertTrue(app.tabBars.buttons["卡包"].waitForExistence(timeout: 8))
+        for title in ["记录", "关系", "卡包", "搜索"] {
+            tap(app.tabBars.buttons[title], in: app)
+            XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 8))
+        }
+        begin("email", in: app)
+        tap(app.buttons["atlas.editor.cancel"], in: app)
+        closeTypePickerIfShown(app)
+        XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testFirstLaunchCanSkipWithoutRecords() {
+        let app = launch(onboarded: false)
+        tap(app.buttons["atlas.onboarding.skip"], in: app)
+        XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 10))
+        snapshot("atlas-empty-home", app: app)
+        for title in ["记录", "关系", "搜索", "卡包"] {
+            tap(app.tabBars.buttons[title], in: app)
+            XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 8))
+        }
+        if let index = app.launchArguments.firstIndex(of: "-atlas.onboarded") {
+            app.launchArguments.removeSubrange(index..<(index + 2))
+        }
+        relaunch(app)
+        XCTAssertFalse(app.buttons["atlas.onboarding.skip"].exists)
+    }
+
+    @MainActor func testNameOnlyAccountAndAsset() {
+        let app = launch()
+        begin("account", in: app)
+        XCTAssertFalse(app.buttons["atlas.editor.save"].isEnabled)
+        fill("atlas.account.platformName", "Remembered Service", in: app)
+        save(app)
+        search("Remembered Service", in: app)
+        tap(result("account", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["未填用户名"].waitForExistence(timeout: 8))
+        snapshot("atlas-name-only-account", app: app)
+        closeDetail(app)
+        begin("server", in: app)
+        fill("atlas.asset.name", "Old Server", in: app)
+        save(app)
+        search("Old Server", in: app)
+        tap(result("asset", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["Old Server"].firstMatch.waitForExistence(timeout: 8))
+        snapshot("atlas-name-only-asset", app: app)
+        closeDetail(app)
+        relaunch(app)
+        search("Remembered Service", in: app)
+        XCTAssertTrue(result("account", in: app).waitForExistence(timeout: 8))
+        search("Old Server", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testConsecutiveAccountsAndAssetsPersistAfterRelaunch() {
+        let app = launch()
+        begin("account", in: app)
+        fill("atlas.account.platformName", "First Service", in: app)
+        save(app, continueAdding: true)
+        fill("atlas.account.platformName", "Second Service", in: app)
+        save(app)
+        begin("note", in: app)
+        fill("atlas.asset.name", "First Saved Note", in: app)
+        save(app, continueAdding: true)
+        fill("atlas.asset.name", "Second Saved Note", in: app)
+        save(app)
+        relaunch(app)
+        for name in ["First Service", "Second Service"] {
+            search(name, in: app)
+            XCTAssertTrue(result("account", in: app).waitForExistence(timeout: 8))
+        }
+        for name in ["First Saved Note", "Second Saved Note"] {
+            search(name, in: app)
+            XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+        }
+        snapshot("atlas-relaunch-records", app: app)
+    }
+
+    @MainActor func testSavedRecordSurvivesDiscardAndRelaunch() {
+        let app = launch()
+        begin("note", in: app)
+        fill("atlas.asset.name", "Keep Saved Record", in: app)
+        save(app, continueAdding: true)
+        fill("atlas.asset.name", "Discard Unsaved Record", in: app)
+        tap(app.buttons["atlas.editor.cancel"], in: app)
+        tap(app.buttons["atlas.editor.discard"], in: app)
+        closeTypePickerIfShown(app)
+        relaunch(app)
+        search("Keep Saved Record", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+        search("Discard Unsaved Record", in: app)
+        XCTAssertFalse(result("asset", in: app).exists)
+    }
+
+    @MainActor func testInlineIdentityAndCancelEdit() {
+        let app = launch()
+        begin("account", in: app)
+        fill("atlas.account.platformName", "Link Later Service", in: app)
+        save(app)
+        search("Link Later Service", in: app)
+        tap(result("account", in: app), in: app)
+        tap(app.buttons["atlas.detail.edit"], in: app, scroll: true)
+        let more = app.buttons["atlas.editor.more"].firstMatch
+        if !app.buttons["atlas.account.addIdentity"].exists { tap(more, in: app, scroll: true) }
+        tap(app.buttons["atlas.account.addIdentity"], in: app, scroll: true)
+        fill("atlas.inlineIdentity.value", "later@example.com", in: app)
+        tap(app.buttons["atlas.inlineIdentity.confirm"], in: app)
+        tap(app.buttons["atlas.editor.save"], in: app)
+        let linkedEmail = app.staticTexts["later@example.com"].firstMatch
+        for _ in 0..<6 where !linkedEmail.exists || !linkedEmail.isHittable { app.swipeDown() }
+        XCTAssertTrue(linkedEmail.waitForExistence(timeout: 8))
+        XCTAssertTrue(linkedEmail.isHittable)
+        snapshot("atlas-linked-identity", app: app)
+        tap(app.buttons["atlas.detail.edit"], in: app, scroll: true)
+        fill("atlas.account.username", "must-not-save", in: app)
+        tap(app.buttons["atlas.editor.cancel"], in: app)
+        tap(app.buttons["atlas.editor.discard"], in: app)
+        XCTAssertFalse(app.staticTexts["must-not-save"].exists)
+        closeDetail(app)
+        relaunch(app)
+        search("later@example.com", in: app)
+        XCTAssertTrue(result("identity", in: app).waitForExistence(timeout: 8))
+        search("Link Later Service", in: app)
+        tap(result("account", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["later@example.com"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["must-not-save"].exists)
+    }
+
+    @MainActor func testDeleteUndoAndRelaunch() {
+        let app = launch()
+        begin("note", in: app)
+        fill("atlas.asset.name", "Recover Deleted Note", in: app)
+        save(app)
+        search("Recover Deleted Note", in: app)
+        tap(result("asset", in: app), in: app)
+        tap(app.buttons["atlas.detail.delete"], in: app, scroll: true)
+        tap(app.buttons["删除"].firstMatch, in: app)
+        let undo = app.buttons["atlas.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertFalse(result("asset", in: app).exists)
+        undo.tap()
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+        snapshot("atlas-delete-undo", app: app)
+        relaunch(app)
+        search("Recover Deleted Note", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testNestedAccountDeletionUndoRemainsAvailable() {
+        let app = launch()
+        begin("server", in: app)
+        fill("atlas.asset.name", "Nested Undo Server", in: app)
+        tap(app.buttons["atlas.editor.more"], in: app, scroll: true)
+        tap(app.buttons["atlas.asset.addRelationship"], in: app, scroll: true)
+        fill("atlas.inlineAsset.platformName", "Nested Provider", in: app)
+        fill("atlas.inlineAsset.username", "nested-user", in: app)
+        tap(app.buttons["atlas.inlineAsset.confirm"], in: app)
+        save(app)
+        search("Nested Undo Server", in: app)
+        tap(result("asset", in: app), in: app)
+        tap(app.buttons["atlas.asset.accountLink"], in: app, scroll: true)
+        tap(app.buttons["atlas.detail.delete"].firstMatch, in: app, scroll: true)
+        tap(app.buttons["删除"].firstMatch, in: app)
+        let undo = app.buttons["atlas.undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 6) // Regression: the former root-only banner vanished after 5 seconds.
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertFalse(app.buttons["atlas.asset.accountLink"].exists)
+        tap(undo, in: app)
+        XCTAssertTrue(app.buttons["atlas.asset.accountLink"].waitForExistence(timeout: 8))
+        snapshot("atlas-nested-delete-undo", app: app)
+        closeDetail(app)
+        relaunch(app)
+        search("Nested Undo Server", in: app)
+        tap(result("asset", in: app), in: app)
+        tap(app.buttons["atlas.asset.accountLink"], in: app, scroll: true)
+        XCTAssertTrue(app.staticTexts["nested-user"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testCompactLayoutAndLargeText() {
+        let app = launch(largeText: true, seedCount: 60)
+        search("Seed Asset 060", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+        snapshot("atlas-large-data-search", app: app)
+        begin("note", in: app)
+        fill("atlas.asset.name", "Large Text New Record With A Long Name", in: app)
+        XCTAssertTrue(app.buttons["atlas.editor.save"].isHittable)
+        XCTAssertTrue(app.buttons["atlas.editor.cancel"].isHittable)
+        snapshot("atlas-large-text-editor", app: app)
+        save(app)
+        search("Large Text New Record", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+        relaunch(app)
+        search("Large Text New Record", in: app)
+        XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
     }
 }
