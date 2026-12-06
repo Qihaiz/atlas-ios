@@ -294,6 +294,7 @@ struct EntityBadge: View {
 // MARK: - Toast
 
 struct ToastBanner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String?
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil

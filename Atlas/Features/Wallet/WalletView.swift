@@ -41,7 +41,7 @@ struct WalletView: View {
                         .accessibilityLabel("\(identity.kind.title)，\(identity.label)，\(Mask.of(identity.value))")
                         .accessibilityHint("打开详情")
                         .containerRelativeFrame(.horizontal)
-                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                        .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
                             let d = reduceMotion ? 0 : phase.value
                             let ad = min(abs(d), 1.6)
                             return content

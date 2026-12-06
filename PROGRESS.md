@@ -45,6 +45,13 @@
 
 ### 集成前已实际执行
 
+### 首次集成真实结果
+
+- 实现提交 `76b1e249ef7611f7af83b8a8ac5efa0f9abe1927`；CI提交 `77e04f77fbdea545c6a802fe1041bc2088c3b844`。
+- [run 47687623530](https://github.com/Qihaiz/atlas-ios/actions/runs/47687623530) 已真实执行：工具链选择、XcodeGen、22项工具测试及工程生成成功；Release构建失败（BUILD-005），单元/UI因构建失败尚未运行，没有生成IPA。
+- 实际诊断：`SheetKit.swift:323 cannot find 'reduceMotion' in scope`；另有Wallet环境属性在Sendable闭包中访问警告。已登记后补环境变量和显式值捕获，等待新SHA验证。
+- 失败证据工件 `Atlas-verification-77e04f77fbdea545c6a802fe1041bc2088c3b844` / artifact `16003802283` 已保留完整日志。失败不被忽略，也不按旧提交结果关闭问题。
+
 - 本地主代理及各模块负责人执行 `git diff --check` 均无错误；本地22项工具回归全部通过，不能替代Swift编译。
 - 数据模块由产品实现者独立复审，修正旧密文未规范化落盘、差异元数据丢失、未知字段静默忽略、重复节点ID与极端日期写入边界。
 - UI模块由安全负责人独立复审，修正SecretRow离页异步复制、备注剪贴板、嵌套详情撤销不可达。
