@@ -157,6 +157,7 @@ struct InlineIdentityEditor: View {
                 Picker("类型", selection: $kind) {
                     ForEach(IdentityKind.allCases) { item in Text(item.title).tag(item) }
                 }.pickerStyle(.segmented)
+                    .accessibilityIdentifier("atlas.inlineIdentity.kind")
                 TextField(kind == .email ? "邮箱地址" : "手机号", text: $value)
                     .keyboardType(kind == .email ? .emailAddress : .phonePad)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -171,7 +172,10 @@ struct InlineIdentityEditor: View {
             }
             .navigationTitle("添加邮箱或手机号")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { if value.isEmpty && label.isEmpty { dismiss() } else { discard = true } } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { if value.isEmpty && label.isEmpty { dismiss() } else { discard = true } }
+                        .accessibilityIdentifier("atlas.inlineIdentity.cancel")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("加入") {
                         if let existing { onSelect(existing, false) }
@@ -188,6 +192,7 @@ struct InlineIdentityEditor: View {
         .interactiveDismissDisabled(!value.isEmpty || !label.isEmpty)
         .confirmationDialog("放弃未保存的联系方式？", isPresented: $discard) {
             Button("放弃修改", role: .destructive) { dismiss() }
+                .accessibilityIdentifier("atlas.inlineIdentity.discard")
             Button("继续编辑", role: .cancel) {}
         }
     }
@@ -205,6 +210,7 @@ struct RecordNotes: View {
                 SheetGroup {
                     Text(text).font(AtlasFont.cell).foregroundStyle(AtlasColor.label)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                        .accessibilityIdentifier("atlas.notes.content")
                     SheetDivider()
                     Button {
                         SecureClipboard.copy(text)

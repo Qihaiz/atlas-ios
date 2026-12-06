@@ -333,8 +333,10 @@ struct EntityEditor: View {
                             Button(role: .destructive) { draft.nodes.removeAll { $0.id == node.id } } label: {
                                 Image(systemName: "minus.circle.fill").frame(width: 44, height: 44)
                             }.accessibilityLabel("删除节点")
+                                .accessibilityIdentifier("atlas.node.delete." + node.id.uuidString)
                         }
                         TextField("端口", text: nodeBinding(node.id, \.port)).keyboardType(.numberPad).accessibilityLabel("节点端口")
+                            .accessibilityIdentifier("atlas.node.port." + node.id.uuidString)
                         TextField("备注", text: nodeBinding(node.id, \.note)).accessibilityLabel("节点备注")
                     }.padding(16)
                     SheetDivider()
@@ -343,6 +345,7 @@ struct EntityEditor: View {
                     Label("添加节点", systemImage: "plus.circle").font(AtlasFont.cell)
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 16)
                 }
+                .accessibilityIdentifier("atlas.node.add")
             }
         }
     }

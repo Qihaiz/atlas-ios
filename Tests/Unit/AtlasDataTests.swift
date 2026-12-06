@@ -368,6 +368,86 @@ final class AtlasDataTests: XCTestCase {
         XCTAssertEqual(reopened.assets, store.assets)
     }
 
+    @MainActor func testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = VaultStorage(directory: directory, debugKey: SymmetricKey(size: .bits256))
+        let store = try seededStore(storage)
+        let retained = try XCTUnwrap(store.assets.first)
+        XCTAssertEqual(ArchivePolicy.searchCacheLimit, 512)
+        XCTAssertEqual(Store.searchCacheEntryCount, 0)
+        for index in 0..<512 {
+            _ = Store.latinForm("Latin cache entry \(index)")
+            _ = Store.initials("首字缓存条目 \(index)")
+        }
+        XCTAssertEqual(Store.searchCacheEntryCount, 512 * 2)
+        for index in 512..<1300 {
+            _ = Store.latinForm("Latin cache entry \(index)")
+            _ = Store.initials("首字缓存条目 \(index)")
+            XCTAssertLessThanOrEqual(Store.searchCacheEntryCount, 512 * 2)
+        }
+        XCTAssertGreaterThan(Store.searchCacheEntryCount, 0)
+        XCTAssertTrue(store.delete(retained))
+        XCTAssertEqual(Store.searchCacheEntryCount, 0, "Deleting a record must discard cached searchable text.")
+        XCTAssertTrue(store.search(retained.name).isEmpty)
+
+        let longNote = String(repeating: "中", count: 20_000)
+        XCTAssertEqual(Store.latinForm(longNote), Store.latinForm(String(longNote.prefix(256))))
+        XCTAssertEqual(Store.initials(longNote), Store.initials(String(longNote.prefix(256))))
+        _ = Store.latinForm("Text from before import")
+        _ = Store.initials("导入前的文字")
+        XCTAssertGreaterThan(Store.searchCacheEntryCount, 0)
+        var imported = Entity(kind: .note)
+        imported.name = "Imported cache sentinel"
+        var archive = Store.Archive(); archive.assets = [imported]
+        XCTAssertTrue(store.importData(try JSONEncoder().encode(archive)))
+        XCTAssertEqual(Store.searchCacheEntryCount, 0, "Import must discard searchable text from the previous ledger.")
+        XCTAssertEqual(store.search(imported.name).assets.map(\.id), [imported.id])
+        XCTAssertTrue(store.search(retained.name).isEmpty)
+    }
+
+    @MainActor func testMonthlyCostsExcludeIncompleteAndInactiveRecordsAndConvertWithinEachCurrency() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = VaultStorage(directory: directory, debugKey: SymmetricKey(size: .bits256))
+        let store = Store(storage: storage, automaticBackups: false)
+        func fee(_ kind: EntityKind, _ name: String, _ amount: String, _ currency: String,
+                 cycle: String = "每月", status: EntityStatus = .active) -> Entity {
+            var value = Entity(kind: kind)
+            value.name = name; value.amount = amount; value.currency = currency
+            value.cycle = cycle; value.status = status
+            return value
+        }
+        let records = [
+            fee(.server, "Monthly server", "10", "USD"),
+            fee(.card, "Monthly card fee", "3.5", "USD"),
+            fee(.domain, "Annual domain fee", "120", "USD"),
+            fee(.subscription, "Monthly subscription", "6", "USD"),
+            fee(.subscription, "Quarterly subscription", "30", "EUR", cycle: "每季"),
+            fee(.subscription, "Yearly subscription", "120", "EUR", cycle: "每年"),
+            fee(.domain, "Annual local domain", "1200", "CNY"),
+            fee(.subscription, "Amount not known", "", "JPY"),
+            fee(.server, "Free server", "0", "JPY"),
+            fee(.subscription, "Cycle not known", "999", "CHF", cycle: "尚未确认"),
+            fee(.subscription, "One-time purchase", "999", "GBP", cycle: "一次性"),
+            fee(.card, "Closed card", "999", "AUD", status: .closed),
+            fee(.note, "Unclassified information", "999", "CAD"),
+            fee(.domain, "Idle domain", "1200", "HKD", status: .idle),
+            fee(.subscription, "Frozen subscription", "999", "SGD", status: .frozen)
+        ]
+        for record in records { XCTAssertTrue(store.saveAsset(record), record.name) }
+        let expected: [String: Decimal] = ["USD": Decimal(59) / 2, "EUR": Decimal(20), "CNY": Decimal(100)]
+        XCTAssertEqual(store.monthlyCosts, expected)
+        XCTAssertEqual(store.monthlyCost, 0, "Different currencies must not be added into an unlabeled scalar.")
+        for excludedCurrency in ["JPY", "CHF", "GBP", "AUD", "CAD", "HKD", "SGD"] {
+            XCTAssertNil(store.monthlyCosts[excludedCurrency], "Excluded records must not create a currency total.")
+        }
+        let reopened = Store(storage: storage, automaticBackups: false)
+        XCTAssertFalse(reopened.storageBlocked)
+        XCTAssertEqual(reopened.monthlyCosts, expected)
+        XCTAssertEqual(reopened.assets.count, records.count)
+    }
+
     private func webFixture() -> [String: Any] {
         [
             "app": "atlas", "version": 1, "exportedAt": "2026-12-07T00:00:00Z",

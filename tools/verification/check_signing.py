@@ -80,9 +80,13 @@ def validate_metadata(bundle_id, signed, profile, signer_der, now=None, device_u
     if not isinstance(groups, list):
         groups = []
         issues.append("keychain_groups_invalid")
+    atlas_keychain_groups = {prefix + "." + EXPECTED_BUNDLE for prefix in prefixes}
     for group in groups:
         if not isinstance(group, str) or not any(group.startswith(prefix + ".") for prefix in prefixes if isinstance(prefix, str)):
             issues.append("keychain_prefix_mismatch")
+        elif group not in atlas_keychain_groups:
+            # A profile allowance does not establish ownership of a vendor's shared group.
+            review.append("keychain_group_ownership_requires_review")
     certificates = profile.get("DeveloperCertificates", [])
     if not isinstance(certificates, list) or not signer_der or signer_der not in certificates:
         issues.append("signing_certificate_not_in_profile")

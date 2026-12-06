@@ -38,13 +38,24 @@ final class AtlasInteractionTests: XCTestCase {
         element.tap()
     }
 
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, towardsTop: Bool = false) {
+        // Short drags keep small rows reachable at the largest accessibility size.
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.35 : 0.70))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.60 : 0.45))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 8))
+        XCTAssertTrue(element.isHittable, "Offscreen control or row: \(element.identifier)")
+    }
+
     @MainActor private func fill(_ identifier: String, _ value: String, in app: XCUIApplication) {
         let field = app.textFields[identifier].firstMatch
         tap(field, in: app, scroll: true)
-        if let previous = field.value as? String, !previous.isEmpty, previous != field.placeholderValue {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
-        }
-        field.typeText(value)
+        let submits = value.hasSuffix("\n")
+        field.atlasReplaceText(with: submits ? String(value.dropLast()) : value)
+        if submits { field.typeText("\n") }
     }
 
     @MainActor private func begin(_ kind: String, in app: XCUIApplication) {
@@ -65,12 +76,16 @@ final class AtlasInteractionTests: XCTestCase {
 
     @MainActor private func search(_ text: String, in app: XCUIApplication) {
         tap(app.tabBars.buttons["搜索"], in: app)
-        let field = app.textFields["atlas.search.field"]
+        let field = app.textFields["atlas.search.field"].firstMatch
         tap(field, in: app)
-        if let previous = field.value as? String, !previous.isEmpty, previous != field.placeholderValue {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
-        }
-        field.typeText(text + "\n")
+        field.atlasReplaceText(with: text)
+        field.typeText("\n")
+    }
+
+    @MainActor private func topButton(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        // Presented sheets and confirmation dialogs can retain covered or parent AX nodes.
+        let candidates = app.buttons.matching(identifier: identifier).allElementsBoundByIndex
+        return candidates.last(where: { $0.isHittable }) ?? candidates.last ?? app.buttons[identifier].firstMatch
     }
 
     @MainActor private func result(_ kind: String, in app: XCUIApplication) -> XCUIElement {
@@ -85,7 +100,7 @@ final class AtlasInteractionTests: XCTestCase {
     }
 
     @MainActor private func closeDetail(_ app: XCUIApplication) {
-        tap(app.buttons["完成"].firstMatch, in: app)
+        tap(topButton("完成", in: app), in: app)
         XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 10))
     }
 
@@ -192,7 +207,7 @@ final class AtlasInteractionTests: XCTestCase {
         save(app, continueAdding: true)
         fill("atlas.asset.name", "Discard Unsaved Record", in: app)
         tap(app.buttons["atlas.editor.cancel"], in: app)
-        tap(app.buttons["atlas.editor.discard"], in: app)
+        tap(topButton("atlas.editor.discard", in: app), in: app)
         closeTypePickerIfShown(app)
         relaunch(app)
         search("Keep Saved Record", in: app)
@@ -223,7 +238,7 @@ final class AtlasInteractionTests: XCTestCase {
         tap(app.buttons["atlas.detail.edit"], in: app, scroll: true)
         fill("atlas.account.username", "must-not-save", in: app)
         tap(app.buttons["atlas.editor.cancel"], in: app)
-        tap(app.buttons["atlas.editor.discard"], in: app)
+        tap(topButton("atlas.editor.discard", in: app), in: app)
         XCTAssertFalse(app.staticTexts["must-not-save"].exists)
         closeDetail(app)
         relaunch(app)
@@ -265,12 +280,37 @@ final class AtlasInteractionTests: XCTestCase {
         fill("atlas.inlineAsset.username", "nested-user", in: app)
         tap(app.buttons["atlas.inlineAsset.confirm"], in: app)
         save(app)
+
+        tap(app.tabBars.buttons["关系"], in: app)
+        XCTAssertTrue(app.staticTexts["0 身份 · 1 账户 · 1 平台 · 1 资产"].waitForExistence(timeout: 8))
+        let accountNode = app.buttons["账户，nested-user"]
+        let platformNode = app.buttons["平台，Nested Provider"]
+        let assetNode = app.buttons["资产，Nested Undo Server"]
+        for node in [accountNode, platformNode, assetNode] {
+            reveal(node, in: app)
+        }
+        snapshot("atlas-relationships-without-identity", app: app)
+        // The initial account center and both direct neighbors remain operable without an identity.
+        tap(accountNode, in: app)
+        XCTAssertTrue(app.navigationBars["nested-user"].waitForExistence(timeout: 8))
+        closeDetail(app)
+        tap(platformNode, in: app)
+        XCTAssertTrue(app.buttons["atlas.graph.choose"].label.contains("Nested Provider"))
+        tap(platformNode, in: app)
+        XCTAssertTrue(app.navigationBars["Nested Provider"].waitForExistence(timeout: 8))
+        closeDetail(app)
+        tap(assetNode, in: app)
+        XCTAssertTrue(app.buttons["atlas.graph.choose"].label.contains("Nested Undo Server"))
+        tap(assetNode, in: app)
+        XCTAssertTrue(app.navigationBars["Nested Undo Server"].waitForExistence(timeout: 8))
+        closeDetail(app)
+
         search("Nested Undo Server", in: app)
         tap(result("asset", in: app), in: app)
         tap(app.buttons["atlas.asset.accountLink"], in: app, scroll: true)
-        tap(app.buttons["atlas.detail.delete"].firstMatch, in: app, scroll: true)
-        tap(app.buttons["删除"].firstMatch, in: app)
-        let undo = app.buttons["atlas.undo"].firstMatch
+        tap(topButton("atlas.detail.delete", in: app), in: app, scroll: true)
+        tap(topButton("删除", in: app), in: app)
+        let undo = topButton("atlas.undo", in: app)
         XCTAssertTrue(undo.waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: 6) // Regression: the former root-only banner vanished after 5 seconds.
         XCTAssertTrue(undo.isHittable)
@@ -291,6 +331,42 @@ final class AtlasInteractionTests: XCTestCase {
         search("Seed Asset 060", in: app)
         XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
         snapshot("atlas-large-data-search", app: app)
+
+        tap(app.tabBars.buttons["记录"], in: app)
+        tap(app.buttons["资产"].firstMatch, in: app)
+        fill("atlas.records.query", "Seed Asset 060\n", in: app)
+        let records = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "atlas.record."))
+        let selectedRecord = records.matching(NSPredicate(format: "label CONTAINS %@", "Seed Asset 060")).firstMatch
+        reveal(selectedRecord, in: app)
+        XCTAssertEqual(records.count, 1)
+        snapshot("atlas-records-search", app: app)
+
+        reveal(app.textFields["atlas.records.query"], in: app, towardsTop: true)
+        tap(app.buttons["全部状态"].firstMatch, in: app)
+        tap(app.buttons["已注销"].firstMatch, in: app)
+        let noResults = app.staticTexts["没有匹配的记录"]
+        reveal(noResults, in: app)
+        XCTAssertEqual(records.count, 0)
+        snapshot("atlas-records-filter-empty", app: app)
+
+        reveal(app.buttons["重置"], in: app, towardsTop: true)
+        tap(app.buttons["重置"], in: app)
+        let query = app.textFields["atlas.records.query"]
+        XCTAssertTrue(query.value as? String == "" || query.value as? String == query.placeholderValue)
+        XCTAssertTrue(app.buttons["全部状态"].exists)
+        XCTAssertFalse(app.buttons["重置"].exists)
+        XCTAssertFalse(noResults.exists)
+        tap(app.buttons["最近添加"].firstMatch, in: app)
+        tap(app.buttons["名称顺序"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["名称顺序"].waitForExistence(timeout: 8))
+        let firstSorted = records.element(boundBy: 0)
+        reveal(firstSorted, in: app)
+        XCTAssertTrue(firstSorted.label.contains("Seed Asset 001"))
+        let secondSorted = records.element(boundBy: 1)
+        reveal(secondSorted, in: app)
+        XCTAssertTrue(secondSorted.label.contains("Seed Asset 002"))
+        snapshot("atlas-records-name-sort", app: app)
+
         begin("note", in: app)
         fill("atlas.asset.name", "Large Text New Record With A Long Name", in: app)
         XCTAssertTrue(app.buttons["atlas.editor.save"].isHittable)
@@ -302,5 +378,67 @@ final class AtlasInteractionTests: XCTestCase {
         relaunch(app)
         search("Large Text New Record", in: app)
         XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testServerNodeDeletionPreservesRemainingPortsAndRelaunch() {
+        let app = launch()
+        begin("server", in: app)
+        fill("atlas.asset.name", "Node Deletion Server", in: app)
+        save(app)
+        search("Node Deletion Server", in: app)
+        tap(result("asset", in: app), in: app)
+        tap(app.buttons["atlas.detail.edit"], in: app, scroll: true)
+
+        let portPrefix = "atlas.node.port."
+        var portIdentifiers: [String] = []
+        for port in ["10001", "10002", "10003"] {
+            tap(app.buttons["atlas.node.add"], in: app, scroll: true)
+            let newPort = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier IN %@)", argumentArray: [portPrefix, portIdentifiers])).firstMatch
+            reveal(newPort, in: app)
+            XCTAssertTrue(newPort.identifier.hasPrefix(portPrefix))
+            portIdentifiers.append(newPort.identifier)
+            fill(newPort.identifier, port, in: app)
+        }
+        XCTAssertEqual(Set(portIdentifiers).count, 3)
+        let deleteIdentifiers = portIdentifiers.map { "atlas.node.delete." + String($0.dropFirst(portPrefix.count)) }
+        let middleDelete = app.buttons[deleteIdentifiers[1]]
+        reveal(middleDelete, in: app, towardsTop: true)
+        tap(middleDelete, in: app)
+        XCTAssertFalse(app.textFields[portIdentifiers[1]].exists)
+        let firstPort = app.textFields[portIdentifiers[0]]
+        let lastPort = app.textFields[portIdentifiers[2]]
+        reveal(firstPort, in: app, towardsTop: true)
+        XCTAssertEqual(firstPort.value as? String, "10001")
+        reveal(lastPort, in: app)
+        XCTAssertEqual(lastPort.value as? String, "10003")
+        snapshot("atlas-node-delete-middle", app: app)
+
+        // Editing the surviving last row also verifies its binding still addresses the same UUID.
+        fill(portIdentifiers[2], "10033", in: app)
+        reveal(firstPort, in: app, towardsTop: true)
+        XCTAssertEqual(firstPort.value as? String, "10001")
+        reveal(app.buttons[deleteIdentifiers[0]], in: app, towardsTop: true)
+        tap(app.buttons[deleteIdentifiers[0]], in: app)
+        XCTAssertFalse(firstPort.exists)
+        reveal(lastPort, in: app)
+        XCTAssertEqual(lastPort.value as? String, "10033")
+        reveal(app.buttons[deleteIdentifiers[2]], in: app, towardsTop: true)
+        tap(app.buttons[deleteIdentifiers[2]], in: app)
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", portPrefix)).count, 0)
+        XCTAssertTrue(app.staticTexts["节点 · 0"].waitForExistence(timeout: 8))
+        save(app)
+        closeDetail(app)
+
+        relaunch(app)
+        search("Node Deletion Server", in: app)
+        tap(result("asset", in: app), in: app)
+        XCTAssertTrue(app.navigationBars["Node Deletion Server"].waitForExistence(timeout: 8))
+        tap(app.buttons["atlas.detail.edit"], in: app, scroll: true)
+        reveal(app.buttons["atlas.node.add"], in: app)
+        XCTAssertTrue(app.staticTexts["节点 · 0"].exists)
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", portPrefix)).count, 0)
+        snapshot("atlas-nodes-empty-after-relaunch", app: app)
+        tap(app.buttons["atlas.editor.cancel"], in: app)
+        closeDetail(app)
     }
 }

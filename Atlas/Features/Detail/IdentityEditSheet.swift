@@ -55,7 +55,7 @@ struct IdentityEditorBody: View {
                     DisclosureGroup(isExpanded: $more) {
                         VStack(alignment: .leading, spacing: 18) {
                             SheetGroup {
-                                EditField(label: "标签", text: Binding(get: { label }, set: { label = $0; labelEdited = true }), placeholder: "主力、小号、工作（选填）")
+                                EditField(label: "标签", text: Binding(get: { label }, set: { label = $0; labelEdited = true }), placeholder: "主力、小号、工作（选填）", identifier: "atlas.identity.label")
                             }
                             IdentityCardView(identity: Identity(kind: kind, value: value, label: label, skin: skin, note: notes), width: 280, focused: false)
                                 .frame(maxWidth: .infinity)
@@ -206,6 +206,7 @@ struct NotesEditor: View {
             }
             TextEditor(text: $text)
                 .accessibilityLabel("备注")
+                .accessibilityIdentifier("atlas.notes.editor")
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
                 .scrollContentBackground(.hidden)

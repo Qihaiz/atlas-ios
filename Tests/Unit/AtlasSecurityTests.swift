@@ -313,4 +313,107 @@ final class AtlasSecurityTests: XCTestCase {
         XCTAssertFalse(stored)
         XCTAssertFalse(cloud.enabled)
     }
+    @MainActor func testStoreRecoverySurvivesRelaunchAndCanRestoreBothDirections() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let key = SymmetricKey(size: .bits256)
+        func reopen() -> Store {
+            Store(storage: VaultStorage(directory: directory, debugKey: key), automaticBackups: false)
+        }
+        let a = recoveryFixture("A", assetCount: 1)
+        let b = recoveryFixture("B", assetCount: 2)
+        let first = reopen()
+        XCTAssertTrue(first.upsert(a.platforms[0]))
+        XCTAssertTrue(first.add(a.identities[0]))
+        XCTAssertTrue(first.upsert(a.accounts[0]))
+        XCTAssertTrue(first.upsert(a.assets[0]))
+        assertRecoveryContents(first, equalTo: a)
+        XCTAssertTrue(first.importData(try JSONEncoder().encode(b)))
+        assertRecoveryContents(first, equalTo: b)
+
+        let restarted = reopen()
+        XCTAssertTrue(restarted.hasRecovery)
+        XCTAssertEqual(try restarted.recoverySummary(), "1 个联系方式、1 个账户、1 个资产")
+        XCTAssertTrue(restarted.restorePreviousVersion())
+        assertRecoveryContents(restarted, equalTo: a)
+
+        let restoredFromDisk = reopen()
+        assertRecoveryContents(restoredFromDisk, equalTo: a)
+        XCTAssertTrue(restoredFromDisk.hasRecovery)
+        XCTAssertEqual(try restoredFromDisk.recoverySummary(), "1 个联系方式、1 个账户、2 个资产")
+        XCTAssertTrue(restoredFromDisk.restorePreviousVersion())
+        assertRecoveryContents(restoredFromDisk, equalTo: b)
+        assertRecoveryContents(reopen(), equalTo: b)
+    }
+
+    @MainActor func testStoreRecoveryWriteFailureKeepsMemoryDiskAndRecoveryUnchanged() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let key = SymmetricKey(size: .bits256)
+        var rejectLive = false
+        let storage = VaultStorage(directory: directory, debugKey: key, beforeWrite: { url in
+            if rejectLive && url.lastPathComponent == "atlas.vault" { throw CocoaError(.fileWriteOutOfSpace) }
+        })
+        let a = recoveryFixture("A", assetCount: 1)
+        let b = recoveryFixture("B", assetCount: 2)
+        try storage.write(JSONEncoder().encode(a))
+        let store = Store(storage: storage, automaticBackups: false)
+        XCTAssertTrue(store.importData(try JSONEncoder().encode(b)))
+        let liveBytes = try Data(contentsOf: storage.vaultURL)
+        let recoveryBytes = try Data(contentsOf: storage.recoveryURL)
+        let recoveryContents = try XCTUnwrap(storage.readRecovery())
+        let recoverySummary = try store.recoverySummary()
+
+        rejectLive = true
+        XCTAssertFalse(store.restorePreviousVersion())
+        XCTAssertNotNil(store.storageError)
+        assertRecoveryContents(store, equalTo: b)
+        XCTAssertEqual(try Data(contentsOf: storage.vaultURL), liveBytes)
+        XCTAssertEqual(try Data(contentsOf: storage.recoveryURL), recoveryBytes)
+        XCTAssertEqual(try storage.readRecovery(), recoveryContents)
+        XCTAssertTrue(store.hasRecovery)
+        XCTAssertEqual(try store.recoverySummary(), recoverySummary)
+        let restarted = Store(storage: VaultStorage(directory: directory, debugKey: key), automaticBackups: false)
+        assertRecoveryContents(restarted, equalTo: b)
+        XCTAssertTrue(restarted.hasRecovery)
+        XCTAssertEqual(try restarted.recoverySummary(), recoverySummary)
+    }
+
+    @MainActor private func recoveryFixture(_ name: String, assetCount: Int) -> Store.Archive {
+        var archive = Store.Archive()
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        var identity = Identity(kind: .email, value: name.lowercased() + "@example.com", label: name, skin: .deepSea)
+        identity.createdAt = date
+        var platform = Platform(name: "Recovery " + name)
+        platform.createdAt = date
+        var account = Account(platformID: platform.id)
+        account.username = "user-" + name
+        account.secret = "synthetic-secret-" + name
+        account.identityIDs = [identity.id]
+        account.createdAt = date
+        archive.identities = [identity]
+        archive.platforms = [platform]
+        archive.accounts = [account]
+        archive.assets = (0..<assetCount).map { index in
+            var asset = Entity(kind: .server)
+            asset.name = name + "-server-" + String(index)
+            asset.platformID = platform.id
+            asset.accountID = account.id
+            asset.createdAt = date
+            asset.expiryEnabled = false
+            return asset
+        }
+        return archive
+    }
+
+    @MainActor private func assertRecoveryContents(_ store: Store, equalTo archive: Store.Archive,
+                                                   file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(store.storageBlocked, file: file, line: line)
+        XCTAssertEqual(store.identities, archive.identities, file: file, line: line)
+        XCTAssertEqual(store.platforms, archive.platforms, file: file, line: line)
+        XCTAssertEqual(store.accounts, archive.accounts, file: file, line: line)
+        XCTAssertEqual(store.assets, archive.assets, file: file, line: line)
+        XCTAssertEqual(store.lastBackup, archive.lastBackup, file: file, line: line)
+    }
+
 }

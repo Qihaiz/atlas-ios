@@ -196,17 +196,36 @@ private enum UITestVault {
                 key = SymmetricKey(size: .bits256)
                 try key.withUnsafeBytes { try Data($0).write(to: keyURL, options: [.atomic, .completeFileProtection]) }
             }
-            let storage = VaultStorage(directory: directory, debugKey: key)
-            if arguments.contains("--atlas-test-reset"), let rawCount = argument("--atlas-test-seed-count"), let count = Int(rawCount) {
+            let seedStorage = VaultStorage(directory: directory, debugKey: key)
+            if arguments.contains("--atlas-test-reset"),
+               argument("--atlas-test-seed-count") != nil || argument("--atlas-test-seed-identities") != nil {
                 var archive = Store.Archive()
-                archive.assets = (0..<min(max(count, 0), 1000)).map { index in
+                let assetCount = Int(argument("--atlas-test-seed-count") ?? "0") ?? 0
+                let identityCount = Int(argument("--atlas-test-seed-identities") ?? "0") ?? 0
+                archive.assets = (0..<min(max(assetCount, 0), 1000)).map { index in
                     var value = Entity(kind: .note)
                     value.name = String(format: "Seed Asset %03d", index + 1)
                     return value
                 }
-                try storage.write(JSONEncoder().encode(archive))
+                archive.identities = (0..<min(max(identityCount, 0), 1000)).map { index in
+                    Identity(kind: .email, value: String(format: "seed%03d@example.com", index + 1),
+                             label: String(format: "Seed Contact %03d", index + 1), skin: .deepSea)
+                }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                try seedStorage.write(encoder.encode(archive))
             }
-            return Store(storage: storage, automaticBackups: false)
+            // Arm after Store has loaded: fail one user mutation, never fixture creation or migration.
+            var failNextSave = false
+            let storage = VaultStorage(directory: directory, debugKey: key) { url in
+                if failNextSave && url.lastPathComponent == "atlas.vault" {
+                    failNextSave = false
+                    throw VaultError.invalidArchive("合成测试：模拟存储写入失败，请重试")
+                }
+            }
+            let store = Store(storage: storage, automaticBackups: false)
+            failNextSave = arguments.contains("--atlas-test-fail-first-save")
+            return store
         } catch {
             // A broken test fixture must fail its test, never fall back to a real user vault.
             fatalError("Unable to prepare synthetic UI test vault: \(error.localizedDescription)")

@@ -45,6 +45,14 @@ certificates and unpermitted entitlements. App ID prefix may differ from Team ID
 when the profile correctly authorizes it. Container entitlements still require
 ownership review. Unexpected extension bundles require separate review.
 
+For explicit Keychain access groups, this check accepts only an allowed App ID
+prefix followed by `.com.qihaiz.atlas` without an ownership review. Additional
+groups require `needs_review` even when the profile permits them; a signing
+vendor's shared group is not evidence of a private Atlas data boundary. A missing
+explicit group is treated as the app default for this check. Prefix and Team ID
+may still differ when the profile authorizes that combination. This review flag
+does not claim that data was stored in the extra group or disclosed to anyone.
+
 Exit codes:
 
 - `0`: inspected metadata checks passed; runtime capabilities remain unverified.

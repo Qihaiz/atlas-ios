@@ -124,6 +124,7 @@ struct HomeView: View {
                         if current?.id == identity.id { Image(systemName: "checkmark") }
                     }.frame(minHeight: 48)
                 }
+                .accessibilityIdentifier("atlas.identities.choice." + identity.id.uuidString)
             }.searchable(text: $identityQuery, prompt: "标签、邮箱或号码")
                 .navigationTitle("选择\(kind.title)")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showIdentityPicker = false } } }

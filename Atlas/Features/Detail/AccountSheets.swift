@@ -345,7 +345,9 @@ struct AccountEditor: View {
         }
         .confirmationDialog("发现相似账户", isPresented: $duplicatePrompt, titleVisibility: .visible) {
             Button("仍保存为独立账户") { performSave(pendingContinue) }
+                .accessibilityIdentifier("atlas.account.duplicate.keep")
             Button("返回检查", role: .cancel) {}
+                .accessibilityIdentifier("atlas.account.duplicate.cancel")
         } message: {
             Text("同一平台已有相同用户名的记录。Atlas 不会自动合并，也不会覆盖已有账户。")
         }

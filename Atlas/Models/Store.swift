@@ -28,6 +28,7 @@ final class Store: ObservableObject {
         var platforms: [Platform]
         var accounts: [Account]
         var assets: [Entity]
+        var lastBackup: Date?
     }
 
     init(storage: VaultStorage = VaultStorage(), automaticBackups: Bool = true) {
@@ -268,7 +269,7 @@ final class Store: ObservableObject {
     // MARK: - 撤销
 
     private func snapshot(_ archive: Archive) -> Snapshot {
-        Snapshot(identities: archive.identities, platforms: archive.platforms, accounts: archive.accounts, assets: archive.assets)
+        Snapshot(identities: archive.identities, platforms: archive.platforms, accounts: archive.accounts, assets: archive.assets, lastBackup: archive.lastBackup)
     }
     private func invalidateUndo() {
         undoState = nil
@@ -304,6 +305,7 @@ final class Store: ObservableObject {
         restored.platforms = undoState.platforms
         restored.accounts = undoState.accounts
         restored.assets = undoState.assets
+        restored.lastBackup = undoState.lastBackup
         apply(restored)
         if saveNow() { invalidateUndo() } else { apply(before) }
     }
@@ -658,19 +660,21 @@ final class Store: ObservableObject {
     #endif
 
     static func latinForm(_ text: String) -> String {
-        if let hit = latinCache[text] { return hit }
-        let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? text
+        let bounded = String(text.prefix(256))
+        if let hit = latinCache[bounded] { return hit }
+        let latin = bounded.applyingTransform(.mandarinToLatin, reverse: false) ?? bounded
         let result = latin.folding(options: .diacriticInsensitive, locale: .current)
             .replacingOccurrences(of: " ", with: "")
             .lowercased()
         if latinCache.count >= ArchivePolicy.searchCacheLimit { latinCache.removeAll(keepingCapacity: true) }
-        latinCache[text] = result
+        latinCache[bounded] = result
         return result
     }
 
     static func initials(_ text: String) -> String {
-        if let hit = initialsCache[text] { return hit }
-        let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? ""
+        let bounded = String(text.prefix(256))
+        if let hit = initialsCache[bounded] { return hit }
+        let latin = bounded.applyingTransform(.mandarinToLatin, reverse: false) ?? ""
         let result = latin
             .split(separator: " ")
             .compactMap { $0.first }
@@ -679,7 +683,7 @@ final class Store: ObservableObject {
             .folding(options: .diacriticInsensitive, locale: .current)
             .lowercased()
         if initialsCache.count >= ArchivePolicy.searchCacheLimit { initialsCache.removeAll(keepingCapacity: true) }
-        initialsCache[text] = result
+        initialsCache[bounded] = result
         return result
     }
 

@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-2026-12-07：阶段0/1只读审计、阶段2完整计划及交叉审查已完成，计划先行提交 `9691c07eb1bd33971aec00ac6b0ea8da4aa7b78f`。P1–P4实现与交叉复审已进入集成，Xcode/模拟器结果尚待本分支真实执行。本文随真实结果追加，不将代码存在记为验收完成。
+2026-12-07：阶段0/1只读审计、阶段2完整计划及交叉审查已完成，计划先行提交 `9691c07eb1bd33971aec00ac6b0ea8da4aa7b78f`。本分支已实际执行两次 Actions；最新已完成的 `db94bf7` Release构建与66项单元测试通过，但9项UI中5项失败，整体未通过，未生成IPA。失败证据已定位，当前修复及扩充覆盖等待下一提交完整重跑。本文不将代码存在或部分测试通过记为全部验收完成。
 
 ## 已核实基线
 
@@ -30,12 +30,12 @@
 |阶段|计划目标|实际状态|证据|
 |---|---|---|---|
 |P0|只读认知/审计/计划/交叉审查|已提交|9691c07；上述SHA、日志、AUDIT及三份独立报告|
-|P1|数据/迁移/原子录入|实现及独立复审完成，待CI|schema3/NativeValidator/LegacyImporter；AtlasDataTests 15条|
-|P2|安全/备份/恢复|实现及独立复审完成，待CI|恢复journal/认证permit/备份状态；AtlasSecurityTests 15条|
-|P3|产品/UI|实现及交叉复审完成，待模拟器|渐进式表单、4类详情、关系图；关系单元4条；UI固定9条|
-|P4|提醒/快捷入口|实现及复审修复进行中|通知去重/授权取消用例；快捷入口不触碰资产数据|
-|P5|Xcode/单元/UI/IPA|CI已配置；本地验证脚本22/22通过|python3 -m unittest discover -s tools/verification/tests -v；尚无新SHA构建结果|
-|P6|独立复审/最终四图/交付|模块交叉复审已做；交付验收未完成|DATA-005…008、NOTIF-002、SYS-002、UX-018已登记后修复|
+|P1|数据/迁移/原子录入|已运行版本的数据15条、原回归10条均通过；新增断言待新CI|schema3/NativeValidator/LegacyImporter；当前Data17条|
+|P2|安全/备份/恢复|已运行版本Security15条通过；当前新增2条Store集成待CI|恢复journal/认证permit/备份状态；当前Security17条|
+|P3|产品/UI|关系单元4条通过；UI4过5败；定位后修正并扩充，待重跑|当前18个UI方法，含新分类/手机号取消/重复/打码/60联系方式/失败保存|
+|P4|提醒/快捷入口|通知单元22条通过；快捷指令系统调用待真机|通知事件、授权取消、合并与失败；App Intent不读取凭据|
+|P5|Xcode/单元/UI/IPA|db94bf7 Release通过，整体UI未通过，无IPA；工具34条本地通过|完整日志/xcresult及7张真实PNG已取得；新标准88项XCTest+compact1待执行|
+|P6|独立复审/最终四图/交付|模块交叉复审及实际源码四类图已完成；最终验收未完成|新增DATA-009、UX-019、BUILD-006、TEST-006/007均先登记后修正|
 
 ## 交叉审查结论
 
@@ -51,6 +51,18 @@
 - [run 47687623530](https://github.com/Qihaiz/atlas-ios/actions/runs/47687623530) 已真实执行：工具链选择、XcodeGen、22项工具测试及工程生成成功；Release构建失败（BUILD-005），单元/UI因构建失败尚未运行，没有生成IPA。
 - 实际诊断：`SheetKit.swift:323 cannot find 'reduceMotion' in scope`；另有Wallet环境属性在Sendable闭包中访问警告。已登记后补环境变量和显式值捕获，等待新SHA验证。
 - 失败证据工件 `Atlas-verification-77e04f77fbdea545c6a802fe1041bc2088c3b844` / artifact `16003802283` 已保留完整日志。失败不被忽略，也不按旧提交结果关闭问题。
+
+### 第二次集成真实结果
+
+- 提交 `db94bf7a91998a956628c8baadc5654da74882b8`；[run 47687856713](https://github.com/Qihaiz/atlas-ios/actions/runs/47687856713)，整体 **failure**。Release构建通过；22项Python工具测试通过；75项XCTest中70通过、5失败、0跳过。其中66项单元全部通过，9项UI中4通过5失败；小屏lane因标准lane失败未执行，没有IPA。
+- 实际设备为 iPhone 17 Pro / iOS 26.5 (23F77)；Xcode26.6。完整 `standard-xcresult-summary.json` 与完整日志一致。工件 [16004073484](https://github.com/Qihaiz/atlas-ios/actions/runs/47687856713/artifacts/16004073484) 324,413,560字节，SHA256 `8ce4c4dec0d6ff985f6ac5c78bd6fa7f427ae43912972669e8d65272d322b30c`。
+- 通过的UI：CoreTabsAndAddCancel、FirstLaunchCanSkipWithoutRecords、ConsecutiveAccountsAndAssetsPersistAfterRelaunch、DeleteUndoAndRelaunch。其余不得标为通过。
+- TEST-006：NameOnly失败时实际名称是 `Old Server Service`，Compact失败时实际查询是 `Large Text New RecordAsset 060`；完整UI层级及二进制Snapshot互证。测试退格没有保证光标位置，保留后缀；共享输入替换改为系统选段、清空断言、最终字段值断言，原精确预期保留。
+- TEST-007：InlineIdentity/Discard同一个确认sheet存在父/子两个同ID按钮；NestedDelete取到被上层sheet遮住的下层按钮。实际视频末帧仍显示上层账户的删除按钮。修改查询层级，不以删除测试或降低断言处理。
+- 已实际查看大字号表单、初始搜索及嵌套详情视频帧，并导出7张PNG。新截图工具完整校验及独立图像解码均通过这7张文件；**不代表要求的27张截图齐全**。用新门禁检查该失败证据包会正确失败（缺20张）。
+- BUILD-006工具反例已修：每个截图名称绑定实际测试及实际PNG，检查完整数据流、CRC、尺寸、路径与SHA256；34项Python回归本地通过。下一CI必须执行并保存新结果。
+- 新增70单元+18UI的完整固定名单；源码发现门禁继续保留。标准lane88项、compact lane1项，标准27张/compact5张截图。工作流为全部真实操作预留45分钟标准lane与8分钟compact，单个测试180秒保持，作业65分钟并预留证据上传窗口。
+- UX-019修正平台编辑覆盖自定义颜色，复用现有色板；DATA-009修正导入撤销的备份时间。当前所有新增业务和测试差异仍需新提交的构建、测试和截图证据。
 
 - 本地主代理及各模块负责人执行 `git diff --check` 均无错误；本地22项工具回归全部通过，不能替代Swift编译。
 - 数据模块由产品实现者独立复审，修正旧密文未规范化落盘、差异元数据丢失、未知字段静默忽略、重复节点ID与极端日期写入边界。

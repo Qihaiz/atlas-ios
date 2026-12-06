@@ -40,6 +40,8 @@ struct WalletView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(identity.kind.title)，\(identity.label)，\(Mask.of(identity.value))")
                         .accessibilityHint("打开详情")
+                        .accessibilityValue(currentID == identity.id ? "当前卡片" : "")
+                        .accessibilityIdentifier("atlas.wallet.identity." + identity.id.uuidString)
                         .containerRelativeFrame(.horizontal)
                         .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
                             let d = reduceMotion ? 0 : phase.value
@@ -93,6 +95,10 @@ struct Dots: View {
                     }
                 }
             }
-        }.frame(minHeight: 20).accessibilityLabel("第 \(min(index + 1, count)) 项，共 \(count) 项")
+        }.frame(minHeight: 20)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("卡包位置")
+            .accessibilityValue("\(min(index + 1, count)) / \(count)")
+            .accessibilityIdentifier("atlas.wallet.position")
     }
 }

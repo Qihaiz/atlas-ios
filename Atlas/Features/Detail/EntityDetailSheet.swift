@@ -159,6 +159,7 @@ struct EntityDetailSheet: View {
                         SheetHeader(title: "备注")
                         SheetGroup {
                             Text(asset.note)
+                                .accessibilityIdentifier("atlas.notes.content")
                                 .font(AtlasFont.cell)
                                 .foregroundStyle(AtlasColor.label)
                                 .frame(maxWidth: .infinity, alignment: .leading)

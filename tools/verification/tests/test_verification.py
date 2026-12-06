@@ -10,11 +10,12 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_signing import allowed_value, safe_extract_ipa, validate_metadata
 from ipa_manifest import inspect, macho_architectures
-from verify_screenshots import check as check_screenshots
+from verify_screenshots import check as check_screenshots, validate_png
 from verify_test_results import verify, declared_tests
 
 
@@ -109,6 +110,18 @@ class SigningPolicyTests(unittest.TestCase):
         self.assertEqual(result["runtime_capabilities"], "unverified")
         self.assertNotIn("group.synthetic", json.dumps(result))
 
+    def test_additional_keychain_group_requires_ownership_review(self):
+        self.signed["keychain-access-groups"].append("PREFIX0001.vendor-shared")
+        result = self.validate()
+        self.assertEqual(result["status"], "needs_review")
+        self.assertEqual(result["issues"], [])
+        self.assertIn("keychain_group_ownership_requires_review", result["review"])
+        self.assertEqual(result["runtime_capabilities"], "unverified")
+        self.assertNotIn("PREFIX0001.vendor-shared", json.dumps(result))
+        # No explicit group does not invent a vendor group or reject the app default.
+        self.signed.pop("keychain-access-groups")
+        self.assertEqual(self.validate()["status"], "metadata_checks_passed")
+
 
 class ArchiveSafetyTests(unittest.TestCase):
     def test_ipa_path_traversal_is_rejected_before_extraction(self):
@@ -179,6 +192,172 @@ class EvidenceGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "manifest.json").write_text('{"name":"atlas-required"}')
             self.assertEqual(check_screenshots(directory, ["atlas-required"])["status"], "failed")
+
+
+class PNGIntegrityTests(unittest.TestCase):
+    @staticmethod
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+
+    def png(self, *, width=2, height=2, color=6, depth=8, interlace=0, raw=None, palette=None, compressed=None, fragmented=False):
+        # Synthetic pixels exercise the file validator, not an app screenshot.
+        raw = raw if raw is not None else (b"\x00" + b"\xff\x00\x00\xff" * width) * height
+        compressed = compressed if compressed is not None else zlib.compress(raw)
+        data = b"\x89PNG\r\n\x1a\n" + self.chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, depth, color, 0, 0, interlace))
+        if palette is not None:
+            data += self.chunk(b"PLTE", palette)
+        if fragmented:
+            data += self.chunk(b"IDAT", compressed[:2]) + self.chunk(b"IDAT", compressed[2:-2]) + self.chunk(b"IDAT", compressed[-2:])
+        else:
+            data += self.chunk(b"IDAT", compressed)
+        return data + self.chunk(b"IEND", b"")
+
+    def validate(self, data):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "fixture.png")
+            path.write_bytes(data)
+            return validate_png(path)
+
+    def test_complete_png_and_fragmented_idat_are_accepted(self):
+        result = self.validate(self.png(fragmented=True))
+        self.assertEqual((result["width"], result["height"]), (2, 2))
+        self.assertEqual(len(result["sha256"]), 64)
+        # For a 1x1 Adam7 image only the first pass contributes a scanline.
+        interlaced = self.validate(self.png(width=1, height=1, interlace=1, raw=b"\x00\xff\x00\x00\xff"))
+        self.assertEqual((interlaced["width"], interlaced["height"]), (1, 1))
+
+    def test_signature_truncation_missing_end_and_crc_corruption_are_rejected(self):
+        valid = self.png()
+        corrupt_crc = bytearray(valid)
+        corrupt_crc[-1] ^= 1
+        for data in [b"\x89PNG\r\n\x1a\n", valid[:-1], valid[:-12], bytes(corrupt_crc), valid + b"trailing"]:
+            with self.subTest(length=len(data)):
+                with self.assertRaises(ValueError):
+                    self.validate(data)
+
+    def test_compressed_stream_scanline_length_and_filter_are_validated(self):
+        for data in [
+            self.png(compressed=b"not a zlib stream"),
+            self.png(compressed=zlib.compress(b"\x00" * 18)[:-1]),
+            self.png(raw=b"\x00"),
+            self.png(width=1, height=1, raw=b"\x00" * 40),
+            self.png(raw=b"\x05" + b"\x00" * 17),
+        ]:
+            with self.subTest(length=len(data)):
+                with self.assertRaises(ValueError):
+                    self.validate(data)
+
+    def test_palette_indices_and_critical_chunks_are_checked(self):
+        valid_palette = self.png(width=1, height=1, color=3, raw=b"\x00\x00", palette=b"\x00\x00\x00")
+        self.assertEqual(self.validate(valid_palette)["width"], 1)
+        invalid = self.png(width=1, height=1, color=3, raw=b"\x00\x01", palette=b"\x00\x00\x00")
+        with self.assertRaises(ValueError):
+            self.validate(invalid)
+        with self.assertRaises(ValueError):
+            self.validate(self.png(width=1, height=1, color=3, raw=b"\x00\x00"))
+        valid = self.png()
+        with self.assertRaises(ValueError):
+            self.validate(valid[:-12] + self.chunk(b"ABCD", b"") + valid[-12:])
+
+    def test_png_dimension_limits_reject_before_large_inflation(self):
+        for width, height in [(0, 1), (1, 0), (16_000_001, 1)]:
+            with self.subTest(width=width, height=height):
+                with self.assertRaises(ValueError):
+                    self.validate(self.png(width=width, height=height, raw=b"\x00\x00\x00\x00\x00"))
+
+    def test_unrelated_signature_file_cannot_satisfy_named_screenshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            # The reported false positive: arbitrary marker text plus an unrelated 8-byte file.
+            (root / "manifest.json").write_text('{"name":"atlas-required","fileName":"missing.png"}')
+            (root / "unrelated.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
+
+
+class ScreenshotBindingTests(unittest.TestCase):
+    def png(self, root, name):
+        Path(root, name).write_bytes(PNGIntegrityTests().png())
+
+    def manifest(self, root, captures):
+        # Shape and suffix copied from the actual Xcode 26.6 run2 export; data is synthetic.
+        attachments = [
+            {
+                "configurationName": "Test Scheme Action",
+                "deviceId": "synthetic-device",
+                "deviceName": "Atlas-standard",
+                "exportedFileName": filename,
+                "isAssociatedWithFailure": False,
+                "suggestedHumanReadableName": name + "_0_00000000-0000-4000-8000-000000000001.png",
+                "timestamp": 1.0,
+            }
+            for name, filename in captures
+        ]
+        Path(root, "manifest.json").write_text(json.dumps([{
+            "testIdentifier": "AtlasInteractionTests/testSyntheticCapture()",
+            "testIdentifierURL": "test://com.apple.xcode/Atlas/AtlasUITests/AtlasInteractionTests/testSyntheticCapture",
+            "attachments": attachments,
+        }]))
+
+    def test_observed_manifest_structure_binds_name_to_complete_png(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.png(root, "actual.png")
+            self.manifest(root, [("atlas-required", "actual.png")])
+            result = check_screenshots(root, ["atlas-required"])
+            self.assertEqual(result["status"], "passed")
+            capture = result["captures"]["atlas-required"][0]
+            self.assertEqual(capture["file"], "actual.png")
+            self.assertEqual(capture["test_identifier"], "AtlasInteractionTests/testSyntheticCapture()")
+            self.assertEqual((capture["width"], capture["height"]), (2, 2))
+            self.assertEqual(len(capture["sha256"]), 64)
+
+    def test_unrelated_valid_png_does_not_replace_missing_or_invalid_named_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.png(root, "unrelated.png")
+            self.manifest(root, [("atlas-required", "missing.png")])
+            result = check_screenshots(root, ["atlas-required"])
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["captures"]["atlas-required"], [])
+            Path(root, "missing.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
+            self.png(root, "missing.png")
+            self.manifest(root, [("atlas-required-unrelated", "missing.png")])
+            self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
+
+    def test_manifest_paths_and_symlinks_cannot_supply_external_images(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = base / "export"
+            root.mkdir()
+            self.png(base, "outside.png")
+            for name in ["../outside.png", str(base / "outside.png"), "..\\outside.png"]:
+                with self.subTest(name=name):
+                    self.manifest(root, [("atlas-required", name)])
+                    self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
+            (root / "linked.png").symlink_to(base / "outside.png")
+            self.manifest(root, [("atlas-required", "linked.png")])
+            self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
+
+    def test_one_file_cannot_fill_two_names_and_duplicate_captures_are_ambiguous(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.png(root, "one.png")
+            self.png(root, "two.png")
+            self.manifest(root, [("atlas-a", "one.png"), ("atlas-b", "one.png")])
+            self.assertEqual(check_screenshots(root, ["atlas-a", "atlas-b"])["status"], "failed")
+            self.manifest(root, [("atlas-a", "one.png"), ("atlas-a", "two.png")])
+            self.assertEqual(check_screenshots(root, ["atlas-a"])["status"], "failed")
+
+    def test_incidental_marker_text_and_unknown_manifest_shapes_fail_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.png(root, "actual.png")
+            Path(root, "other.json").write_text('{"marker":"atlas-required"}')
+            for content in [
+                '{"marker":"atlas-required"}', 'not-json',
+                '[{"testIdentifier":"SomeTest/testRun()","attachments":{}}]',
+                '[{"testIdentifier":"SomeTest/testRun()","attachments":[{}]}]',
+            ]:
+                with self.subTest(content=content):
+                    Path(root, "manifest.json").write_text(content)
+                    self.assertEqual(check_screenshots(root, ["atlas-required"])["status"], "failed")
 
 
 class IPAManifestTests(unittest.TestCase):

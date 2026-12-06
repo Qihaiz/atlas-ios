@@ -74,6 +74,10 @@ struct PlatformDetailSheet: View {
                 VStack(spacing: 10) {
                     PlatformTile(platform: platform, size: 76)
                         .shadow(color: platform.color.opacity(0.35), radius: 16, y: 8)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("平台颜色")
+                        .accessibilityValue(String(format: "#%06X", platform.hex))
+                        .accessibilityIdentifier("atlas.platform.savedColor")
                     Text(platform.name)
                         .font(AtlasFont.hero)
                         .tracking(-0.6)
@@ -195,6 +199,7 @@ struct PlatformEditor: View {
     @State private var duplicatePrompt = false
     @State private var pendingContinue = false
     @State private var toast: String?
+    @State private var colorEdited = false
     init(platform: Platform, onFinish: @escaping () -> Void = {}) {
         _draft = State(initialValue: platform)
         _original = State(initialValue: platform)
@@ -210,14 +215,15 @@ struct PlatformEditor: View {
             AtlasBackdrop()
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    SheetGroup { EditField(label: "名称", text: $draft.name, placeholder: "平台名称") }
+                    SheetGroup { EditField(label: "名称", text: $draft.name, placeholder: "平台名称", identifier: "atlas.platform.name") }
                     DisclosureGroup(isExpanded: $more) {
                         VStack(spacing: 18) {
                             SheetGroup {
-                                EditField(label: "域名", text: $draft.domain, placeholder: "example.com（选填）", keyboard: .URL, autocapitalize: .never)
+                                EditField(label: "域名", text: $draft.domain, placeholder: "example.com（选填）", keyboard: .URL, autocapitalize: .never, identifier: "atlas.platform.domain")
                                 SheetDivider()
                                 OptionRow(title: "分类", selection: $draft.category, options: PlatformPreset.categories, label: { $0 })
                             }
+                            colorPicker
                             RecordNotesEditor(text: $draft.note)
                         }.padding(.top, 12)
                     } label: { Text("补充资料（选填）").font(.headline) }
@@ -230,26 +236,65 @@ struct PlatformEditor: View {
             if hasDuplicate { pendingContinue = continueAdding; duplicatePrompt = true }
             else { save(continueAdding) }
         }
-        .onAppear { more = !isNew }
+        .onAppear { more = !isNew; suggestInitialColor() }
+        .onChange(of: draft.name) { _, _ in suggestInitialColor() }
+        .onChange(of: draft.domain) { _, _ in suggestInitialColor() }
         .storageFailureAlert().overlay { ToastBanner(text: toast) }
         .confirmationDialog("已有相似平台", isPresented: $duplicatePrompt, titleVisibility: .visible) {
             Button("仍保存为独立平台") { save(pendingContinue) }
             Button("返回检查", role: .cancel) {}
         } message: { Text("同名或同域名的已有平台不会被合并。") }
     }
+    private var colorPicker: some View {
+        SheetGroup {
+            HStack {
+                Text("颜色").font(AtlasFont.cell)
+                Spacer()
+                Circle().fill(Color(hex: draft.hex)).frame(width: 24, height: 24)
+            }
+            .padding(16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("平台颜色")
+            .accessibilityValue(String(format: "#%06X", draft.hex))
+            .accessibilityIdentifier("atlas.platform.color")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 12)], spacing: 12) {
+                ForEach(AtlasSkin.all) { item in
+                    Button {
+                        draft.hex = item.hex
+                        colorEdited = true
+                    } label: {
+                        Circle().fill(item.color).frame(width: 32, height: 32)
+                            .overlay { Circle().strokeBorder(draft.hex == item.hex ? Color.white : Color.clear, lineWidth: 2) }
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("平台颜色 \(item.name)")
+                    .accessibilityValue(String(format: "#%06X", item.hex))
+                    .accessibilityAddTraits(draft.hex == item.hex ? .isSelected : [])
+                    .accessibilityIdentifier("atlas.platform.color." + item.id)
+                }
+            }.padding(.horizontal, 16).padding(.bottom, 16)
+        }
+    }
+    private func suggestInitialColor() {
+        // Suggestions apply only to a new draft until the user chooses a color.
+        // Editing a note or domain must never replace the existing platform color.
+        guard isNew, !colorEdited else { return }
+        let preset = PlatformPreset.match(domain: draft.domain) ?? PlatformPreset.match(name: draft.name)
+        draft.hex = preset?.hex ?? original.hex
+    }
     private func save(_ continueAdding: Bool) {
         let creating = isNew
         var result = draft
         result.name = result.name.trimmingCharacters(in: .whitespacesAndNewlines)
         result.domain = InputFormat.domain(result.domain)
-        if let preset = PlatformPreset.match(domain: result.domain) ?? PlatformPreset.match(name: result.name) {
-            result.hex = preset.hex
-            if result.domain.isEmpty { result.domain = preset.domain }
+        if creating, result.domain.isEmpty, let preset = PlatformPreset.match(name: result.name) {
+            result.domain = preset.domain
         }
         if creating { result.id = UUID(); result.createdAt = Date() }
         guard store.upsert(result) else { return }
         if creating && continueAdding {
-            draft = Platform(name: ""); original = draft
+            draft = Platform(name: ""); original = draft; colorEdited = false
             flashToast($toast, "已保存，可以继续记录")
         } else { onFinish() }
     }
