@@ -212,7 +212,7 @@ struct SearchView: View {
                             HStack(spacing: 12) {
                                 IdentityBadge(identity: identity, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    highlight(identity.value).font(AtlasFont.cell)
+                                    highlight(Mask.of(identity.value)).font(AtlasFont.cell)
                                     Text("\(identity.label) · \(store.accounts(ofIdentity: identity.id).count) 个账户")
                                         .font(.system(size: 12.5))
                                         .foregroundStyle(AtlasColor.secondary)

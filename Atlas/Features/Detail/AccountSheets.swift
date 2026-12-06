@@ -271,7 +271,7 @@ struct AccountEditor: View {
                             PlatformTile(platform: platform, size: 68)
                                 .shadow(color: platform.color.opacity(0.3), radius: 14, y: 6)
                         }
-                        Text(draft.username.isEmpty ? "新账户" : draft.username)
+                        Text(draft.username.isEmpty ? "新账户" : Mask.of(draft.username))
                             .font(AtlasFont.h2)
                             .foregroundStyle(draft.username.isEmpty ? AtlasColor.tertiary : AtlasColor.label)
                         if let platform {
@@ -298,6 +298,8 @@ struct AccountEditor: View {
                             options: LoginMethod.allCases,
                             label: { $0.title }
                         )
+                        SheetDivider()
+                        OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title })
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -552,7 +554,7 @@ struct SecretRow: View {
                 Image(systemName: revealed ? "eye.slash.fill" : "faceid")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(AtlasColor.tint)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -570,7 +572,7 @@ struct SecretRow: View {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 14))
                     .foregroundStyle(AtlasColor.tint)
-                    .frame(width: 28, height: 34)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

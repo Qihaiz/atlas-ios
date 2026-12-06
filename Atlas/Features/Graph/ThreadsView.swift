@@ -477,9 +477,9 @@ struct ThreadsView: View {
     private func bow(for key: String) -> CGSize {
         var hasher = Hasher()
         hasher.combine(key)
-        let value = abs(hasher.finalize())
-        let dx = CGFloat((value % 31) - 15)
-        let dy = CGFloat(((value / 31) % 31) - 15)
+        let value = hasher.finalize().magnitude
+        let dx = CGFloat(Int(value % 31) - 15)
+        let dy = CGFloat(Int((value / 31) % 31) - 15)
         return CGSize(width: dx, height: dy)
     }
 

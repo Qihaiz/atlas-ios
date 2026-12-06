@@ -173,7 +173,7 @@ struct EntityDetailSheet: View {
                 }
                 .staggerIn(4)
 
-                if let date = asset.expiry {
+                if asset.expiryEnabled, let date = asset.expiry {
                     Text("\(asset.kind.expiryLabel)：\(asset.kind == .card ? monthYear(date) : date.formatted(date: .long, time: .omitted))")
                         .font(.system(size: 12.5))
                         .foregroundStyle(AtlasColor.tertiary)
@@ -194,19 +194,19 @@ struct EntityDetailSheet: View {
     }
 
     private func infoRows(_ asset: Entity) -> [(String, String)] {
-        var rows: [(String, String)] = []
+        var rows: [(String, String)] = [("状态", asset.status.title)]
 
         switch asset.kind {
         case .card:
             if !asset.brand.isEmpty { rows.append(("卡组织", asset.brand)) }
             if !asset.last4.isEmpty { rows.append(("卡号", "•••• " + asset.last4)) }
-            if !asset.amount.isEmpty { rows.append(("月费", asset.amount)) }
+            if !asset.amount.isEmpty { rows.append(("月费", "\(asset.currency) \(asset.amount)")) }
 
         case .server:
             if !asset.region.isEmpty { rows.append(("区域", asset.region)) }
             if !asset.brand.isEmpty { rows.append(("实例类型", asset.brand)) }
             if !asset.spec.isEmpty { rows.append(("配置", asset.spec)) }
-            if !asset.amount.isEmpty { rows.append(("月费", asset.amount)) }
+            if !asset.amount.isEmpty { rows.append(("月费", "\(asset.currency) \(asset.amount)")) }
             rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
 
         case .subscription:
@@ -218,6 +218,7 @@ struct EntityDetailSheet: View {
             rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
 
         case .domain:
+            if !asset.amount.isEmpty { rows.append(("年费", "\(asset.currency) \(asset.amount)")) }
             rows.append(("自动续费", asset.autoRenew ? "开" : "关"))
         }
 

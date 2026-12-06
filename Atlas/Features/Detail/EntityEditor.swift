@@ -137,7 +137,9 @@ struct EntityEditor: View {
     @State private var showContinue = false
 
     init(entity: Entity, isNew: Bool, onFinish: @escaping () -> Void = {}) {
-        _draft = State(initialValue: entity)
+        var initial = entity
+        if isNew && initial.expiry == nil { initial.expiryEnabled = false }
+        _draft = State(initialValue: initial)
         self.isNew = isNew
         self.onFinish = onFinish
     }
@@ -296,10 +298,10 @@ struct EntityEditor: View {
             EditField(label: "名称", text: $draft.name, placeholder: placeholderName)
             SheetDivider()
             platformRow
-            if draft.kind == .server || draft.kind == .subscription {
-                SheetDivider()
-                accountRow
-            }
+            SheetDivider()
+            accountRow
+            SheetDivider()
+            OptionRow(title: "状态", selection: $draft.status, options: EntityStatus.allCases, label: { $0.title })
         }
     }
 
@@ -336,7 +338,7 @@ struct EntityEditor: View {
         ) {
             Button("不关联") { draft.accountID = nil }
             ForEach(platformAccounts) { account in
-                Button(account.username.isEmpty ? "未命名账户" : account.username) {
+                Button(account.username.isEmpty ? "未命名账户" : Mask.of(account.username)) {
                     draft.accountID = account.id
                 }
             }
@@ -359,6 +361,8 @@ struct EntityEditor: View {
                 EditField(label: "后四位", text: $draft.last4, placeholder: "4321", keyboard: .numberPad)
                 SheetDivider()
                 EditField(label: "月费", text: $draft.amount, placeholder: "0", keyboard: .decimalPad)
+                SheetDivider()
+                currencyRow
             }
 
         case .server:
@@ -378,6 +382,8 @@ struct EntityEditor: View {
                     SheetDivider()
                     EditField(label: "月费", text: $draft.amount, placeholder: "5", keyboard: .decimalPad)
                     SheetDivider()
+                    currencyRow
+                    SheetDivider()
                     ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
                 }
                 nodesSection
@@ -387,12 +393,7 @@ struct EntityEditor: View {
             SheetGroup {
                 EditField(label: "金额", text: $draft.amount, placeholder: "20", keyboard: .decimalPad)
                 SheetDivider()
-                OptionRow(
-                    title: "币种",
-                    selection: $draft.currency,
-                    options: ["USD", "CNY", "HKD", "EUR", "JPY", "SGD"],
-                    label: { $0 }
-                )
+                currencyRow
                 SheetDivider()
                 OptionRow(
                     title: "周期",
@@ -413,9 +414,19 @@ struct EntityEditor: View {
 
         case .domain:
             SheetGroup {
+                EditField(label: "年费", text: $draft.amount, placeholder: "0", keyboard: .decimalPad)
+                SheetDivider()
+                currencyRow
+                SheetDivider()
                 ToggleRow(title: "自动续费", isOn: $draft.autoRenew)
             }
         }
+    }
+
+    private var currencyRow: some View {
+        OptionRow(title: "币种", selection: $draft.currency,
+                  options: Array(Set(["USD", "CNY", "HKD", "EUR", "JPY", "SGD", "GBP", "AUD", "CAD", draft.currency])).sorted(),
+                  label: { $0 })
     }
 
     private func menuRow<M: View>(
@@ -520,18 +531,14 @@ struct EntityEditor: View {
 
     @ViewBuilder
     private var expirySection: some View {
-        if draft.kind == .card {
-            SheetGroup {
-                DateRow(title: "有效期", date: expiryBinding, components: .date)
-            }
-        } else {
-            SheetGroup {
-                ToggleRow(title: "记录\(draft.kind.expiryLabel)", isOn: $draft.expiryEnabled)
-                if draft.expiryEnabled {
+        SheetGroup {
+            ToggleRow(title: "记录\(draft.kind.expiryLabel)", isOn: $draft.expiryEnabled)
+            if draft.expiryEnabled {
+                SheetDivider()
+                DateRow(title: draft.kind.expiryLabel, date: expiryBinding)
+                if draft.expiry != nil {
                     SheetDivider()
-                    DateRow(title: draft.kind.expiryLabel, date: expiryBinding)
-                    SheetDivider()
-                    ValueRow(title: "状态", value: draft.expiryState.title)
+                    ValueRow(title: "到期状态", value: draft.expiryState.title)
                 }
             }
         }
@@ -565,7 +572,9 @@ struct EntityEditor: View {
         if isNew {
             addedCount += 1
             showContinue = true
-            draft = Entity(kind: result.kind)
+            var next = Entity(kind: result.kind)
+            next.expiryEnabled = false
+            draft = next
         } else {
             onFinish()
         }

@@ -333,7 +333,7 @@ final class Store: ObservableObject {
     var monthlyCosts: [String: Decimal] {
         var totals: [String: Decimal] = [:]
         for asset in assets where asset.status == .active {
-            guard let value = Decimal(string: asset.amount, locale: Locale(identifier: "en_US_POSIX")), value >= 0,
+            guard InputFormat.validAmount(asset.amount), let value = Decimal(string: asset.amount, locale: Locale(identifier: "en_US_POSIX")), value >= 0,
                   !asset.amount.isEmpty, !asset.currency.isEmpty else { continue }
             let cost: Decimal
             switch asset.kind {
