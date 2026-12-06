@@ -40,7 +40,7 @@ struct IdentitySheet: View {
                         section("号码 / 地址") {
                             CopyableValueRow(
                                 title: current.kind == .email ? "邮箱" : "号码",
-                                value: current.value,
+                                value: Mask.of(current.value),
                                 copied: $copied
                             ) {
                                 UIPasteboard.general.string = current.value

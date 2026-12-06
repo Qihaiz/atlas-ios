@@ -754,18 +754,20 @@ struct ThreadsView: View {
             }
             .padding(.horizontal, AtlasSpace.gutter)
 
-            if health.monthlyCost > 0 {
-                HStack {
-                    Text("每月固定支出")
-                        .font(.system(size: 13))
-                        .foregroundStyle(AtlasColor.secondary)
-                    Spacer()
-                    Text(String(format: "≈ %.1f", health.monthlyCost))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AtlasColor.label)
+            if !store.monthlyCosts.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("预计每月固定支出").font(.system(size: 13)).foregroundStyle(AtlasColor.secondary)
+                    ForEach(store.monthlyCosts.keys.sorted(), id: \.self) { currency in
+                        HStack {
+                            Text(currency).foregroundStyle(AtlasColor.secondary)
+                            Spacer()
+                            Text((store.monthlyCosts[currency] ?? 0).formatted(.number.precision(.fractionLength(0...2))))
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(AtlasColor.label)
+                        }
+                    }
+                    Text("按原币种分别统计，不含一次性支出及非在用资产。").font(.caption2).foregroundStyle(AtlasColor.tertiary)
                 }
-                .padding(.horizontal, 16)
-                .frame(height: 50)
+                .padding(16)
                 .background(AtlasColor.surface2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(.horizontal, AtlasSpace.gutter)
             }

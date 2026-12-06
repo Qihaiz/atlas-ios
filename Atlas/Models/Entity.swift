@@ -198,7 +198,7 @@ struct Entity: Identifiable, Codable, Hashable {
     }
 
     var expiryState: ExpiryState {
-        ExpiryState(date: expiryEnabled ? expiry : nil)
+        ExpiryState(date: expiryEnabled && status == .active ? expiry : nil)
     }
 }
 

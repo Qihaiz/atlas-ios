@@ -70,11 +70,12 @@ final class Appearance: ObservableObject {
         return UIImage(data: data)
     }
 
-    func setImage(data: Data) {
-        guard let picked = UIImage(data: data) else { return }
+    @discardableResult
+    func setImage(data: Data) -> Bool {
+        guard let picked = UIImage(data: data) else { return false }
         let scaled = Self.downscaled(picked, maxSide: 2000)
-        guard let jpeg = scaled.jpegData(compressionQuality: 0.9) else { return }
-        guard let url = Self.fileURL else { return }
+        guard let jpeg = scaled.jpegData(compressionQuality: 0.9) else { return false }
+        guard let url = Self.fileURL else { return false }
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -82,11 +83,12 @@ final class Appearance: ObservableObject {
         do {
             try jpeg.write(to: url, options: .atomic)
         } catch {
-            return
+            return false
         }
         image = scaled
         backdrop = .image
         bump()
+        return true
     }
 
     func clear() {

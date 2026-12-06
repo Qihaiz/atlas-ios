@@ -14,8 +14,8 @@ struct SearchView: View {
     private struct PlatformRef: Identifiable { let id: UUID }
     private struct AssetRef: Identifiable { let id: UUID }
 
-    @State private var results = Store.SearchResults()
-    @State private var searchTask: Task<Void, Never>?
+    private var results: Store.SearchResults { store.search(query) }
+
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
@@ -46,14 +46,7 @@ struct SearchView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .onChange(of: query) { _, newValue in
-            searchTask?.cancel()
-            searchTask = Task {
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                guard !Task.isCancelled else { return }
-                results = store.search(newValue)
-            }
-        }
+
         .sheet(item: $detailIdentity) { IdentitySheet(identity: $0) }
         .sheet(item: $detailAccount) { AccountDetailSheet(accountID: $0.id) }
         .sheet(item: $detailPlatform) { PlatformDetailSheet(platformID: $0.id) }

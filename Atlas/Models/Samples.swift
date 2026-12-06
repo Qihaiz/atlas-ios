@@ -138,7 +138,7 @@ extension Store {
                 guard let platform else { continue }
 
                 if let index = newAccounts.firstIndex(where: {
-                    $0.platformID == platform.id && $0.username == app.handle
+                    !app.handle.isEmpty && $0.platformID == platform.id && $0.username == app.handle
                 }) {
                     if !newAccounts[index].identityIDs.contains(identity.id) {
                         newAccounts[index].identityIDs.append(identity.id)

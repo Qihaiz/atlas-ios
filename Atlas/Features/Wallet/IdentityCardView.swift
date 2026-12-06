@@ -8,6 +8,7 @@ struct IdentityCardView: View {
     var focused: Bool = false
 
     @State private var sheenShift: CGFloat = -1.2
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var height: CGFloat { width / AtlasCard.aspect }
 
@@ -104,7 +105,7 @@ struct IdentityCardView: View {
     }
 
     private func runSheen() async {
-        guard focused else {
+        guard focused, !reduceMotion else {
             withAnimation(.easeOut(duration: 0.4)) { sheenShift = -1.2 }
             return
         }
@@ -148,7 +149,7 @@ struct IdentityCardView: View {
 
             Spacer(minLength: 0)
 
-            Text(identity.value)
+            Text(Mask.of(identity.value))
                 .font(AtlasFont.value)
                 .tracking(-0.2)
                 .foregroundStyle(.white)

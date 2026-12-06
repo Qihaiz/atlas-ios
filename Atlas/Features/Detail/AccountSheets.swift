@@ -122,10 +122,10 @@ struct AccountDetailSheet: View {
                                     HStack(spacing: 10) {
                                         IdentityBadge(identity: identity, size: 32)
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(identity.label.isEmpty ? identity.value : identity.label)
+                                            Text(identity.label.isEmpty ? Mask.of(identity.value) : identity.label)
                                                 .font(AtlasFont.cell)
                                                 .foregroundStyle(AtlasColor.label)
-                                            Text(identity.value)
+                                            Text(Mask.of(identity.value))
                                                 .font(.system(size: 12))
                                                 .foregroundStyle(AtlasColor.secondary)
                                         }
@@ -207,7 +207,12 @@ struct AccountDetailSheet: View {
                 }
 
                 SheetGroup {
-                    ValueRow(title: "编辑", tint: AtlasColor.tint) { showEdit = true }
+                    ValueRow(title: "编辑", tint: AtlasColor.tint) {
+                        Task {
+                            if account.secret?.isEmpty != false { showEdit = true }
+                            else if await Biometrics.authenticate("编辑保存的密码") { showEdit = true }
+                        }
+                    }
                     SheetDivider()
                     ValueRow(title: "删除", tint: AtlasColor.danger) { confirmDelete = true }
                 }
@@ -427,7 +432,7 @@ struct AccountEditor: View {
         .onChange(of: draft.platformID) { _, _ in
             guard isNew, let platform else { return }
             let suggested = AutoDetect.loginDefault(platformName: platform.name)
-            if suggested != .password { draft.loginMethod = suggested }
+            draft.loginMethod = suggested
         }
         .overlay(alignment: .bottom) {
             ContinueBar(count: addedCount, isShown: showContinue) {
@@ -480,14 +485,24 @@ struct AccountEditor: View {
         var result = draft
         result.identityIDs = Array(bound)
         result.username = result.username.trimmingCharacters(in: .whitespaces)
+        guard platform != nil else { return }
+        if result.loginMethod != .password {
+            result.secret = nil
+            result.credVault = nil
+            result.credItem = nil
+        } else if !(result.credVault ?? .none).storesSecret {
+            result.secret = nil
+        }
+        if isNew {
+            result.id = UUID()
+            result.createdAt = Date()
+        }
         store.upsert(result)
         if isNew {
             addedCount += 1
             showContinue = true
-            draft.username = ""
-            draft.note = ""
-            draft.totpIn = ""
-            draft.recoveryIn = ""
+            draft = Account(platformID: result.platformID)
+            draft.loginMethod = AutoDetect.loginDefault(platformName: platform?.name ?? "")
             bound = []
         } else {
             onFinish()
@@ -500,6 +515,9 @@ struct AccountEditor: View {
 struct SecretRow: View {
     let secret: String
     @State private var revealed = false
+    @State private var revealTask: Task<Void, Never>?
+    @State private var authenticating = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         HStack(spacing: 8) {
@@ -516,16 +534,18 @@ struct SecretRow: View {
                 .truncationMode(.middle)
 
             Button {
-                Task {
-                    if revealed {
-                        withAnimation(AtlasMotion.quick) { revealed = false }
-                        return
-                    }
-                    if await Biometrics.authenticate() {
-                        withAnimation(AtlasMotion.bounce) { revealed = true }
-                        try? await Task.sleep(nanoseconds: 20_000_000_000)
-                        withAnimation(AtlasMotion.quick) { revealed = false }
-                    }
+                revealTask?.cancel()
+                if revealed { revealed = false; return }
+                revealTask = Task {
+                    guard !authenticating else { return }
+                    authenticating = true
+                    let allowed = await Biometrics.authenticate()
+                    authenticating = false
+                    guard allowed, !Task.isCancelled, scenePhase == .active else { return }
+                    revealed = true
+                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    revealed = false
                 }
             } label: {
                 Image(systemName: revealed ? "eye.slash.fill" : "faceid")
@@ -537,7 +557,14 @@ struct SecretRow: View {
             .buttonStyle(.plain)
 
             Button {
-                UIPasteboard.general.string = secret
+                Task {
+                    guard !authenticating else { return }
+                    authenticating = true
+                    let allowed = await Biometrics.authenticate("复制密码")
+                    authenticating = false
+                    guard allowed, scenePhase == .active else { return }
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": secret]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+                }
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 14))
@@ -549,6 +576,10 @@ struct SecretRow: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: AtlasSpace.row)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { revealTask?.cancel(); revealed = false }
+        }
+        .onDisappear { revealTask?.cancel(); revealed = false }
     }
 }
 

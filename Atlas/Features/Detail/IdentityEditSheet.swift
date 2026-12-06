@@ -30,7 +30,7 @@ struct IdentityEditorBody: View {
     }
 
     private var canSave: Bool {
-        !value.trimmingCharacters(in: .whitespaces).isEmpty
+        InputFormat.validIdentity(value, kind: kind)
     }
 
     var body: some View {
@@ -161,6 +161,8 @@ struct IdentityEditorBody: View {
         updated.skin = skin
         updated.note = notes
         if isNew {
+            updated.id = UUID()
+            updated.createdAt = Date()
             store.add(updated)
             addedCount += 1
             showContinue = true

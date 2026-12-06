@@ -18,7 +18,13 @@ struct WalletView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ScrollView(.horizontal) {
+            if identities.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "person.crop.circle.badge.plus").font(.system(size: 42)).foregroundStyle(AtlasColor.tint)
+                    Text("还没有身份").font(.headline)
+                    Text("点右上角添加邮箱或手机号").font(.caption).foregroundStyle(AtlasColor.secondary)
+                }.frame(maxWidth: .infinity).frame(height: height)
+            } else { ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(identities) { identity in
                         Button {
@@ -56,7 +62,7 @@ struct WalletView: View {
             .transaction { transaction in transaction.animation = nil }
             .sensoryFeedback(.selection, trigger: currentID)
 
-            Dots(count: identities.count, index: currentIndex)
+            Dots(count: identities.count, index: currentIndex) }
         }
         .onAppear {
             if currentID == nil { currentID = identities.first?.id }

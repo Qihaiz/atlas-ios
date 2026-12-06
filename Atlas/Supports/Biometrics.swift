@@ -7,8 +7,8 @@ enum Biometrics {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            // 设备没有任何解锁方式时不要卡死用户
-            return true
+            // 设备无解锁方式时不能视为认证成功。
+            return false
         }
         do {
             return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)

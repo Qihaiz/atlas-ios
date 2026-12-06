@@ -426,11 +426,15 @@ struct NeighborBoard: View {
         }
     }
 
+    @State private var unfoldTask: Task<Void, Never>?
+
     private func collapseThenUnfold() {
+        unfoldTask?.cancel()
         withAnimation(AtlasMotion.cover) { expanded = false }
         phase = 0
-        Task {
+        unfoldTask = Task {
             try? await Task.sleep(nanoseconds: 260_000_000)
+            guard !Task.isCancelled else { return }
             withAnimation(AtlasMotion.cover) { expanded = true }
             withAnimation(.easeOut(duration: 0.5)) { phase = 1 }
         }

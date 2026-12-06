@@ -63,10 +63,17 @@ struct AddSheet: View {
             PlatformEditor(platform: Platform(name: "", domain: "")) { dismiss() }
 
         case .account:
-            AccountEditor(
+            if store.platforms.isEmpty {
+                VStack(spacing: 18) {
+                    Image(systemName: "square.grid.2x2").font(.largeTitle).foregroundStyle(AtlasColor.tint)
+                    Text("先添加一个平台").font(.headline)
+                    Text("账户需要知道属于哪个网站或服务。").font(.subheadline).foregroundStyle(AtlasColor.secondary)
+                    NavigationLink(value: NewKind.platform) { Text("添加平台").padding() }
+                }.padding().navigationTitle("新增账户")
+            } else { AccountEditor(
                 account: Account(platformID: store.platforms.first?.id ?? UUID()),
                 isNew: true
-            ) { dismiss() }
+            ) { dismiss() } }
 
         default:
             if let entityKind = kind.entityKind {
@@ -135,7 +142,7 @@ struct EntityEditor: View {
     }
 
     private var canSave: Bool {
-        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && InputFormat.validAmount(draft.amount) && (draft.kind != .card || draft.last4.isEmpty || (draft.last4.count == 4 && draft.last4.allSatisfy(\.isASCII) && draft.last4.allSatisfy(\.isNumber)))
     }
 
     private var expiryBinding: Binding<Date> {
@@ -203,8 +210,9 @@ struct EntityEditor: View {
             .scrollIndicators(.hidden)
         }
         .onChange(of: draft.platformID) { _, _ in
+            if let account = store.account(draft.accountID), account.platformID != draft.platformID { draft.accountID = nil }
             guard isNew, let platform = store.platform(draft.platformID) else { return }
-            if draft.kind == .subscription {
+            if draft.kind == .subscription && draft.amount.isEmpty {
                 draft.currency = AutoDetect.currencyDefault(platformName: platform.name)
             }
             if draft.kind == .server, draft.brand.isEmpty {
@@ -309,8 +317,12 @@ struct EntityEditor: View {
             store.platform(draft.platformID)?.name ?? "",
             placeholder: "选择平台"
         ) {
+            Button("不关联") { draft.platformID = nil; draft.accountID = nil }
             ForEach(platformChoices) { platform in
                 Button(platform.name) { draft.platformID = platform.id }
+            }
+            if !store.platforms.isEmpty && platformChoices.count < store.platforms.count {
+                Menu("其他平台") { ForEach(store.platforms.filter { candidate in !platformChoices.contains(where: { $0.id == candidate.id }) }) { item in Button(item.name) { draft.platformID = item.id } } }
             }
         }
     }
@@ -544,7 +556,7 @@ struct EntityEditor: View {
     private func save() {
         var result = draft
         result.name = result.name.trimmingCharacters(in: .whitespaces)
-        if result.expiry == nil {
+        if result.expiryEnabled && result.expiry == nil {
             result.expiry = Calendar.current.date(byAdding: .day, value: 30, to: Date())
         }
         store.upsert(result)

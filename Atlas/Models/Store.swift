@@ -11,10 +11,13 @@ final class Store: ObservableObject {
     @Published var previousTab: Int = 0
         @Published var lastBackup: Date?
     @Published var undoMessage: String?
+    @Published private(set) var storageError: String?
+    @Published private(set) var storageBlocked = false
 
     private var isLoading = false
     private var saveTask: Task<Void, Never>?
     private var undoState: Snapshot?
+    private let storage: VaultStorage
 
     struct Snapshot {
         var identities: [Identity]
@@ -23,7 +26,7 @@ final class Store: ObservableObject {
         var assets: [Entity]
     }
 
-    init() { load() }
+    init(storage: VaultStorage = VaultStorage()) { self.storage = storage; load() }
 
     // MARK: - 存档
 
@@ -38,16 +41,27 @@ final class Store: ObservableObject {
         init() {}
 
         init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            version = (try? container.decodeIfPresent(Int.self, forKey: .version)) ?? 1
-            identities = (try? container.decodeIfPresent([Identity].self, forKey: .identities)) ?? []
-            platforms = (try? container.decodeIfPresent([Platform].self, forKey: .platforms)) ?? []
-            accounts = (try? container.decodeIfPresent([Account].self, forKey: .accounts)) ?? []
-            // v1 用 entities 这个名字
-            assets = (try? container.decodeIfPresent([Entity].self, forKey: .assets))
-                ?? (try? container.decodeIfPresent([Entity].self, forKey: .entities))
-                ?? []
-            lastBackup = try? container.decodeIfPresent(Date.self, forKey: .lastBackup)
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+            guard version == 1 || version == 2 else {
+                throw VaultError.invalidArchive("不支持此备份版本")
+            }
+            identities = try c.decode([Identity].self, forKey: .identities)
+            if version == 2 {
+                platforms = try c.decode([Platform].self, forKey: .platforms)
+                accounts = try c.decode([Account].self, forKey: .accounts)
+                assets = try c.decode([Entity].self, forKey: .assets)
+            } else {
+                guard c.contains(.accounts) || c.contains(.platforms) || c.contains(.assets) || c.contains(.entities)
+                    || (!identities.isEmpty && identities.allSatisfy({ !$0.value.isEmpty })) else {
+                    throw VaultError.invalidArchive("缺少旧版账本字段")
+                }
+                platforms = try c.decodeIfPresent([Platform].self, forKey: .platforms) ?? []
+                accounts = try c.decodeIfPresent([Account].self, forKey: .accounts) ?? []
+                assets = try c.decodeIfPresent([Entity].self, forKey: .assets)
+                    ?? c.decodeIfPresent([Entity].self, forKey: .entities) ?? []
+            }
+            lastBackup = try c.decodeIfPresent(Date.self, forKey: .lastBackup)
         }
 
         enum CodingKeys: String, CodingKey {
@@ -65,14 +79,63 @@ final class Store: ObservableObject {
         }
     }
 
-    static var fileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("Atlas", isDirectory: true)
-        if !FileManager.default.fileExists(atPath: dir.path) {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    static var fileURL: URL { VaultStorage().legacyURL }
+    private var currentArchive: Archive {
+        var a = Archive()
+        a.identities = identities
+        a.platforms = platforms
+        a.accounts = accounts
+        a.assets = assets
+        a.lastBackup = lastBackup
+        return a
+    }
+
+    static func decodeArchive(_ data: Data) throws -> Archive {
+        guard data.count <= 25 * 1024 * 1024 else { throw VaultError.invalidArchive("备份超过 25 MB") }
+        var a = try JSONDecoder().decode(Archive.self, from: data)
+        if a.version < 2 { a = migrate(a) }
+        func unique<T: Identifiable>(_ values: [T]) -> Bool where T.ID == UUID {
+            Set(values.map(\.id)).count == values.count
         }
-        return dir.appendingPathComponent("atlas.json")
+        guard unique(a.identities), unique(a.platforms), unique(a.accounts), unique(a.assets),
+              a.assets.allSatisfy({ unique($0.nodes) }) else {
+            throw VaultError.invalidArchive("发现重复记录 ID，未改动原数据")
+        }
+        // 修复旧版本造成的悬空引用，保留所有实际记录。
+        let identities = Set(a.identities.map(\.id))
+        var platforms = Set(a.platforms.map(\.id))
+        let accounts = Dictionary(uniqueKeysWithValues: a.accounts.map { ($0.id, $0.platformID) })
+        let cards = Set(a.assets.filter { $0.kind == .card }.map(\.id))
+        for i in a.accounts.indices {
+            let p = a.accounts[i].platformID
+            if platforms.insert(p).inserted {
+                a.platforms.append(Platform(id: p, name: "待确认平台", note: "从旧数据恢复的缺失平台，请编辑名称"))
+            }
+            var seen = Set<UUID>()
+            a.accounts[i].identityIDs = a.accounts[i].identityIDs.filter { identities.contains($0) && seen.insert($0).inserted }
+        }
+        for i in a.assets.indices {
+            if let p = a.assets[i].platformID, !platforms.contains(p) { a.assets[i].platformID = nil }
+            if let id = a.assets[i].accountID {
+                if let p = accounts[id] {
+                    if a.assets[i].platformID == nil { a.assets[i].platformID = p }
+                    else if a.assets[i].platformID != p { a.assets[i].accountID = nil }
+                } else { a.assets[i].accountID = nil }
+            }
+            if let id = a.assets[i].cardAssetID, !cards.contains(id) || id == a.assets[i].id { a.assets[i].cardAssetID = nil }
+        }
+        return a
+    }
+
+    private func apply(_ archive: Archive) {
+        let prior = isLoading
+        isLoading = true
+        identities = archive.identities
+        platforms = archive.platforms
+        accounts = archive.accounts
+        assets = archive.assets
+        lastBackup = archive.lastBackup
+        isLoading = prior
     }
 
     /// 首次启动（没有存档）时置真，用来决定要不要走新手引导
@@ -87,44 +150,37 @@ final class Store: ObservableObject {
         assets = sample.assets
     }
 
-    /// 解不开的存档先另存一份，别让示例数据把它顶掉
-    private static func quarantine(_ data: Data) {
-        let folder = fileURL.deletingLastPathComponent()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let target = folder.appendingPathComponent("atlas-broken-\(formatter.string(from: Date())).json")
-        try? data.write(to: target, options: .atomic)
-    }
-
     private func load() {
         isLoading = true
         defer { isLoading = false }
-
-        guard let data = try? Data(contentsOf: Self.fileURL) else {
-            seedSamples()
-            return
+        do {
+            guard let loaded = try storage.read() else {
+                // 新用户默认空账本，不把示例混入真实数据。
+                launchedFresh = true
+                return
+            }
+            let archive = try Self.decodeArchive(loaded.data)
+            apply(archive)
+            if loaded.legacy {
+                // 确认新加密存档写成功后才移除明文旧文件。
+                try storage.write(JSONEncoder().encode(archive))
+                try storage.removeLegacy()
+            }
+        } catch {
+            storageBlocked = true
+            storageError = "原存档无法读取或迁移。原文件保留，请重试或从备份恢复。\n" + error.localizedDescription
         }
+    }
 
-        guard var archive = try? JSONDecoder().decode(Archive.self, from: data) else {
-            // 解不开就先留一份原件：示例数据不会把它盖掉，之后还能手工救回来
-            Self.quarantine(data)
-            seedSamples()
-            return
-        }
-
-        if archive.version < 2 {
-            archive = Store.migrate(archive)
-        }
-
-        identities = archive.identities
-        platforms = archive.platforms
-        accounts = archive.accounts
-        assets = archive.assets
-        lastBackup = archive.lastBackup
+    func retryLoad() {
+        guard storageBlocked else { _ = saveNow(); return }
+        storageBlocked = false
+        storageError = nil
+        load()
     }
 
     private func scheduleSave() {
-        guard !isLoading else { return }
+        guard !isLoading, !storageBlocked else { return }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -133,15 +189,17 @@ final class Store: ObservableObject {
         }
     }
 
-    func saveNow() {
-        var archive = Archive()
-        archive.identities = identities
-        archive.platforms = platforms
-        archive.accounts = accounts
-        archive.assets = assets
-        archive.lastBackup = lastBackup
-        guard let data = try? JSONEncoder().encode(archive) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+    @discardableResult
+    func saveNow() -> Bool {
+        guard !storageBlocked else { return false }
+        do {
+            try storage.write(JSONEncoder().encode(currentArchive))
+            storageError = nil
+            return true
+        } catch {
+            storageError = "未能保存本次修改，请不要退出 App，解锁设备或检查存储空间后重试。\n" + error.localizedDescription
+            return false
+        }
     }
 
     // MARK: - 撤销
@@ -151,12 +209,13 @@ final class Store: ObservableObject {
     }
 
     func undo() {
-        guard let undoState else { return }
+        guard !storageBlocked, let undoState else { return }
         identities = undoState.identities
         platforms = undoState.platforms
         accounts = undoState.accounts
         assets = undoState.assets
         self.undoState = nil
+        _ = saveNow()
     }
 
     // MARK: - 查询
@@ -211,10 +270,11 @@ final class Store: ObservableObject {
 
     var cards: [Entity] { assets.filter { $0.kind == .card } }
 
-    var warningCount: Int { assets.filter { $0.expiryState.isWarning }.count }
+    var warningCount: Int { assets.filter { $0.status == .active && $0.expiryState.isWarning }.count }
 
     var dueThisWeek: [Entity] {
         assets.filter {
+            guard $0.status == .active else { return false }
             switch $0.expiryState {
             case .urgent, .overdue: return true
             default: return false
@@ -223,24 +283,32 @@ final class Store: ObservableObject {
         .sorted { ($0.expiry ?? .distantFuture) < ($1.expiry ?? .distantFuture) }
     }
 
-    var monthlyCost: Double {
-        assets.reduce(0) { partial, asset in
-            let value = Double(asset.amount) ?? 0
+    var monthlyCosts: [String: Decimal] {
+        var totals: [String: Decimal] = [:]
+        for asset in assets where asset.status == .active {
+            guard let value = Decimal(string: asset.amount, locale: Locale(identifier: "en_US_POSIX")), value >= 0,
+                  !asset.amount.isEmpty, !asset.currency.isEmpty else { continue }
+            let cost: Decimal
             switch asset.kind {
             case .subscription:
                 switch asset.cycle {
-                case "每年": return partial + value / 12
-                case "每季": return partial + value / 3
-                default: return partial + value
+                case "每年": cost = value / 12
+                case "每季": cost = value / 3
+                case "每月": cost = value
+                default: continue
                 }
-            case .server:
-                return partial + value
-            case .card:
-                return partial + value
-            case .domain:
-                return partial + value / 12
+            case .server, .card: cost = value
+            case .domain: cost = value / 12
             }
+            if cost > 0 { totals[asset.currency, default: 0] += cost }
         }
+        return totals
+    }
+
+    var monthlyCost: Double {
+        // 兼容旧调用：仅单一币种时可返回标量。
+        guard monthlyCosts.count == 1, let value = monthlyCosts.values.first else { return 0 }
+        return NSDecimalNumber(decimal: value).doubleValue
     }
 
     // MARK: - 写入
@@ -252,6 +320,7 @@ final class Store: ObservableObject {
 
     /// 从零开始：清空所有层，给新手引导用
     func clearAll() {
+        guard !storageBlocked else { return }
         snapshot()
         identities = []
         platforms = []
@@ -261,18 +330,21 @@ final class Store: ObservableObject {
     }
 
     func add(_ identity: Identity) {
+        guard !storageBlocked, !identities.contains(where: { $0.id == identity.id }) else { return }
         var copy = identity
         if copy.createdAt == nil { copy.createdAt = Date() }
         identities.append(copy)
     }
 
     func update(_ identity: Identity) {
+        guard !storageBlocked else { return }
         if let index = identities.firstIndex(where: { $0.id == identity.id }) {
             identities[index] = identity
         }
     }
 
     func deleteIdentity(_ identity: Identity) {
+        guard !storageBlocked else { return }
         snapshot()
         undoMessage = "已删除 \(identity.label.isEmpty ? identity.value : identity.label)"
         identities.removeAll { $0.id == identity.id }
@@ -282,6 +354,7 @@ final class Store: ObservableObject {
     }
 
     func upsert(_ platform: Platform) {
+        guard !storageBlocked else { return }
         if let index = platforms.firstIndex(where: { $0.id == platform.id }) {
             platforms[index] = platform
         } else {
@@ -290,19 +363,29 @@ final class Store: ObservableObject {
     }
 
     func deletePlatform(_ platform: Platform) {
-        // 不级联删：有子项时由 UI 阻止
+        guard !storageBlocked, accounts(ofPlatform: platform.id).isEmpty, assets(ofPlatform: platform.id).isEmpty else { return }
+        snapshot()
+        undoMessage = "已删除平台"
         platforms.removeAll { $0.id == platform.id }
     }
 
     func upsert(_ account: Account) {
-        if let index = accounts.firstIndex(where: { $0.id == account.id }) {
-            accounts[index] = account
+        guard !storageBlocked, platform(account.platformID) != nil else { return }
+        var copy = account
+        var seen = Set<UUID>()
+        copy.identityIDs = copy.identityIDs.filter { identity($0) != nil && seen.insert($0).inserted }
+        if let index = accounts.firstIndex(where: { $0.id == copy.id }) {
+            accounts[index] = copy
         } else {
-            accounts.append(account)
+            accounts.append(copy)
+        }
+        for i in assets.indices where assets[i].accountID == copy.id && assets[i].platformID != copy.platformID {
+            assets[i].accountID = nil
         }
     }
 
     func deleteAccount(_ account: Account) {
+        guard !storageBlocked else { return }
         snapshot()
         undoMessage = "已删除账户"
         accounts.removeAll { $0.id == account.id }
@@ -312,17 +395,26 @@ final class Store: ObservableObject {
     }
 
     func upsert(_ asset: Entity) {
-        if let index = assets.firstIndex(where: { $0.id == asset.id }) {
-            assets[index] = asset
+        guard !storageBlocked else { return }
+        var copy = asset
+        if let p = copy.platformID, platform(p) == nil { copy.platformID = nil }
+        if let id = copy.accountID {
+            if let linked = account(id), linked.platformID == copy.platformID { } else { copy.accountID = nil }
+        }
+        if let card = copy.cardAssetID, card == copy.id || self.asset(card)?.kind != .card { copy.cardAssetID = nil }
+        if let index = assets.firstIndex(where: { $0.id == copy.id }) {
+            assets[index] = copy
         } else {
-            assets.append(asset)
+            assets.append(copy)
         }
     }
 
     func delete(_ asset: Entity) {
+        guard !storageBlocked else { return }
         snapshot()
         undoMessage = "已删除 \(asset.name)"
         assets.removeAll { $0.id == asset.id }
+        for i in assets.indices where assets[i].cardAssetID == asset.id { assets[i].cardAssetID = nil }
     }
 
     /// 按名称找平台，没有就建一个
@@ -455,7 +547,8 @@ final class Store: ObservableObject {
     /// CSV 导出：给 Excel 用
     func csvData() -> Data? {
         func escape(_ value: String) -> String {
-            let cleaned = value.replacingOccurrences(of: "\"", with: "\"\"")
+            let safe = value.trimmingCharacters(in: .whitespacesAndNewlines).first.map { "=+-@".contains($0) } == true || value.first == "\t" || value.first == "\r" ? "'" + value : value
+            let cleaned = safe.replacingOccurrences(of: "\"", with: "\"\"")
             return "\"\(cleaned)\""
         }
         var rows: [String] = [
@@ -512,29 +605,39 @@ final class Store: ObservableObject {
     // MARK: - 备份
 
     func exportData() -> Data? {
-        var archive = Archive()
-        archive.identities = identities
-        archive.platforms = platforms
-        archive.accounts = accounts
-        archive.assets = assets
+        guard !storageBlocked else { return nil }
+        var archive = currentArchive
         archive.lastBackup = Date()
-        guard let data = try? JSONEncoder().encode(archive) else { return nil }
-        lastBackup = Date()
-        saveNow()
-        return data
+        return try? JSONEncoder().encode(archive)
+    }
+
+    func markBackupSucceeded(at date: Date = Date()) {
+        lastBackup = date
+        _ = saveNow()
     }
 
     @discardableResult
     func importData(_ data: Data) -> Bool {
-        guard var archive = try? JSONDecoder().decode(Archive.self, from: data) else { return false }
-        if archive.version < 2 { archive = Store.migrate(archive) }
-        snapshot()
-        identities = archive.identities
-        platforms = archive.platforms
-        accounts = archive.accounts
-        assets = archive.assets
-        return true
+        do {
+            var archive = try Self.decodeArchive(data)
+            archive.lastBackup = Date()
+            // 原存档读取失败时不覆盖，避免破坏未知密钥或不可读原文件。
+            guard !storageBlocked else { return false }
+            try storage.writeRecovery(JSONEncoder().encode(currentArchive))
+            try storage.write(JSONEncoder().encode(archive))
+            saveTask?.cancel()
+            snapshot()
+            apply(archive)
+            undoMessage = "已恢复备份，可撤销"
+            storageError = nil
+            return true
+        } catch {
+            storageError = "恢复未完成，原账本保留。\n" + error.localizedDescription
+            return false
+        }
     }
+
+
 }
 
 

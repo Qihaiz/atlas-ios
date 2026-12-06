@@ -1,62 +1,47 @@
 import Foundation
 import UserNotifications
 
-/// 到期提醒：只调度本地通知（免费签名即可用，不需要 APNs）。
+@MainActor
 enum NotificationScheduler {
-    private static var requested = false
-
+    private static var task: Task<Void, Never>?
     static func sync(entities: [Entity]) {
-        let expiring = entities.filter { entity in
-            guard entity.expiryEnabled, let date = entity.expiry else { return false }
-            return date > Date().addingTimeInterval(-86_400)
-        }
-
-        let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-
-        guard !expiring.isEmpty else { return }
-
-        center.getNotificationSettings { settings in
-            guard settings.authorizationStatus == .authorized
-                    || settings.authorizationStatus == .provisional else {
-                if !requested {
-                    requested = true
-                    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-                        if granted { schedule(expiring) }
-                    }
-                }
-                return
+        task?.cancel()
+        task = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            guard !Task.isCancelled else { return }
+            let previous = await center.pendingNotificationRequests()
+            guard !Task.isCancelled else { return }
+            center.removePendingNotificationRequests(withIdentifiers: previous.filter { $0.identifier.hasPrefix("atlas-expiry-") }.map(\.identifier))
+            let items = entities.filter { $0.status == .active && $0.expiryEnabled && $0.expiry != nil }
+            guard !items.isEmpty else { return }
+            let authorized: Bool
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: authorized = true
+            case .notDetermined: authorized = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            default: authorized = false
             }
-            schedule(expiring)
-        }
-    }
-
-    private static func schedule(_ entities: [Entity]) {
-        let center = UNUserNotificationCenter.current()
-        for entity in entities {
-            guard let date = entity.expiry else { continue }
-            // 到期前 3 天上午 10 点提醒
-            var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-            components.hour = 10
-            components.minute = 0
-            guard let fireDate = Calendar.current.date(from: components)?
-                .addingTimeInterval(-3 * 86_400), fireDate > Date() else { continue }
-
-            let content = UNMutableNotificationContent()
-            content.title = entity.name
-            content.body = "\(entity.kind.expiryLabel)：\(date.formatted(date: .abbreviated, time: .omitted))"
-            content.sound = .default
-
-            let trigger = UNCalendarNotificationTrigger(
-                dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate),
-                repeats: false
-            )
-            let request = UNNotificationRequest(
-                identifier: "atlas-expiry-\(entity.id.uuidString)",
-                content: content,
-                trigger: trigger
-            )
-            center.add(request, withCompletionHandler: nil)
+            guard authorized, !Task.isCancelled else { return }
+            let now = Date(), calendar = Calendar.current
+            let upcoming = items.compactMap { item -> (Entity, Date)? in
+                guard let expiry = item.expiry, calendar.startOfDay(for: expiry) >= calendar.startOfDay(for: now) else { return nil }
+                let day = calendar.startOfDay(for: expiry)
+                let target = calendar.date(byAdding: .day, value: -3, to: day) ?? day
+                let planned = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: target) ?? target
+                return (item, max(planned, now.addingTimeInterval(60)))
+            }.sorted { $0.1 < $1.1 }.prefix(max(0, 64 - previous.filter { !$0.identifier.hasPrefix("atlas-expiry-") }.count))
+            for (item, fireDate) in upcoming {
+                guard !Task.isCancelled else { return }
+                let content = UNMutableNotificationContent()
+                content.title = "Atlas · 到期提醒"
+                content.body = "你有一项数字资产即将到期，请打开 Atlas 查看。"
+                content.sound = .default
+                let trigger = UNCalendarNotificationTrigger(dateMatching: calendar.dateComponents([.year,.month,.day,.hour,.minute,.second], from: fireDate), repeats: false)
+                let request = UNNotificationRequest(identifier: "atlas-expiry-\(item.id.uuidString)", content: content, trigger: trigger)
+                do { try await center.add(request) } catch { /* 系统拒绝时下次同步重试 */ }
+            }
         }
     }
 }

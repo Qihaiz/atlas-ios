@@ -36,6 +36,22 @@ struct AutoField: Equatable {
 
 /// 输入规范化：入库前统一格式，显示层不再依赖手写样例
 enum InputFormat {
+    static func validIdentity(_ raw: String, kind: IdentityKind) -> Bool {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch kind {
+        case .email:
+            return text.range(of: #"^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$"#, options: .regularExpression) != nil
+        case .phone:
+            return text.range(of: #"^\+?[0-9][0-9 ()-]*$"#, options: .regularExpression) != nil && (7...15).contains(digits(text).count)
+        }
+    }
+    static func validAmount(_ raw: String) -> Bool {
+        if raw.isEmpty { return true }
+        guard raw.range(of: #"^[0-9]+(?:\.[0-9]{1,8})?$"#, options: .regularExpression) != nil,
+              let n = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")) else { return false }
+        return n >= 0 && n <= 1_000_000_000
+    }
+
 
     // MARK: 邮箱
 
@@ -60,7 +76,9 @@ enum InputFormat {
 
         if trimmed.hasPrefix("+") {
             // 境外号：+CC 保留
-            if let match = trimmed.range(of: "^\\+\\d{1,3}", options: .regularExpression) {
+            if trimmed.hasPrefix("+86"), body.count == 13 {
+                prefix = "+86"; body = String(body.dropFirst(2))
+            } else if let match = trimmed.range(of: "^\\+\\d{1,3}(?=\\s|[-(])", options: .regularExpression) {
                 prefix = String(trimmed[match])
                 body = String(digits(String(trimmed[match.upperBound...])))
             }

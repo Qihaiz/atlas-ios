@@ -208,7 +208,7 @@ enum CredentialVault: String, Codable, CaseIterable, Identifiable {
         case .bitwarden: return "Bitwarden"
         case .keychain: return "iCloud 钥匙串"
         case .paper: return "纸质记录"
-        case .none: return "不记录（存在这里）"
+        case .none: return "Atlas 加密保险库"
         case .other: return "其他"
         }
     }

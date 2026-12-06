@@ -8,6 +8,7 @@ struct OnboardingView: View {
 
     @AppStorage("atlas.onboarded") private var onboarded = false
     @AppStorage("atlas.onboardStep") private var savedStep = 0
+    @AppStorage("atlas.onboardStarted") private var started = false
 
     enum Step: Int, CaseIterable {
         case identity = 0
@@ -81,7 +82,7 @@ struct OnboardingView: View {
             }
         }
         .onAppear {
-            if savedStep > 0, savedStep < Step.done.rawValue {
+            if started || savedStep > 0 {
                 step = Step(rawValue: savedStep) ?? .identity
                 showWelcome = false
             }
@@ -126,10 +127,11 @@ struct OnboardingView: View {
 
             VStack(spacing: 10) {
                 Button {
-                    store.clearAll()
+                    started = true
+                    savedStep = 0
                     withAnimation(AtlasMotion.cover) { showWelcome = false }
                 } label: {
-                    Text("从零开始")
+                    Text(store.isEmpty ? "开始记录" : "继续记录")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -142,7 +144,7 @@ struct OnboardingView: View {
                     onboarded = true
                     dismiss()
                 } label: {
-                    Text("先看看示例数据")
+                    Text("暂时跳过")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(AtlasColor.label)
                         .frame(maxWidth: .infinity)
@@ -229,6 +231,7 @@ struct OnboardingView: View {
 
     private func finish() {
         savedStep = 0
+        started = false
         onboarded = true
         dismiss()
     }
@@ -341,10 +344,7 @@ private struct IdentityStep: View {
     }
 
     private var canAdd: Bool {
-        switch kind {
-        case .email: return preview.contains("@") && preview.split(separator: "@").last.map { $0.contains(".") } == true
-        case .phone: return InputFormat.digits(value).count >= 7
-        }
+        InputFormat.validIdentity(value, kind: kind)
     }
 
     var body: some View {

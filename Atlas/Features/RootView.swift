@@ -6,6 +6,9 @@ struct RootView: View {
     @AppStorage("atlas.mask") private var maskOn = false
     @AppStorage("atlas.onboarded") private var onboarded = false
     @State private var showGuide = false
+    @AppStorage("atlas.onboardStarted") private var started = false
+    @State private var undoTask: Task<Void, Never>?
+    @State private var showRecovery = false
 
     var body: some View {
         TabView(selection: $store.tab) {
@@ -26,7 +29,6 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(AtlasColor.tint)
         .environmentObject(store)
-        .appLock()
         .fullScreenCover(isPresented: $showGuide) {
             OnboardingView().environmentObject(store)
         }
@@ -43,17 +45,28 @@ struct RootView: View {
             }
         }
         .onChange(of: store.undoMessage) { _, newValue in
+            undoTask?.cancel()
             guard newValue != nil else { return }
-            Task {
+            undoTask = Task {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
                 store.undoMessage = nil
             }
         }
         .onAppear {
             Privacy.on = maskOn
-            if !onboarded && (store.launchedFresh || store.isEmpty) { showGuide = true }
+            if !store.storageBlocked && !onboarded && (started || store.launchedFresh || store.isEmpty) { showGuide = true }
         }
         .onChange(of: maskOn) { _, new in Privacy.on = new }
+        .overlay(alignment: .top) {
+            if let error = store.storageError {
+                VStack(spacing: 8) {
+                    Text(error).font(.caption).multilineTextAlignment(.leading)
+                    HStack { Button("重试") { store.retryLoad() }; Spacer(); Button("备份与恢复") { showRecovery = true } }
+                }.padding(12).background(Color.black, in: RoundedRectangle(cornerRadius: 12)).padding(12)
+            }
+        }
+        .sheet(isPresented: $showRecovery) { SettingsSheet().environmentObject(store) }
         .onChange(of: scenePhase) { _, phase in
             // 一进后台立刻落盘，不等 350ms 节流
             if phase != .active { store.saveNow() }
@@ -65,6 +78,8 @@ struct RootView: View {
         .onChange(of: store.assets) { _, new in
             NotificationScheduler.sync(entities: new)
         }
+        .appLock()
+        .modifier(WindowPrivacyModifier())
     }
 }
 
@@ -104,7 +119,7 @@ struct PrivacyShield: View {
                 Color.clear
             } else {
                 ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
+                    Rectangle().fill(Color.black)
                     VStack(spacing: 10) {
                         Image(systemName: "lock.fill")
                             .font(.system(size: 34, weight: .semibold))
