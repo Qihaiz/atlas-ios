@@ -18,6 +18,8 @@ final class Store: ObservableObject {
     private var saveTask: Task<Void, Never>?
     private var undoState: Snapshot?
     private let storage: VaultStorage
+    private let automaticBackups: Bool
+    private var savedData: Data?
 
     struct Snapshot {
         var identities: [Identity]
@@ -26,7 +28,11 @@ final class Store: ObservableObject {
         var assets: [Entity]
     }
 
-    init(storage: VaultStorage = VaultStorage()) { self.storage = storage; load() }
+    init(storage: VaultStorage = VaultStorage(), automaticBackups: Bool = true) {
+        self.storage = storage
+        self.automaticBackups = automaticBackups
+        load()
+    }
 
     // MARK: - 存档
 
@@ -88,6 +94,12 @@ final class Store: ObservableObject {
         a.assets = assets
         a.lastBackup = lastBackup
         return a
+    }
+
+    private func encoded(_ archive: Archive) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(archive)
     }
 
     static func decodeArchive(_ data: Data) throws -> Archive {
@@ -161,11 +173,16 @@ final class Store: ObservableObject {
             }
             let archive = try Self.decodeArchive(loaded.data)
             apply(archive)
+            let canonical = try encoded(archive)
             if loaded.legacy {
                 // 确认新加密存档写成功后才移除明文旧文件。
-                try storage.write(JSONEncoder().encode(archive))
+                try storage.write(canonical)
+                try storage.removeLegacy()
+            } else if FileManager.default.fileExists(atPath: storage.legacyURL.path) {
+                // 上次迁移已写成功但尚未来得及清理明文。
                 try storage.removeLegacy()
             }
+            savedData = canonical
         } catch {
             storageBlocked = true
             storageError = "原存档无法读取或迁移。原文件保留，请重试或从备份恢复。\n" + error.localizedDescription
@@ -190,10 +207,15 @@ final class Store: ObservableObject {
     }
 
     @discardableResult
-    func saveNow() -> Bool {
+    func saveNow(backup: Bool = true) -> Bool {
         guard !storageBlocked else { return false }
         do {
-            try storage.write(JSONEncoder().encode(currentArchive))
+            let data = try encoded(currentArchive)
+            if data != savedData {
+                try storage.write(data)
+                savedData = data
+                if automaticBackups && backup && !isEmpty { CloudBackup.shared.schedule(data) }
+            }
             storageError = nil
             return true
         } catch {
@@ -204,18 +226,43 @@ final class Store: ObservableObject {
 
     // MARK: - 撤销
 
-    func snapshot() {
-        undoState = Snapshot(identities: identities, platforms: platforms, accounts: accounts, assets: assets)
+    private func snapshot(_ archive: Archive) -> Snapshot {
+        Snapshot(identities: archive.identities, platforms: archive.platforms, accounts: archive.accounts, assets: archive.assets)
+    }
+    private func invalidateUndo() {
+        undoState = nil
+        undoMessage = nil
+    }
+    @discardableResult
+    private func mutate(undo message: String? = nil, _ change: () -> Void) -> Bool {
+        guard !storageBlocked else { return false }
+        let before = currentArchive
+        let wasLoading = isLoading
+        isLoading = true
+        change()
+        isLoading = wasLoading
+        if saveNow() {
+            if let message {
+                undoState = snapshot(before)
+                undoMessage = nil
+                undoMessage = message
+            } else { invalidateUndo() }
+            return true
+        }
+        apply(before)
+        return false
     }
 
     func undo() {
         guard !storageBlocked, let undoState else { return }
-        identities = undoState.identities
-        platforms = undoState.platforms
-        accounts = undoState.accounts
-        assets = undoState.assets
-        self.undoState = nil
-        _ = saveNow()
+        let before = currentArchive
+        var restored = before
+        restored.identities = undoState.identities
+        restored.platforms = undoState.platforms
+        restored.accounts = undoState.accounts
+        restored.assets = undoState.assets
+        apply(restored)
+        if saveNow() { invalidateUndo() } else { apply(before) }
     }
 
     // MARK: - 查询
@@ -319,102 +366,92 @@ final class Store: ObservableObject {
     }
 
     /// 从零开始：清空所有层，给新手引导用
-    func clearAll() {
-        guard !storageBlocked else { return }
-        snapshot()
-        identities = []
-        platforms = []
-        accounts = []
-        assets = []
-        saveNow()
+    @discardableResult
+    func clearAll() -> Bool {
+        mutate(undo: "已清空账本") {
+            identities = []; platforms = []; accounts = []; assets = []
+        }
     }
 
-    func add(_ identity: Identity) {
-        guard !storageBlocked, !identities.contains(where: { $0.id == identity.id }) else { return }
+    @discardableResult
+    func add(_ identity: Identity) -> Bool {
+        guard !identities.contains(where: { $0.id == identity.id }) else { return false }
         var copy = identity
         if copy.createdAt == nil { copy.createdAt = Date() }
-        identities.append(copy)
+        return mutate { identities.append(copy) }
     }
 
-    func update(_ identity: Identity) {
-        guard !storageBlocked else { return }
-        if let index = identities.firstIndex(where: { $0.id == identity.id }) {
-            identities[index] = identity
+    @discardableResult
+    func update(_ identity: Identity) -> Bool {
+        guard let i = identities.firstIndex(where: { $0.id == identity.id }) else { return false }
+        return mutate { identities[i] = identity }
+    }
+
+    @discardableResult
+    func deleteIdentity(_ identity: Identity) -> Bool {
+        mutate(undo: "已删除身份") {
+            identities.removeAll { $0.id == identity.id }
+            for i in accounts.indices { accounts[i].identityIDs.removeAll { $0 == identity.id } }
         }
     }
 
-    func deleteIdentity(_ identity: Identity) {
-        guard !storageBlocked else { return }
-        snapshot()
-        undoMessage = "已删除 \(identity.label.isEmpty ? identity.value : identity.label)"
-        identities.removeAll { $0.id == identity.id }
-        for index in accounts.indices {
-            accounts[index].identityIDs.removeAll { $0 == identity.id }
+    @discardableResult
+    func upsert(_ platform: Platform) -> Bool {
+        mutate {
+            if let i = platforms.firstIndex(where: { $0.id == platform.id }) { platforms[i] = platform }
+            else { platforms.append(platform) }
         }
     }
 
-    func upsert(_ platform: Platform) {
-        guard !storageBlocked else { return }
-        if let index = platforms.firstIndex(where: { $0.id == platform.id }) {
-            platforms[index] = platform
-        } else {
-            platforms.append(platform)
-        }
+    @discardableResult
+    func deletePlatform(_ platform: Platform) -> Bool {
+        guard accounts(ofPlatform: platform.id).isEmpty, assets(ofPlatform: platform.id).isEmpty else { return false }
+        return mutate(undo: "已删除平台") { platforms.removeAll { $0.id == platform.id } }
     }
 
-    func deletePlatform(_ platform: Platform) {
-        guard !storageBlocked, accounts(ofPlatform: platform.id).isEmpty, assets(ofPlatform: platform.id).isEmpty else { return }
-        snapshot()
-        undoMessage = "已删除平台"
-        platforms.removeAll { $0.id == platform.id }
-    }
-
-    func upsert(_ account: Account) {
-        guard !storageBlocked, platform(account.platformID) != nil else { return }
+    @discardableResult
+    func upsert(_ account: Account) -> Bool {
+        guard platform(account.platformID) != nil else { return false }
         var copy = account
         var seen = Set<UUID>()
         copy.identityIDs = copy.identityIDs.filter { identity($0) != nil && seen.insert($0).inserted }
-        if let index = accounts.firstIndex(where: { $0.id == copy.id }) {
-            accounts[index] = copy
-        } else {
-            accounts.append(copy)
-        }
-        for i in assets.indices where assets[i].accountID == copy.id && assets[i].platformID != copy.platformID {
-            assets[i].accountID = nil
-        }
-    }
-
-    func deleteAccount(_ account: Account) {
-        guard !storageBlocked else { return }
-        snapshot()
-        undoMessage = "已删除账户"
-        accounts.removeAll { $0.id == account.id }
-        for index in assets.indices where assets[index].accountID == account.id {
-            assets[index].accountID = nil
+        return mutate {
+            if let i = accounts.firstIndex(where: { $0.id == copy.id }) { accounts[i] = copy }
+            else { accounts.append(copy) }
+            for i in assets.indices where assets[i].accountID == copy.id && assets[i].platformID != copy.platformID {
+                assets[i].accountID = nil
+            }
         }
     }
 
-    func upsert(_ asset: Entity) {
-        guard !storageBlocked else { return }
+    @discardableResult
+    func deleteAccount(_ account: Account) -> Bool {
+        mutate(undo: "已删除账户") {
+            accounts.removeAll { $0.id == account.id }
+            for i in assets.indices where assets[i].accountID == account.id { assets[i].accountID = nil }
+        }
+    }
+
+    @discardableResult
+    func upsert(_ asset: Entity) -> Bool {
         var copy = asset
         if let p = copy.platformID, platform(p) == nil { copy.platformID = nil }
         if let id = copy.accountID {
             if let linked = account(id), linked.platformID == copy.platformID { } else { copy.accountID = nil }
         }
         if let card = copy.cardAssetID, card == copy.id || self.asset(card)?.kind != .card { copy.cardAssetID = nil }
-        if let index = assets.firstIndex(where: { $0.id == copy.id }) {
-            assets[index] = copy
-        } else {
-            assets.append(copy)
+        return mutate {
+            if let i = assets.firstIndex(where: { $0.id == copy.id }) { assets[i] = copy }
+            else { assets.append(copy) }
         }
     }
 
-    func delete(_ asset: Entity) {
-        guard !storageBlocked else { return }
-        snapshot()
-        undoMessage = "已删除 \(asset.name)"
-        assets.removeAll { $0.id == asset.id }
-        for i in assets.indices where assets[i].cardAssetID == asset.id { assets[i].cardAssetID = nil }
+    @discardableResult
+    func delete(_ asset: Entity) -> Bool {
+        mutate(undo: "已删除资产") {
+            assets.removeAll { $0.id == asset.id }
+            for i in assets.indices where assets[i].cardAssetID == asset.id { assets[i].cardAssetID = nil }
+        }
     }
 
     /// 按名称找平台，没有就建一个
@@ -434,7 +471,7 @@ final class Store: ObservableObject {
             category: category == "其他" ? (preset?.category ?? "其他") : category,
             hex: hex ?? preset?.hex ?? 0x8E8E93
         )
-        platforms.append(platform)
+        _ = upsert(platform)
         return platform
     }
 
@@ -613,23 +650,34 @@ final class Store: ObservableObject {
 
     func markBackupSucceeded(at date: Date = Date()) {
         lastBackup = date
-        _ = saveNow()
+        _ = saveNow(backup: false)
     }
 
     @discardableResult
     func importData(_ data: Data) -> Bool {
         do {
-            var archive = try Self.decodeArchive(data)
-            archive.lastBackup = Date()
-            // 原存档读取失败时不覆盖，避免破坏未知密钥或不可读原文件。
-            guard !storageBlocked else { return false }
-            try storage.writeRecovery(JSONEncoder().encode(currentArchive))
-            try storage.write(JSONEncoder().encode(archive))
+            let archive = try Self.decodeArchive(data)
+            let before = currentArchive
+            let newData = try encoded(archive)
+            let wasBlocked = storageBlocked
+            if wasBlocked {
+                try storage.restorePreservingOriginal(newData)
+            } else {
+                try storage.writeRecovery(try encoded(before))
+                try storage.write(newData)
+            }
             saveTask?.cancel()
-            snapshot()
             apply(archive)
-            undoMessage = "已恢复备份，可撤销"
+            savedData = newData
+            storageBlocked = false
             storageError = nil
+            if wasBlocked {
+                invalidateUndo()
+            } else {
+                undoState = snapshot(before)
+                undoMessage = "已恢复备份，可撤销"
+            }
+            // 恢复不立即覆盖云端版本；之后用户修改或手动备份时再写。
             return true
         } catch {
             storageError = "恢复未完成，原账本保留。\n" + error.localizedDescription

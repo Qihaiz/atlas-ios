@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// 备份文件（.json），用于导出 / 导入
 struct BackupDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
+    static var readableContentTypes: [UTType] { [.json, .commaSeparatedText] }
 
     var data: Data
 
@@ -26,6 +26,13 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showExporter = false
+    @State private var showFolderPicker = false
+    @State private var passwordSheet: PasswordAction?
+    @State private var processing = false
+    @State private var pickedFolder: URL?
+    @State private var showDisable = false
+    @ObservedObject private var cloud = CloudBackup.shared
+    private enum PasswordAction: String, Identifiable { case export, restore, cloud; var id: String { rawValue } }
     @State private var showImporter = false
     @State private var showCSV = false
     @State private var csvDocument = BackupDocument()
@@ -51,31 +58,53 @@ struct SettingsSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             SheetHeader(title: "备份")
                             SheetGroup {
-                                ValueRow(title: "导出备份", tint: AtlasColor.tint) {
-                                    if let data = store.exportData() {
-                                        document = BackupDocument(data: data)
-                                        showExporter = true
+                                ValueRow(title: "导出加密备份", tint: AtlasColor.tint) {
+                                    passwordSheet = .export
+                                }
+                                SheetDivider()
+                                ValueRow(title: cloud.enabled ? "更换自动备份位置" : "开启自动备份", tint: AtlasColor.tint) {
+                                    showFolderPicker = true
+                                }
+                                if cloud.enabled {
+                                    SheetDivider()
+                                    ValueRow(title: "立即备份", value: cloud.busy ? "处理中" : "", tint: AtlasColor.tint) {
+                                        if let data = store.exportData(), !store.isEmpty { cloud.schedule(data, immediate: true) }
+                                        else { flashToast($toast, "暂无可备份的有效数据") }
                                     }
+                                    SheetDivider()
+                                    ValueRow(title: "关闭自动备份", tint: AtlasColor.danger) { showDisable = true }
                                 }
                                 SheetDivider()
                                 ValueRow(title: "导入备份", tint: AtlasColor.tint) {
                                     showImporter = true
                                 }
                                 SheetDivider()
-                                ValueRow(title: "导出 CSV（给 Excel）", tint: AtlasColor.tint) {
-                                    if let data = store.csvData() {
-                                        csvDocument = BackupDocument(data: data)
-                                        showCSV = true
+                                ValueRow(title: "导出 CSV（明文，不含密码）", tint: AtlasColor.tint) {
+                                    Task {
+                                        guard await Biometrics.authenticate("导出个人资料") else { return }
+                                        if let data = store.csvData(), !store.storageBlocked {
+                                            csvDocument = BackupDocument(data: data)
+                                            showCSV = true
+                                        }
                                     }
                                 }
                             }
+                            Text(cloud.status + (cloud.folderName.isEmpty ? "" : " · " + cloud.folderName))
+                                .font(.caption).foregroundStyle(AtlasColor.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("选 iCloud Drive 中的文件夹即可跨设备恢复。备份以密码加密，每次写入独立文件，不会覆盖另一台设备的数据。它不是实时双向同步。")
+                                .font(.caption).foregroundStyle(AtlasColor.tertiary)
                         }
                         .staggerIn(1)
 
                         VStack(alignment: .leading, spacing: 8) {
                             SheetHeader(title: "安全")
                             SheetGroup {
-                                ToggleRow(title: "启动时要求 Face ID", isOn: $requireUnlock)
+                                ToggleRow(title: "启动时要求身份验证", isOn: Binding(get: { requireUnlock }, set: { value in
+                                    Task {
+                                        guard await Biometrics.authenticate(value ? "开启 Atlas 应用锁" : "关闭 Atlas 应用锁") else { return }
+                                        requireUnlock = value
+                                    }
+                                }))
                                 SheetDivider()
                                 ToggleRow(title: "打码显示", isOn: $maskOn)
                             }
@@ -119,12 +148,12 @@ struct SettingsSheet: View {
                                 SheetDivider()
                                 ValueRow(title: "数据位置", value: "本机 · App 沙盒")
                                 SheetDivider()
-                                ValueRow(title: "同步", value: "未开启")
+                                ValueRow(title: "自动备份", value: cloud.enabled ? "已开启" : "未开启")
                             }
                         }
                         .staggerIn(2)
 
-                        Text("所有数据只保存在这台设备上。换机或重装前，先导出备份。")
+                        Text("本机账本已加密；换机或重装前，请确认已保存可移植备份，并牢记备份密码。")
                             .font(.system(size: 12.5))
                             .foregroundStyle(AtlasColor.tertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,8 +178,8 @@ struct SettingsSheet: View {
                 guard let item else { return }
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self) {
-                        appearance.setImage(data: data)
-                        flashToast($toast, "背景已更换")
+                        let success = appearance.setImage(data: data)
+                        flashToast($toast, success ? "背景已更换" : "背景写入失败")
                     } else {
                         flashToast($toast, "这张图读不出来")
                     }
@@ -164,7 +193,7 @@ struct SettingsSheet: View {
                 defaultFilename: "atlas-backup-\(Self.stamp())"
             ) { result in
                 switch result {
-                case .success: flashToast($toast, "备份已导出")
+                case .success: store.markBackupSucceeded(); flashToast($toast, "备份已导出")
                 case .failure: flashToast($toast, "导出失败")
                 }
             }
@@ -182,11 +211,13 @@ struct SettingsSheet: View {
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
                 switch result {
                 case .success(let url):
-                    guard url.startAccessingSecurityScopedResource() else { return }
-                    defer { url.stopAccessingSecurityScopedResource() }
-                    if let data = try? Data(contentsOf: url) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > PortableBackup.maxBytes { flashToast($toast, "备份文件过大"); return }
+                    if let data = try? Data(contentsOf: url), data.count <= PortableBackup.maxBytes {
                         pendingData = data
-                        confirmImport = true
+                        if PortableBackup.isEncrypted(data) { passwordSheet = .restore }
+                        else { validateImport(data) }
                     } else {
                         flashToast($toast, "文件读不出来")
                     }
@@ -199,17 +230,91 @@ struct SettingsSheet: View {
                     if let data = pendingData, store.importData(data) {
                         flashToast($toast, "已导入")
                     } else {
-                        flashToast($toast, "这不是 Atlas 的备份")
+                        flashToast($toast, "恢复失败，原数据保留")
                     }
                     pendingData = nil
                 }
                 Button("取消", role: .cancel) { pendingData = nil }
+            } message: { Text("仅在验证备份后才恢复。现有文件保留恢复副本。") }
+            .confirmationDialog("关闭自动备份？", isPresented: $showDisable) {
+                Button("关闭", role: .destructive) { cloud.disable() }
+                Button("取消", role: .cancel) {}
+            } message: { Text("已保存的备份文件不会删除。") }
+            .sheet(item: $passwordSheet) { action in
+                BackupPasswordSheet(title: action == .restore ? "解锁备份" : "设置备份密码",
+                    confirm: action != .restore, action: { pass in
+                        passwordSheet = nil
+                        handlePassword(pass, action: action)
+                    })
+            }
+            .fileImporter(isPresented: $showFolderPicker, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case .success(let url):
+                    pickedFolder = url
+                    passwordSheet = .cloud
+                case .failure: flashToast($toast, "未选择文件夹")
+                }
+            }
+            .overlay {
+                if processing {
+                    ZStack {
+                        Color.black.opacity(0.65).ignoresSafeArea()
+                        ProgressView("正在处理加密备份…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                    }
+                }
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AtlasRadius.sheet)
         .presentationBackground(AtlasColor.bg)
+    }
+
+    private func validateImport(_ data: Data) {
+        do {
+            _ = try Store.decodeArchive(data)
+            pendingData = data
+            confirmImport = true
+        } catch {
+            pendingData = nil
+            flashToast($toast, "备份不完整或不兼容，未修改数据")
+        }
+    }
+
+    private func handlePassword(_ pass: String, action: PasswordAction) {
+        if action == .cloud {
+            guard let folder = pickedFolder else {
+                showFolderPicker = true
+                return
+            }
+            pickedFolder = nil
+            do {
+                try cloud.configure(folder: folder, password: pass)
+                if let data = store.exportData(), !store.isEmpty { cloud.schedule(data, immediate: true) }
+            } catch { flashToast($toast, error.localizedDescription) }
+            return
+        }
+        guard let data = action == .export ? store.exportData() : pendingData else {
+            flashToast($toast, "没有可用的账本数据")
+            return
+        }
+        processing = true
+        Task {
+            defer { processing = false }
+            do {
+                let output = try await Task.detached(priority: .userInitiated) {
+                    if action == .export { return try PortableBackup.seal(data, password: pass) }
+                    return try PortableBackup.open(data, password: pass)
+                }.value
+                if action == .export {
+                    document = BackupDocument(data: output)
+                    showExporter = true
+                } else { validateImport(output) }
+            } catch {
+                flashToast($toast, error.localizedDescription)
+                if action == .restore { passwordSheet = .restore }
+            }
+        }
     }
 
     private var backupHeader: some View {
@@ -243,7 +348,7 @@ struct SettingsSheet: View {
     }
 
     private var backupLine: String {
-        guard let last = store.lastBackup else { return "还没有备份过" }
+        guard let last = [store.lastBackup, cloud.lastSuccess].compactMap({ $0 }).max() else { return "还没有备份过" }
         let days = Calendar.current.dateComponents([.day], from: last, to: Date()).day ?? 0
         if days <= 0 { return "今天已备份" }
         return "上次备份：\(days) 天前"
@@ -260,3 +365,34 @@ struct SettingsSheet: View {
 
 
 
+
+
+private struct BackupPasswordSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let confirm: Bool
+    let action: (String) -> Void
+    @State private var password = ""
+    @State private var again = ""
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("备份密码", text: $password).textContentType(confirm ? .newPassword : .password)
+                    if confirm { SecureField("确认密码", text: $again).textContentType(.newPassword) }
+                } footer: {
+                    Text(confirm ? "至少 10 个字符。请牢记此密码，换机后需要它恢复数据；Atlas 无法找回忘记的密码。" : "输入创建此备份时使用的密码。")
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("继续") { let value = password; password = ""; again = ""; action(value) }
+                        .disabled(confirm ? password.count < 10 || password != again : password.isEmpty)
+                }
+            }
+        }.presentationDetents([.medium, .large])
+    }
+}

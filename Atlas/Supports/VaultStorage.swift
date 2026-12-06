@@ -57,7 +57,7 @@ struct VaultStorage {
     }
     private func dataIfPresent(_ url: URL) throws -> Data? {
         do { return try Data(contentsOf: url) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return nil }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains(error.code) { return nil }
     }
     func read() throws -> (data: Data, legacy: Bool)? {
         if let bytes = try dataIfPresent(vaultURL) {
@@ -76,6 +76,23 @@ struct VaultStorage {
     }
     func write(_ data: Data) throws { try writeEncrypted(data, to: vaultURL) }
     func writeRecovery(_ data: Data) throws { try writeEncrypted(data, to: recoveryURL) }
+    // 保留未知/损坏原件后，再写入经校验的恢复内容。旧文件不会被直接丢弃。
+    func restorePreservingOriginal(_ data: Data) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stamp = UUID().uuidString
+        for old in [vaultURL, legacyURL] where fm.fileExists(atPath: old.path) {
+            let copy = directory.appendingPathComponent("preserved-" + stamp + "-" + old.lastPathComponent)
+            try fm.copyItem(at: old, to: copy)
+            try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: copy.path)
+        }
+        let key = try key(create: true)
+        guard let bytes = try AES.GCM.seal(data, using: key).combined else { throw VaultError.malformed }
+        try bytes.write(to: vaultURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // 旧明文文件已复制保护；清理失败不影响恢复文件本身。
+        try? removeLegacy()
+    }
+
     func removeLegacy() throws {
         if FileManager.default.fileExists(atPath: legacyURL.path) { try FileManager.default.removeItem(at: legacyURL) }
     }
