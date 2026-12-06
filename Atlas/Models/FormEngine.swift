@@ -108,7 +108,7 @@ enum InputFormat {
         if !prefix.isEmpty {
             return prefix + " " + body
         }
-        return body
+        return trimmed.hasPrefix("+") ? "+" + body : body
     }
 
     /// 入库用：+86 138 0000 1234（统一带国家码与分组）

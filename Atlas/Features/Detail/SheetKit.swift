@@ -452,6 +452,7 @@ struct UndoBanner: View {
             Spacer()
         }
         .animation(AtlasMotion.bounce, value: text)
+        .allowsHitTesting(text != nil)
     }
 }
 

@@ -2,7 +2,7 @@ name: Build IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'test/atlas-quality']
   workflow_dispatch:
 
 permissions:
@@ -62,6 +62,20 @@ jobs:
           echo "--- app bundle ---"
           ls -la build/Build/Products/Release-iphoneos/ || true
 
+      - name: Simulator regression tests
+        if: github.ref == 'refs/heads/test/atlas-quality'
+        run: |
+          set -eo pipefail
+          xcrun simctl list devices available -j > devices.json
+          SIM_ID=$(python3 -c 'import json; d=json.load(open("devices.json"))["devices"]; candidates=[v for k,vs in sorted(d.items(), reverse=True) if ".iOS-" in k for v in vs if v["isAvailable"] and v["name"].startswith("iPhone")]; print(candidates[0]["udid"] if candidates else "")')
+          test -n "$SIM_ID"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcodebuild test -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
+            -destination "id=$SIM_ID" -derivedDataPath test-build -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
+            -resultBundlePath AtlasTests.xcresult 2>&1 | tee test.log | tail -n 100
+
       - name: Stamp build info
         run: |
           set -euo pipefail
@@ -114,7 +128,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build.log
+          path: |
+            build.log
+            test.log
+            AtlasTests.xcresult
           retention-days: 7
 
 

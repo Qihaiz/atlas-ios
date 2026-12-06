@@ -144,11 +144,13 @@ final class CloudBackup: ObservableObject {
         let file = folder.appendingPathComponent(name)
         var coordinateError: NSError?
         var writeError: Error?
+        var wrote = false
         NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: file, options: [], error: &coordinateError) { url in
-            do { try data.write(to: url, options: .atomic) } catch { writeError = error }
+            do { try data.write(to: url, options: .atomic); wrote = true } catch { writeError = error }
         }
         if let error = coordinateError { throw error }
         if let error = writeError { throw error }
+        guard wrote else { throw VaultError.invalidArchive("文件服务未确认写入") }
         return name
     }
 }

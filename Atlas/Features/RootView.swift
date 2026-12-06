@@ -1,7 +1,21 @@
 import SwiftUI
+#if DEBUG
+import CryptoKit
+#endif
 
 struct RootView: View {
-    @StateObject private var store = Store()
+    @StateObject private var store: Store
+
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--atlas-ui-test") {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            _store = StateObject(wrappedValue: Store(storage: VaultStorage(directory: directory, debugKey: SymmetricKey(size: .bits256)), automaticBackups: false))
+            return
+        }
+        #endif
+        _store = StateObject(wrappedValue: Store())
+    }
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("atlas.mask") private var maskOn = false
     @AppStorage("atlas.onboarded") private var onboarded = false
@@ -13,7 +27,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $store.tab) {
             Tab("卡包", systemImage: "creditcard.fill", value: 0) {
-                HomeView().modifier(TabEntrance(index: 0))
+                HomeView().modifier(TabEntrance(index: 0)).accessibilityIdentifier("atlas.home")
             }
             Tab("实体", systemImage: "square.stack.3d.up.fill", value: 1) {
                 EntitiesView().modifier(TabEntrance(index: 1))
@@ -35,7 +49,7 @@ struct RootView: View {
         .onChange(of: store.tab) { old, new in
             store.previousTab = old
         }
-        .overlay { PrivacyShield(isActive: scenePhase == .active) }
+        .overlay { PrivacyShield(isActive: scenePhase == .active).allowsHitTesting(false) }
         .overlay {
             UndoBanner(text: store.undoMessage) {
                 store.undo()
@@ -73,6 +87,9 @@ struct RootView: View {
         }
         .task {
             Privacy.on = maskOn
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--atlas-ui-test") { return }
+            #endif
             NotificationScheduler.sync(entities: store.assets)
             store.refreshAutomaticBackup()
         }

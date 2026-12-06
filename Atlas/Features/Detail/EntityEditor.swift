@@ -114,6 +114,7 @@ struct AddSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(RowButtonStyle())
+                    .accessibilityIdentifier("atlas.new." + kind.rawValue)
                 }
             }
         }

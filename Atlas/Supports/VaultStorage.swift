@@ -24,6 +24,14 @@ enum VaultError: LocalizedError {
 struct VaultStorage {
     let directory: URL
     let service: String
+    #if DEBUG
+    private var debugKey: SymmetricKey?
+    init(directory: URL, debugKey: SymmetricKey) {
+        self.directory = directory
+        self.service = "atlas.test." + UUID().uuidString
+        self.debugKey = debugKey
+    }
+    #endif
     init(directory: URL? = nil, service: String = "com.qihaiz.atlas.vault.v1") {
         self.directory = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Atlas", isDirectory: true)
         self.service = service
@@ -38,6 +46,9 @@ struct VaultStorage {
          kSecAttrAccount as String: "device-key"]
     }
     func key(create: Bool) throws -> SymmetricKey {
+        #if DEBUG
+        if let debugKey { return debugKey }
+        #endif
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne

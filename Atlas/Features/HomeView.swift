@@ -129,6 +129,7 @@ struct HomeView: View {
         }
         .atlasGlass(cornerRadius: 22)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(symbol == "plus" ? "atlas.add" : "atlas.settings")
     }
 
     private var dueBanner: some View {

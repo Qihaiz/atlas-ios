@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.12.0"
+    MARKETING_VERSION: "0.13.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGNING_REQUIRED: "NO"
@@ -36,11 +36,38 @@ targets:
         ENABLE_PREVIEWS: "YES"
         SWIFT_EMIT_LOC_STRINGS: "NO"
 
+  AtlasTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/Unit]
+    dependencies:
+      - target: Atlas
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qihaiz.atlas.tests
+        GENERATE_INFOPLIST_FILE: YES
+  AtlasUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/UI]
+    dependencies:
+      - target: Atlas
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qihaiz.atlas.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Atlas
+
 schemes:
   Atlas:
     build:
       targets:
         Atlas: all
+    test:
+      config: Debug
+      targets:
+        - AtlasTests
+        - AtlasUITests
     run:
       config: Debug
     archive:

@@ -26,7 +26,9 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showExporter = false
-    @State private var showFolderPicker = false
+    @State private var pickingFolder = false
+    @State private var exportCSV = false
+    @State private var pendingPassword: (String, PasswordAction)?
     @State private var passwordSheet: PasswordAction?
     @State private var processing = false
     @State private var pickedFolder: URL?
@@ -34,8 +36,6 @@ struct SettingsSheet: View {
     @ObservedObject private var cloud = CloudBackup.shared
     private enum PasswordAction: String, Identifiable { case export, restore, cloud; var id: String { rawValue } }
     @State private var showImporter = false
-    @State private var showCSV = false
-    @State private var csvDocument = BackupDocument()
     @State private var document = BackupDocument()
     @State private var toast: String?
     @State private var confirmImport = false
@@ -64,7 +64,8 @@ struct SettingsSheet: View {
                                 }
                                 SheetDivider()
                                 ValueRow(title: cloud.enabled ? "更换自动备份位置" : "开启自动备份", tint: AtlasColor.tint) {
-                                    showFolderPicker = true
+                                    pickingFolder = true
+                                    showImporter = true
                                 }
                                 if cloud.enabled {
                                     SheetDivider()
@@ -77,6 +78,7 @@ struct SettingsSheet: View {
                                 }
                                 SheetDivider()
                                 ValueRow(title: "导入备份", tint: AtlasColor.tint) {
+                                    pickingFolder = false
                                     showImporter = true
                                 }
                                 SheetDivider()
@@ -84,8 +86,9 @@ struct SettingsSheet: View {
                                     Task {
                                         guard await Biometrics.authenticate("导出个人资料") else { return }
                                         if let data = store.csvData(), !store.storageBlocked {
-                                            csvDocument = BackupDocument(data: data)
-                                            showCSV = true
+                                            document = BackupDocument(data: data)
+                                            exportCSV = true
+                                            showExporter = true
                                         }
                                     }
                                 }
@@ -190,28 +193,21 @@ struct SettingsSheet: View {
             .fileExporter(
                 isPresented: $showExporter,
                 document: document,
-                contentType: .json,
-                defaultFilename: "atlas-backup-\(Self.stamp())"
+                contentType: exportCSV ? .commaSeparatedText : .json,
+                defaultFilename: (exportCSV ? "atlas-" : "atlas-backup-") + Self.stamp()
             ) { result in
                 switch result {
-                case .success: store.markBackupSucceeded(); flashToast($toast, "备份已导出")
+                case .success:
+                    if !exportCSV { store.markBackupSucceeded() }
+                    flashToast($toast, exportCSV ? "CSV 已导出" : "备份已导出")
                 case .failure: flashToast($toast, "导出失败")
                 }
+                document = BackupDocument()
             }
-            .fileExporter(
-                isPresented: $showCSV,
-                document: csvDocument,
-                contentType: .commaSeparatedText,
-                defaultFilename: "atlas-\(Self.stamp())"
-            ) { result in
-                switch result {
-                case .success: flashToast($toast, "CSV 已导出")
-                case .failure: flashToast($toast, "导出失败")
-                }
-            }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: pickingFolder ? [.folder] : [.json]) { result in
                 switch result {
                 case .success(let url):
+                    if pickingFolder { pickedFolder = url; passwordSheet = .cloud; return }
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > PortableBackup.maxBytes { flashToast($toast, "备份文件过大"); return }
@@ -241,20 +237,20 @@ struct SettingsSheet: View {
                 Button("关闭", role: .destructive) { cloud.disable() }
                 Button("取消", role: .cancel) {}
             } message: { Text("已保存的备份文件不会删除。") }
-            .sheet(item: $passwordSheet) { action in
+            .sheet(item: $passwordSheet, onDismiss: {
+                if let (pass, action) = pendingPassword {
+                    pendingPassword = nil
+                    handlePassword(pass, action: action)
+                } else {
+                    pendingData = nil
+                    pickedFolder = nil
+                }
+            }) { action in
                 BackupPasswordSheet(title: action == .restore ? "解锁备份" : "设置备份密码",
                     confirm: action != .restore, action: { pass in
+                        pendingPassword = (pass, action)
                         passwordSheet = nil
-                        handlePassword(pass, action: action)
                     })
-            }
-            .fileImporter(isPresented: $showFolderPicker, allowedContentTypes: [.folder]) { result in
-                switch result {
-                case .success(let url):
-                    pickedFolder = url
-                    passwordSheet = .cloud
-                case .failure: flashToast($toast, "未选择文件夹")
-                }
             }
             .overlay {
                 if processing {
@@ -286,7 +282,8 @@ struct SettingsSheet: View {
     private func handlePassword(_ pass: String, action: PasswordAction) {
         if action == .cloud {
             guard let folder = pickedFolder else {
-                showFolderPicker = true
+                pickingFolder = true
+                showImporter = true
                 return
             }
             pickedFolder = nil
@@ -310,6 +307,7 @@ struct SettingsSheet: View {
                 }.value
                 if action == .export {
                     document = BackupDocument(data: output)
+                    exportCSV = false
                     showExporter = true
                 } else { validateImport(output) }
             } catch {

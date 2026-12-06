@@ -662,7 +662,6 @@ final class Store: ObservableObject {
     func importData(_ data: Data) -> Bool {
         do {
             let archive = try Self.decodeArchive(data)
-            if automaticBackups { CloudBackup.shared.cancelPending() }
             let before = currentArchive
             let newData = try encoded(archive)
             let wasBlocked = storageBlocked
@@ -672,6 +671,7 @@ final class Store: ObservableObject {
                 try storage.writeRecovery(try encoded(before))
                 try storage.write(newData)
             }
+            if automaticBackups { CloudBackup.shared.cancelPending() }
             saveTask?.cancel()
             apply(archive)
             savedData = newData

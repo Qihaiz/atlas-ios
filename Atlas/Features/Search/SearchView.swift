@@ -60,6 +60,7 @@ struct SearchView: View {
                 .foregroundStyle(AtlasColor.secondary)
 
             TextField("平台、账户、邮箱、卡片…", text: $query)
+                .accessibilityIdentifier("atlas.search.field")
                 .font(AtlasFont.cell)
                 .foregroundStyle(AtlasColor.label)
                 .focused($focused)

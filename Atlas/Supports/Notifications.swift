@@ -5,6 +5,9 @@ import UserNotifications
 enum NotificationScheduler {
     private static var task: Task<Void, Never>?
     static func sync(entities: [Entity]) {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--atlas-ui-test") { return }
+        #endif
         task?.cancel()
         task = Task {
             try? await Task.sleep(nanoseconds: 250_000_000)
