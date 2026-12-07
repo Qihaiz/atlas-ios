@@ -1,0 +1,883 @@
+{
+  "schema_version": 1,
+  "issue": "OBS-001",
+  "status": "historical visual claims retracted; not a code fix or test pass",
+  "archival_date": "2026-12-07",
+  "code_head_at_archival": "97561649b2f3634f71dbe7a5e939747f0bcb359d",
+  "retracted_claims": [
+    "run3/run5 screenshots lack some expanded-tab icons or labels",
+    "Nested recording lacks tabs around 60–62 seconds and recovers at 63.2 seconds"
+  ],
+  "historical_test_results_unchanged": true,
+  "sources": {
+    "run3": {
+      "run_id": 47690157006,
+      "commit": "0c9e8a1c8253d44763fd9b2bae64419294e235fc",
+      "run_attempt": 1,
+      "run_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47690157006",
+      "artifact_id": 16005488386,
+      "artifact_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47690157006/artifacts/16005488386",
+      "artifact_zip_bytes": 497627765,
+      "artifact_zip_sha256": "cc3bac1daf01ace793e2dabafe5c16efdff59475104c8bfeff83a0181dc38819",
+      "standard_summary": {
+        "totalTestCount": 88,
+        "passedTests": 82,
+        "failedTests": 6,
+        "skippedTests": 0
+      },
+      "standard_failed_test_identifiers": [
+        "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+        "AtlasProgressiveInteractionTests/testDuplicateAccountCancelAndExplicitKeepNeverMerge()",
+        "AtlasProgressiveInteractionTests/testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers()",
+        "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable()",
+        "AtlasInteractionTests/testServerNodeDeletionPreservesRemainingPortsAndRelaunch()",
+        "AtlasProgressiveInteractionTests/testSixtyContactsRemainSelectableWithoutOverflow()"
+      ],
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "507AC691-FBC0-4D7E-9A19-E745D5BA657F",
+        "deviceName": "Atlas-standard",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "role": "historical evidence under correction"
+    },
+    "run5": {
+      "run_id": 47695141944,
+      "commit": "cda4bfec7348d2ef7b4a544c5ff080ff26a613ea",
+      "run_attempt": 1,
+      "run_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47695141944",
+      "artifact_id": 16007613791,
+      "artifact_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47695141944/artifacts/16007613791",
+      "artifact_zip_bytes": 339487018,
+      "artifact_zip_sha256": "f9d479bb48827ddd78e6b2f100ba8e43997b67307755009ae0848842a6ee0ea0",
+      "standard_summary": {
+        "totalTestCount": 88,
+        "passedTests": 86,
+        "failedTests": 2,
+        "skippedTests": 0
+      },
+      "standard_failed_test_identifiers": [
+        "AtlasProgressiveInteractionTests/testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers()",
+        "AtlasInteractionTests/testServerNodeDeletionPreservesRemainingPortsAndRelaunch()"
+      ],
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "BAE6011C-2683-47C7-8B93-3F620A8CFEDC",
+        "deviceName": "Atlas-standard",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "role": "historical evidence under correction"
+    },
+    "run7": {
+      "run_id": 47857939406,
+      "commit": "fda3dd7c1c541add5af004a1ef39a90dfdf8a01e",
+      "run_attempt": 1,
+      "run_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47857939406",
+      "artifact_id": 16079887745,
+      "artifact_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47857939406/artifacts/16079887745",
+      "artifact_zip_bytes": 361339627,
+      "artifact_zip_sha256": "bb89db993c04ace61b94b59020227627aeaa19853a970b85fd58ba7e76ed88b3",
+      "standard_summary": {
+        "totalTestCount": 94,
+        "passedTests": 91,
+        "failedTests": 3,
+        "skippedTests": 0
+      },
+      "standard_failed_test_identifiers": [
+        "AtlasPrivacyCoverageTests/testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers()",
+        "AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch()",
+        "AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch()"
+      ],
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "0B379895-783D-4F3F-BF99-0277FBC029FE",
+        "deviceName": "Atlas-standard",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "role": "same-state pixel reference only"
+    }
+  },
+  "pixel_policy": {
+    "image_dimensions": [
+      1206,
+      2622
+    ],
+    "format": "decoded RGB bytes",
+    "coordinate_order": "left, top, right, bottom; right and bottom excluded",
+    "region_a": [
+      360,
+      2380,
+      840,
+      2535
+    ],
+    "lossless_bottom_crop": [
+      0,
+      2310,
+      1206,
+      2622
+    ],
+    "original_media_modified": false,
+    "all_png_rows_are_proven_complete_tabs": false,
+    "note": "Same-state equality groups and the recorded lossless visual review support the retraction. Other image hashes are provenance, not a claim that every view has an expanded tab bar."
+  },
+  "png_checks": [
+    {
+      "run": "run3",
+      "name": "atlas-save-retry-relaunch-detail",
+      "file": "FBA02835-4264-44C8-8771-C8EAAC217FC5.png",
+      "test": "AtlasFailureInteractionTests/testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch()",
+      "file_sha256": "b83625a873b2709adf969fdf87331d684fea05468ef353528ff055bd0651b079",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/FBA02835-4264-44C8-8771-C8EAAC217FC5.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-save-failure-draft-preserved",
+      "file": "EEFA7EFF-27B7-4E17-96D6-237913FE65E4.png",
+      "test": "AtlasFailureInteractionTests/testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch()",
+      "file_sha256": "a98d8280572510637605f818e7e68fc5346a2ace62b86b213b01e7161a591b13",
+      "decoded_rgb_region_sha256": "cc439c0e210cb7950874e0c504b8a511dd44250c56fa611964c270a85824cfb8",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/EEFA7EFF-27B7-4E17-96D6-237913FE65E4.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-save-failure-visible",
+      "file": "962C8032-4408-4ACD-B4A9-EC8D90415B21.png",
+      "test": "AtlasFailureInteractionTests/testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch()",
+      "file_sha256": "abec748fe879e3820909ae0da51ab6f8702d3b4a664ec8fd0f3f0e0004b33c49",
+      "decoded_rgb_region_sha256": "2b9fa68bd1c3648b0b2589bfa0381215bd3244352237a639eb20a91300060df8",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/962C8032-4408-4ACD-B4A9-EC8D90415B21.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-large-text-editor",
+      "file": "59F72A72-D483-44E0-94E8-C1050C12F217.png",
+      "test": "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+      "file_sha256": "8f6e06c0edc0c9687e68e5db567da96bf7f014dc702182633f3a9fb54c7a7333",
+      "decoded_rgb_region_sha256": "0edcc5a196a17f359c905fbc7d39a7eb592742092a7e9c68415dd91ec0c856db",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/59F72A72-D483-44E0-94E8-C1050C12F217.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-records-name-sort",
+      "file": "88479719-FD00-4F82-9E72-250A7EAD4F25.png",
+      "test": "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+      "file_sha256": "da180d0a8d3736043cd2896ae8691d35b175837884602cdbecadcf0f76b59f33",
+      "decoded_rgb_region_sha256": "3ce73d2a3625cc599f33abe2853b5f57185c5b723cfc611e86bbfb511e7afb87",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/88479719-FD00-4F82-9E72-250A7EAD4F25.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-records-filter-empty",
+      "file": "235CB569-A97A-46B7-BB77-C0DE32FFD206.png",
+      "test": "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+      "file_sha256": "0472f1f70d4f52f655162cdc98b2578c818affba1e3f540cb1d8012c4af7e768",
+      "decoded_rgb_region_sha256": "9030d0641596c98515885c0b3122d60dc8a9d0d85412635d8406d32cf36d5f9b",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/235CB569-A97A-46B7-BB77-C0DE32FFD206.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-records-search",
+      "file": "7D5A6E92-F2C7-4F26-8DD6-BF499FBC5C8D.png",
+      "test": "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+      "file_sha256": "64319761d2cb470cc3024f34c271f05d0d0a7867daf88600bd367c6864a245fa",
+      "decoded_rgb_region_sha256": "ebfc0dc72d3b0561dcbf21485e81454420f4d54437a457fb56db5a470ba365c8",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/7D5A6E92-F2C7-4F26-8DD6-BF499FBC5C8D.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-large-data-search",
+      "file": "B42BD989-5E5C-4CFA-AE5A-89603C53BF55.png",
+      "test": "AtlasInteractionTests/testCompactLayoutAndLargeText()",
+      "file_sha256": "2e9e7f60875c7eeef65fb2335f6c6c94a028f66fa41707cdb36260438ddc6943",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/B42BD989-5E5C-4CFA-AE5A-89603C53BF55.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-relaunch-records",
+      "file": "D124F70B-3D30-49C0-8EF8-4672992DC53C.png",
+      "test": "AtlasInteractionTests/testConsecutiveAccountsAndAssetsPersistAfterRelaunch()",
+      "file_sha256": "ace70b8d590820266408d25a9035bd8796cf1ae55d8665b8298eff5a997d063a",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/D124F70B-3D30-49C0-8EF8-4672992DC53C.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-delete-undo",
+      "file": "058F022B-56B1-47E1-96B9-7260A565186C.png",
+      "test": "AtlasInteractionTests/testDeleteUndoAndRelaunch()",
+      "file_sha256": "dfe9e1d3d31402e59bae7abd13e2f9e2dc4b0b46670e6367803b6ad0fdef114c",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/058F022B-56B1-47E1-96B9-7260A565186C.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-empty-home",
+      "file": "330E4591-0C38-4A33-9EB5-DE04FDF05FD6.png",
+      "test": "AtlasInteractionTests/testFirstLaunchCanSkipWithoutRecords()",
+      "file_sha256": "5724bf3c80788c7118c08768c1d715e526214e464e50b2a42e315e05c5c551d0",
+      "decoded_rgb_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/330E4591-0C38-4A33-9EB5-DE04FDF05FD6.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-linked-identity",
+      "file": "1A44D4B9-F755-4B24-B843-F181C8893826.png",
+      "test": "AtlasInteractionTests/testInlineIdentityAndCancelEdit()",
+      "file_sha256": "8b0db5d494e9afb2c341b302396315ae1a56756ab091d7d8e2f028391ecfe62e",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/1A44D4B9-F755-4B24-B843-F181C8893826.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-name-only-asset",
+      "file": "41703D2B-A3AE-4754-AE74-8F1DDA3AEA1F.png",
+      "test": "AtlasInteractionTests/testNameOnlyAccountAndAsset()",
+      "file_sha256": "e730d11b44a4b8f5c9791bd0894be889bb755e1d2c1200a01afe00fa85a86bf7",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/41703D2B-A3AE-4754-AE74-8F1DDA3AEA1F.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-name-only-account",
+      "file": "4300261C-CF74-4F49-9685-7A49CCB82A2F.png",
+      "test": "AtlasInteractionTests/testNameOnlyAccountAndAsset()",
+      "file_sha256": "1c977d0c6ccb8705579867e835208be46903e20b744473e61244fd9bf97f9fe8",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/4300261C-CF74-4F49-9685-7A49CCB82A2F.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-relationships-without-identity",
+      "file": "9E0BECDA-FF1D-472F-9720-A8560140ED44.png",
+      "test": "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable()",
+      "file_sha256": "e88588eac738d7dfeff42d06ad22efaaad271dbc341ab9af78e2cbd4bd8faba1",
+      "decoded_rgb_region_sha256": "7ddd9da4fd9ec155a992e23c83349ad1bb173e8f4a3d0b33aa9900266b2a23ec",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/9E0BECDA-FF1D-472F-9720-A8560140ED44.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-identity-edit-relaunch",
+      "file": "EDDDF562-85AD-4C8A-95E7-F95268B85619.png",
+      "test": "AtlasProgressiveInteractionTests/testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue()",
+      "file_sha256": "66b2d30b3dce220023a426d8f4e45c1ef263fee1189e0d3afca055462e36b3c8",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/EDDDF562-85AD-4C8A-95E7-F95268B85619.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-inline-phone-relaunch",
+      "file": "2286D47B-66DB-4DD1-93AA-91D542601798.png",
+      "test": "AtlasProgressiveInteractionTests/testInlinePhoneDiscardLeavesNoRecordThenSavePersists()",
+      "file_sha256": "04804b3cac40f215e876c1294b0e218e456421b0d31d363d2686e0542d642ad7",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/2286D47B-66DB-4DD1-93AA-91D542601798.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-classified-note-relaunch",
+      "file": "034E8688-AE0A-4942-920F-2BA075096B5D.png",
+      "test": "AtlasProgressiveInteractionTests/testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch()",
+      "file_sha256": "bcb4a1fa049c639d970c47d48728ad231178f8693540210de9907c5047fdad5e",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/034E8688-AE0A-4942-920F-2BA075096B5D.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-progressive-long-notes",
+      "file": "2FF1B596-0C6B-4AAF-BCDD-746AEF055020.png",
+      "test": "AtlasProgressiveInteractionTests/testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch()",
+      "file_sha256": "cbe647c8711a5cd46c514f9ec1e97eabcb7e3e4c20507bb1367aba3493095dd4",
+      "decoded_rgb_region_sha256": "7c1599942b192988e009b1f4a565a95f224e9d26c596e9ad5165f83cd1f11cde",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/2FF1B596-0C6B-4AAF-BCDD-746AEF055020.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-platform-color-preserved",
+      "file": "BB45227F-5CCA-407F-BB95-4498C3D401DA.png",
+      "test": "AtlasProgressiveInteractionTests/testPlatformManualColorSurvivesNoteEditAndRelaunch()",
+      "file_sha256": "13eba739b5ecfe666dbcac4a7646e940c468acbad9f80c4a020b4c21689c77d7",
+      "decoded_rgb_region_sha256": "2132c0f2c27c7482ef090647efb2b8c059b93cda11ebfe37efcb1af0817fc6e6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/BB45227F-5CCA-407F-BB95-4498C3D401DA.png"
+    },
+    {
+      "run": "run3",
+      "name": "atlas-sixty-contact-wallet",
+      "file": "AA9C7914-5FEE-46FA-990A-1AC1B5B76CB5.png",
+      "test": "AtlasProgressiveInteractionTests/testSixtyContactsRemainSelectableWithoutOverflow()",
+      "file_sha256": "3a025232320102c34b01b3638aebacceab785f7b7a2d9ba17c372d9f760fad27",
+      "decoded_rgb_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/AA9C7914-5FEE-46FA-990A-1AC1B5B76CB5.png"
+    },
+    {
+      "run": "run5",
+      "name": "atlas-relaunch-records",
+      "file": "2C3AEB3E-593D-483A-810E-51FA16EB6D13.png",
+      "test": "AtlasInteractionTests/testConsecutiveAccountsAndAssetsPersistAfterRelaunch()",
+      "file_sha256": "9684d74fcff2cf05b738df26619321b82c1a455d039d60f7ec20af8546167c98",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/2C3AEB3E-593D-483A-810E-51FA16EB6D13.png"
+    },
+    {
+      "run": "run5",
+      "name": "atlas-sixty-contact-wallet",
+      "file": "36C37124-7504-4C4D-839B-71987C1EF625.png",
+      "test": "AtlasProgressiveInteractionTests/testSixtyContactsRemainSelectableWithoutOverflow()",
+      "file_sha256": "ed9801a53910c6ac6c2c55e0acdba174206d3c7203935072130f1daaa45743ce",
+      "decoded_rgb_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/36C37124-7504-4C4D-839B-71987C1EF625.png"
+    },
+    {
+      "run": "run7",
+      "name": "atlas-relaunch-records",
+      "file": "A9DE8621-C02B-44F7-A986-4F728E4F0321.png",
+      "test": "AtlasInteractionTests/testConsecutiveAccountsAndAssetsPersistAfterRelaunch()",
+      "file_sha256": "31f6f42660fe30caaac52e7c14d1dd859ae5ec2f88736f8e31068ea3554f743c",
+      "decoded_rgb_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/A9DE8621-C02B-44F7-A986-4F728E4F0321.png"
+    },
+    {
+      "run": "run7",
+      "name": "atlas-empty-home",
+      "file": "519B88D7-9F97-4383-807A-DB786971DD03.png",
+      "test": "AtlasInteractionTests/testFirstLaunchCanSkipWithoutRecords()",
+      "file_sha256": "807610ef84f6fa220dd7a86ae2ecdc28863802144adf1aeb2064044ea04057b1",
+      "decoded_rgb_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/519B88D7-9F97-4383-807A-DB786971DD03.png"
+    },
+    {
+      "run": "run7",
+      "name": "atlas-relationships-without-identity",
+      "file": "6C854020-54A6-47DB-8D78-DD4710AE0156.png",
+      "test": "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable()",
+      "file_sha256": "8a9e076193e99222386fc287f6f5eb61f4f5ead8d0d7f0551813ed3ebedbee2e",
+      "decoded_rgb_region_sha256": "7ddd9da4fd9ec155a992e23c83349ad1bb173e8f4a3d0b33aa9900266b2a23ec",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/6C854020-54A6-47DB-8D78-DD4710AE0156.png"
+    },
+    {
+      "run": "run7",
+      "name": "atlas-sixty-contact-wallet",
+      "file": "B96AE6E7-36AB-41E6-9DCD-5C3742F5AFB7.png",
+      "test": "AtlasProgressiveInteractionTests/testSixtyContactsRemainSelectableWithoutOverflow()",
+      "file_sha256": "a0511b20cbba4e0b214d5559d8e86334d8b17de5ef0e1d1000d672390c031253",
+      "decoded_rgb_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "zip_bytes_equal": true,
+      "crop_pixel_exact": true,
+      "artifact_member": "standard-screenshots/B96AE6E7-36AB-41E6-9DCD-5C3742F5AFB7.png"
+    }
+  ],
+  "same_state_region_groups": [
+    {
+      "selected_tab": "wallet_selected",
+      "decoded_rgb_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471",
+      "members": [
+        {
+          "run": "run3",
+          "file": "330E4591-0C38-4A33-9EB5-DE04FDF05FD6.png",
+          "name": "atlas-empty-home"
+        },
+        {
+          "run": "run3",
+          "file": "AA9C7914-5FEE-46FA-990A-1AC1B5B76CB5.png",
+          "name": "atlas-sixty-contact-wallet"
+        },
+        {
+          "run": "run5",
+          "file": "36C37124-7504-4C4D-839B-71987C1EF625.png",
+          "name": "atlas-sixty-contact-wallet"
+        },
+        {
+          "run": "run7",
+          "file": "519B88D7-9F97-4383-807A-DB786971DD03.png",
+          "name": "atlas-empty-home"
+        },
+        {
+          "run": "run7",
+          "file": "B96AE6E7-36AB-41E6-9DCD-5C3742F5AFB7.png",
+          "name": "atlas-sixty-contact-wallet"
+        }
+      ],
+      "exact_rgb_equality_recorded_in_source_review": true
+    },
+    {
+      "selected_tab": "search_selected",
+      "decoded_rgb_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6",
+      "members": [
+        {
+          "run": "run3",
+          "file": "B42BD989-5E5C-4CFA-AE5A-89603C53BF55.png",
+          "name": "atlas-large-data-search"
+        },
+        {
+          "run": "run3",
+          "file": "D124F70B-3D30-49C0-8EF8-4672992DC53C.png",
+          "name": "atlas-relaunch-records"
+        },
+        {
+          "run": "run3",
+          "file": "058F022B-56B1-47E1-96B9-7260A565186C.png",
+          "name": "atlas-delete-undo"
+        },
+        {
+          "run": "run3",
+          "file": "EDDDF562-85AD-4C8A-95E7-F95268B85619.png",
+          "name": "atlas-identity-edit-relaunch"
+        },
+        {
+          "run": "run5",
+          "file": "2C3AEB3E-593D-483A-810E-51FA16EB6D13.png",
+          "name": "atlas-relaunch-records"
+        },
+        {
+          "run": "run7",
+          "file": "A9DE8621-C02B-44F7-A986-4F728E4F0321.png",
+          "name": "atlas-relaunch-records"
+        }
+      ],
+      "exact_rgb_equality_recorded_in_source_review": true
+    },
+    {
+      "selected_tab": "relations_selected",
+      "decoded_rgb_sha256": "7ddd9da4fd9ec155a992e23c83349ad1bb173e8f4a3d0b33aa9900266b2a23ec",
+      "members": [
+        {
+          "run": "run3",
+          "file": "9E0BECDA-FF1D-472F-9720-A8560140ED44.png",
+          "name": "atlas-relationships-without-identity"
+        },
+        {
+          "run": "run7",
+          "file": "6C854020-54A6-47DB-8D78-DD4710AE0156.png",
+          "name": "atlas-relationships-without-identity"
+        }
+      ],
+      "exact_rgb_equality_recorded_in_source_review": true
+    }
+  ],
+  "symbol_region_comparison": {
+    "boxes": {
+      "wallet": [
+        150,
+        2390,
+        300,
+        2545
+      ],
+      "records": [
+        400,
+        2390,
+        550,
+        2545
+      ],
+      "relations": [
+        650,
+        2390,
+        800,
+        2545
+      ],
+      "search": [
+        900,
+        2390,
+        1050,
+        2545
+      ]
+    },
+    "hashes": {
+      "run3_sixty": {
+        "wallet": "5bf9f2088147fce4d247484ef814da90e3397977d3df16db9e663b9b936da36e",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "8f239359e32dcc7cedc247789f71047a719298258999e22ad4cb23df661e5612",
+        "search": "36a354c24e39ebcc198db8038897a36f82d58d0f3722563fba0804c42c63d79b"
+      },
+      "run3_graph": {
+        "wallet": "a4aa9ea8631a95828162635ca3d272079a7ad371844e7a23badf2640539cb188",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "ea4f71d00e362b40470def079d770c506be748c37d6537d17e15c7bd9128fd30",
+        "search": "36a354c24e39ebcc198db8038897a36f82d58d0f3722563fba0804c42c63d79b"
+      },
+      "run5_sixty": {
+        "wallet": "5bf9f2088147fce4d247484ef814da90e3397977d3df16db9e663b9b936da36e",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "8f239359e32dcc7cedc247789f71047a719298258999e22ad4cb23df661e5612",
+        "search": "36a354c24e39ebcc198db8038897a36f82d58d0f3722563fba0804c42c63d79b"
+      },
+      "run5_search": {
+        "wallet": "a4aa9ea8631a95828162635ca3d272079a7ad371844e7a23badf2640539cb188",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "8f239359e32dcc7cedc247789f71047a719298258999e22ad4cb23df661e5612",
+        "search": "db1e76ffd53d80b0ce8de5f046d2133cbd713dd020efe44fd9ba3ca5317d8fc3"
+      },
+      "run7_empty": {
+        "wallet": "5bf9f2088147fce4d247484ef814da90e3397977d3df16db9e663b9b936da36e",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "8f239359e32dcc7cedc247789f71047a719298258999e22ad4cb23df661e5612",
+        "search": "36a354c24e39ebcc198db8038897a36f82d58d0f3722563fba0804c42c63d79b"
+      },
+      "run7_search": {
+        "wallet": "a4aa9ea8631a95828162635ca3d272079a7ad371844e7a23badf2640539cb188",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "8f239359e32dcc7cedc247789f71047a719298258999e22ad4cb23df661e5612",
+        "search": "db1e76ffd53d80b0ce8de5f046d2133cbd713dd020efe44fd9ba3ca5317d8fc3"
+      },
+      "run7_graph": {
+        "wallet": "a4aa9ea8631a95828162635ca3d272079a7ad371844e7a23badf2640539cb188",
+        "records": "8f2f467531349936a491f227a066d6376adaa26b80c1c2af5bc4d0ece3cd828b",
+        "relations": "ea4f71d00e362b40470def079d770c506be748c37d6537d17e15c7bd9128fd30",
+        "search": "36a354c24e39ebcc198db8038897a36f82d58d0f3722563fba0804c42c63d79b"
+      }
+    },
+    "all_records_regions_equal_empty": true,
+    "run3_graph_wallet_equal_search": true,
+    "run3_graph_relations_equal_run7_graph": true,
+    "sample_sources": {
+      "run3_sixty": {
+        "run": "run3",
+        "file": "AA9C7914-5FEE-46FA-990A-1AC1B5B76CB5.png"
+      },
+      "run3_graph": {
+        "run": "run3",
+        "file": "9E0BECDA-FF1D-472F-9720-A8560140ED44.png"
+      },
+      "run5_sixty": {
+        "run": "run5",
+        "file": "36C37124-7504-4C4D-839B-71987C1EF625.png"
+      },
+      "run5_search": {
+        "run": "run5",
+        "file": "2C3AEB3E-593D-483A-810E-51FA16EB6D13.png"
+      },
+      "run7_empty": {
+        "run": "run7",
+        "file": "519B88D7-9F97-4383-807A-DB786971DD03.png"
+      },
+      "run7_search": {
+        "run": "run7",
+        "file": "A9DE8621-C02B-44F7-A986-4F728E4F0321.png"
+      },
+      "run7_graph": {
+        "run": "run7",
+        "file": "6C854020-54A6-47DB-8D78-DD4710AE0156.png"
+      }
+    }
+  },
+  "video": {
+    "run": "run3",
+    "artifact_member": "standard-screenshots/3CC443A6-59CB-4E56-82B8-DD0FA7758480.mp4",
+    "test_identifier": "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable()",
+    "sha256": "88da1fa8a1120e34a5415619e4903a4f80ca2613cb21bfee1ec736f2ad42e437",
+    "bytes": 31796992,
+    "zip_bytes_equal": true,
+    "codec": "H.264",
+    "dimensions": [
+      1206,
+      2622
+    ],
+    "decoded_frame_count": 2126,
+    "container_duration_seconds": 122.41,
+    "sequential_decode": {
+      "command_with_only_paths_normalized": [
+        "ffmpeg",
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "warning",
+        "-threads",
+        "2",
+        "-filter_complex_threads",
+        "1",
+        "-i",
+        "standard-screenshots/3CC443A6-59CB-4E56-82B8-DD0FA7758480.mp4",
+        "-filter_complex",
+        "[0:v]format=rgb24,split=2[tabsource][fullsource];[tabsource]select='between(t,55.5,65)',crop=1206:312:0:2310[tab];[fullsource]select='eq(n,1067)+eq(n,1093)+eq(n,1165)+eq(n,1166)+eq(n,1167)+eq(n,1183)'[full]",
+        "-map",
+        "[tab]",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "1:600",
+        "-c:v",
+        "png",
+        "-threads",
+        "2",
+        "review-output/nested-sequential-tab-%04d.png",
+        "-map",
+        "[full]",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "1:600",
+        "-c:v",
+        "png",
+        "-threads",
+        "2",
+        "review-output/nested-held-full-%04d.png"
+      ],
+      "path_normalization": "Run at the extracted artifact root; review-output is a caller-created output directory. Options/filters are unchanged from the recorded execution.",
+      "input_seek": false,
+      "selected_filter_time_interval_seconds": [
+        55.5,
+        65
+      ],
+      "selected_tab_frame_count": 154,
+      "encoder_time_base": "1:600",
+      "exit_code": 0,
+      "stderr": "",
+      "initial_decode_pixels_identical": true
+    },
+    "adjacent_frame_timestamps": [
+      {
+        "frame_index_zero_based": 1165,
+        "pts_time": "62.380000",
+        "best_effort_timestamp_time": "56.561667",
+        "duration_time": "0.001667",
+        "pict_type": "B"
+      },
+      {
+        "frame_index_zero_based": 1166,
+        "pts_time": "62.395000",
+        "best_effort_timestamp_time": "57.995000",
+        "duration_time": "0.001667",
+        "pict_type": "B"
+      },
+      {
+        "frame_index_zero_based": 1167,
+        "pts_time": "62.411667",
+        "best_effort_timestamp_time": "63.996667",
+        "duration_time": "0.001667",
+        "pict_type": "B"
+      },
+      {
+        "frame_index_zero_based": 1168,
+        "pts_time": "63.845000",
+        "best_effort_timestamp_time": "64.128333",
+        "duration_time": "0.001667",
+        "pict_type": "P"
+      }
+    ],
+    "showinfo_time_crosscheck": [
+      {
+        "source_frame_index_zero_based": 1166,
+        "showinfo_output_index": 0,
+        "pts": 34797,
+        "time_base": "1/600",
+        "pts_time_seconds": "57.995"
+      },
+      {
+        "source_frame_index_zero_based": 1167,
+        "showinfo_output_index": 1,
+        "pts": 38398,
+        "time_base": "1/600",
+        "pts_time_seconds": "63.996667"
+      }
+    ],
+    "key_full_frames": [
+      {
+        "frame_index_zero_based": 1165,
+        "png": "nested-held-full-0003.png",
+        "png_sha256": "3c89d8af5d52a4ab9d29ee11105ff6bc0f1a81214ef0960fc88dfa6809c76a41",
+        "size": [
+          1206,
+          2622
+        ],
+        "tab_rgb_sha256": "f168766e3379bf59967a03c1d02d1d4d35f7aca5ce6a8a5ed1e999543d6a05c5",
+        "content_rgb_sha256": "1cd84165f272d12a0e3c530ad9d5386c6e69eff8b7297e651b4390a799cb34af",
+        "bottom_pixels_equal": true,
+        "actual_held_decoder_best_effort_seconds": 56.561667,
+        "next_frame_decoder_best_effort_seconds": 57.995,
+        "raw_frame_pts_seconds": 62.38
+      },
+      {
+        "frame_index_zero_based": 1166,
+        "png": "nested-held-full-0004.png",
+        "png_sha256": "a31e68b35fc110ba2a0d613f45fee3723068dac85cc59817188a781a2af644b1",
+        "size": [
+          1206,
+          2622
+        ],
+        "tab_rgb_sha256": "e1c6f26d24e93677cb0e254eedb7575a5a06608a8ee350241db567d5ad881966",
+        "content_rgb_sha256": "806416eb524746b04d88b6b82cbabf4c8579db6fb4565b45f2aefe3f8f77508f",
+        "bottom_pixels_equal": true,
+        "actual_held_decoder_best_effort_seconds": 57.995,
+        "next_frame_decoder_best_effort_seconds": 63.996667,
+        "raw_frame_pts_seconds": 62.395
+      },
+      {
+        "frame_index_zero_based": 1167,
+        "png": "nested-held-full-0005.png",
+        "png_sha256": "881e3b40361b0ebd5ac234e632987272de62e1813fc4a83d4df527d83214c37a",
+        "size": [
+          1206,
+          2622
+        ],
+        "tab_rgb_sha256": "b32f3ed579002e389d52b3066917fb21c4773125d2c7f4e65767f037f4bc9a30",
+        "content_rgb_sha256": "e1e574b9a232636071d1d630e8fa4f6b37c077cb86336054dcedc5384027d4ec",
+        "bottom_pixels_equal": true,
+        "actual_held_decoder_best_effort_seconds": 63.996667,
+        "next_frame_decoder_best_effort_seconds": 64.128333,
+        "raw_frame_pts_seconds": 62.411667
+      }
+    ],
+    "requested_best_effort_times": [
+      {
+        "requested_seconds": 60.4,
+        "frame_index_zero_based": 1166,
+        "png": "nested-held-full-0004.png",
+        "png_sha256": "a31e68b35fc110ba2a0d613f45fee3723068dac85cc59817188a781a2af644b1",
+        "size": [
+          1206,
+          2622
+        ],
+        "tab_rgb_sha256": "e1c6f26d24e93677cb0e254eedb7575a5a06608a8ee350241db567d5ad881966",
+        "content_rgb_sha256": "806416eb524746b04d88b6b82cbabf4c8579db6fb4565b45f2aefe3f8f77508f",
+        "bottom_pixels_equal": true,
+        "actual_held_decoder_best_effort_seconds": 57.995,
+        "next_frame_decoder_best_effort_seconds": 63.996667,
+        "raw_frame_pts_seconds": 62.395
+      },
+      {
+        "requested_seconds": 63.2,
+        "frame_index_zero_based": 1166,
+        "png": "nested-held-full-0004.png",
+        "png_sha256": "a31e68b35fc110ba2a0d613f45fee3723068dac85cc59817188a781a2af644b1",
+        "size": [
+          1206,
+          2622
+        ],
+        "tab_rgb_sha256": "e1c6f26d24e93677cb0e254eedb7575a5a06608a8ee350241db567d5ad881966",
+        "content_rgb_sha256": "806416eb524746b04d88b6b82cbabf4c8579db6fb4565b45f2aefe3f8f77508f",
+        "bottom_pixels_equal": true,
+        "actual_held_decoder_best_effort_seconds": 57.995,
+        "next_frame_decoder_best_effort_seconds": 63.996667,
+        "raw_frame_pts_seconds": 62.395
+      }
+    ],
+    "old_derivative_comparison": [
+      {
+        "file": "product-tab-exact-60_4.png",
+        "sha256": "881e3b40361b0ebd5ac234e632987272de62e1813fc4a83d4df527d83214c37a",
+        "bytes_equal_to_new_sequential_frame_1167": true
+      },
+      {
+        "file": "product-tab-full-decode-60_4.png",
+        "sha256": "881e3b40361b0ebd5ac234e632987272de62e1813fc4a83d4df527d83214c37a",
+        "bytes_equal_to_new_sequential_frame_1167": true
+      },
+      {
+        "file": "product-tab-exact-63_2.png",
+        "sha256": "881e3b40361b0ebd5ac234e632987272de62e1813fc4a83d4df527d83214c37a",
+        "bytes_equal_to_new_sequential_frame_1167": true
+      }
+    ],
+    "old_derivative_limit": "These three PNGs were local review derivatives, not GitHub artifact originals. Only their already-reviewed digest/equality record is archived here; no derived media is added to the repository.",
+    "timestamp_limit": "Raw pts_time differs from decoder best_effort_timestamp_time and the checked filter timeline. Adjacent source frames 1166 and 1167 have no intervening decoded frame in that timeline. Do not infer device wall-clock stalling, application state, or recovery from this gap or from old filenames.",
+    "visual_review_record": "The approved original review read all four tabs in lossless crops of frames 1166/1167 and the three relation nodes with connecting edges. This archival pass did not rerun UI or infer a cause for preview discrepancies."
+  },
+  "review_source_file_checksums": {
+    "png-pixel-comparison.json": {
+      "sha256": "6ea882968cf153d1e0805cbb48c5b921724f02ef16244d8d7a023bd4049b66da",
+      "bytes": 17520
+    },
+    "png-symbol-comparison.json": {
+      "sha256": "a0b484b5ef8caeb9ac3caf47151024f647045a9dfbd15dce4aaaac7c672edeef",
+      "bytes": 3013
+    },
+    "nested-sequential-frame-manifest.json": {
+      "sha256": "47f69cb80e8596097399bef6d7cdf9cb6c81511512c3c5a1f80d135b1f28d2c8",
+      "bytes": 38701
+    },
+    "nested-all-frame-timestamps.json": {
+      "sha256": "b0a710a0252c8903478f00db7209d52ff35a7d3880867c93cd3c07d4bcb9f672",
+      "bytes": 379910
+    },
+    "old-derived-frame-comparison.json": {
+      "sha256": "5d5a95782da84ec3c0c21957c05d01cea77873df7af3621a059124f2e03bc446",
+      "bytes": 567
+    },
+    "nested-tab-glyph-comparison.json": {
+      "sha256": "cdf435fb5632b00b1ea150bfd23b889ac3c8def66a342d0374889b9d202ce795",
+      "bytes": 120375
+    },
+    "nested-showinfo.log": {
+      "sha256": "c05a0cf521b817c7a6df55c21aa276663783803797975e841608a65eedab4786",
+      "bytes": 2483
+    },
+    "nested-sequential-decode.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "obs001-source-pixels-review.md": {
+      "sha256": "7ae819a7cd48dd05a460fc7bdc4f67f46772084e1ca4a37f0c19a4806f4eb30c",
+      "bytes": 11462
+    }
+  },
+  "evidence_limits": [
+    "GitHub artifact links require applicable repository access and remain subject to artifact retention.",
+    "No images, videos, complete xcresult, or full 2126-frame/154-image analysis are committed in this summary.",
+    "Pixel review does not change the historical standard-test failures or prove compact/physical-device behavior.",
+    "Run7 is used only as a same-state pixel reference; its original test results and artifact evidence are unchanged.",
+    "No product source, test assertions, CI configuration, or current-run results are changed.",
+    "The cause of earlier preview/readout discrepancies is undetermined."
+  ]
+}

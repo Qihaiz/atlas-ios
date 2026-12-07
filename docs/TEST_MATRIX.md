@@ -77,7 +77,7 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 |`C.testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch`|UI-09/UX-014：记录→平台→平台库，首次Google预置写失败，真实错误可见；失败后仍可添加且无已添加状态；重试才变为禁用的已添加；重启搜索恰好一平台并进入详情。两张截图。|故障来自限定的首次写入注入，不代表实际磁盘损坏；其他平台库创建/编辑故障路径没有逐条UI覆盖。|
 |`C.testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch`|UI-03/UX-004：合成账户、平台、空标签邮箱在同会话无reset重启后，分别按固定UUID进入详情；完整8行AX内容相等，实际滚动使整段及其下复制控件位于可见视口；三张末行截图。|需看原始截图确认末行实际渲染；测试不证明这三类编辑器输入/保存长备注，也不证明任意长度文本可一次放入屏幕。|
 |`V.testMaskedOverviewShowsUnlabelledEmailAndPhoneWithoutRawValues`|SEC-05/UX-011：冷启动卡包邮箱卡片显示遮罩；真实关系→概览，无标签邮箱/手机号可见且保留各一个关联账户计数；label/value不含合成原值，保留统计截图。|固定两种联系方式和此界面，未遍历所有系统读屏状态或任意备注；自由备注不承诺自动识别打码。|
-|`V.testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers`|SEC-05/UX-011：固定UUID服务器/订阅详情账户行、编辑当前账户值及展开菜单选项均显示遮罩，无原标识；选择同一账户取消不产生脏草稿，账户行与UUID保持；订阅扣款卡名称仍在。两张截图。|不覆盖所有选择器/详情组合，不访问凭据认证，也不是扣款卡反向关系图的视觉测试。|
+|`V.testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers`|SEC-05/UX-011：固定UUID服务器/订阅详情账户行、编辑当前账户值及展开菜单选项均显示遮罩，无原标识；选择同一账户取消不产生脏草稿，账户行与UUID保持；订阅扣款卡名称仍在。三张截图。|不覆盖所有选择器/详情组合，不访问凭据认证，也不是扣款卡反向关系图的视觉测试。|
 |`E.testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch`|CAP-07/SEC-05/UX-017：真实新建Google账户，默认登录仍为密码；输入合成密码后改平台、Apple登录、1Password，非空SecureField遮罩保持；保存重启，平台/方式/位置及密码查看/复制入口存在。|只证明没有自动清空及非空落盘，不能凭遮罩证明明文完全相同；已存密码再次编辑需要实际设备认证，仍待真机。|
 |`E.testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch`|SEC-05/UX-017：新建会话中取消原生清除确认保留遮罩，再明确确认后外部保存位置的密码框消失；保存重启保留账户与1Password且无密码查看/复制入口。|不是已保存且受保护账户的清除/取消编辑测试；没有加入认证绕过。|
 

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-12-07 17:06:46 UTC",
+  "repository": "Qihaiz/atlas-ios",
+  "branch": "audit/atlas-stability-20261207",
+  "commit": "97561649b2f3634f71dbe7a5e939747f0bcb359d",
+  "tree": "6f04a173c255cc32b02e50cf9062e1802ed1cfef",
+  "sources": {
+    "run": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47871377565",
+    "jobs": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47871377565/jobs?per_page=100",
+    "logs": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/jobs/146811461623/logs",
+    "artifacts": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47871377565/artifacts",
+    "browser": "https://github.com/Qihaiz/atlas-ios/actions/runs/47871377565"
+  },
+  "run": {
+    "id": 47871377565,
+    "head_sha": "97561649b2f3634f71dbe7a5e939747f0bcb359d",
+    "head_branch": "audit/atlas-stability-20261207",
+    "status": "completed",
+    "conclusion": "failure",
+    "run_attempt": 1,
+    "created_at": "2026-12-07T16:50:24Z",
+    "updated_at": "2026-12-07T17:05:27Z",
+    "run_started_at": "2026-12-07T16:50:24Z",
+    "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47871377565"
+  },
+  "jobs": [
+    {
+      "id": 146811461623,
+      "run_id": 47871377565,
+      "head_sha": "97561649b2f3634f71dbe7a5e939747f0bcb359d",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "started_at": "2026-12-07T16:50:25Z",
+      "completed_at": "2026-12-07T17:05:26Z",
+      "steps": [],
+      "runner_id": 0,
+      "runner_name": "",
+      "runner_group_id": 0,
+      "runner_group_name": ""
+    }
+  ],
+  "log_response": {
+    "http_status": 404,
+    "code": "BlobNotFound",
+    "observed_at_utc": "2026-12-07T17:06:12Z",
+    "content_available": false
+  },
+  "artifacts": [],
+  "interpretation": {
+    "observed_api_step_count": 0,
+    "available_build_or_test_results": false,
+    "available_ipa_artifact": false,
+    "actual_internal_execution_unknown": true,
+    "reason_unknown": true,
+    "constraints": "Do not infer runner allocation, billing, outage, or internal build/test execution from empty fields. No Xcode/Swift success is recorded for this SHA; previous SHA results remain historical."
+  }
+}
