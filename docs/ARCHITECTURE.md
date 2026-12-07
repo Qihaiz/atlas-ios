@@ -191,22 +191,25 @@ flowchart TD
     KEEP --> DIFFERENT{"旧明文或规范化内容有变化？"}
     OLD -->|否| DIFFERENT
     DIFFERENT -->|是| WRITE["原子写入 schema 3 加密账本"]
-    DIFFERENT -->|否| APPLY["发布 Store 状态与迁移说明"]
-    WRITE --> APPLY
+    DIFFERENT -->|否| CLEAN["清理遗留明文（如有）"]
+    WRITE --> CLEAN
+    CLEAN --> APPLY["发布 Store 状态与迁移说明"]
     EDIT["用户保存草稿"] --> SNAP["Store 保留原状态；一次应用整组修改"]
-    SNAP --> VALIDATE["写前校验、编码及 25 MB 上限"]
+    SNAP --> VALIDATE["写前校验、编码及 25 MiB 上限"]
     VALIDATE --> COMMIT["VaultStorage 加密与原子写入"]
     COMMIT --> OK["确认保存；刷新页面；安排可选自动备份"]
     COMMIT -->|失败| ROLLBACK["恢复原状态并显示错误"]
     VALIDATE -->|失败| ROLLBACK
     DECODE -->|失败| BLOCK["保留原文件；阻止普通写入；提供重试与恢复"]
     CHECK -->|失败| BLOCK
+    KEEP -->|失败| BLOCK
     WRITE -->|失败| BLOCK
+    CLEAN -->|失败| BLOCK
 ```
 
 **源码锚点：** [Store.swift](../Atlas/Models/Store.swift) 的 `load`、`decodeArchive`、`encoded`、`validateStructure`、`mutate`、`saveNow`、`saveAccount`、`saveAsset`；[VaultStorage.swift](../Atlas/Supports/VaultStorage.swift) 的 `read`、`key`、`preserveUpgradeOriginal`、`write`；[NativeArchiveValidator.swift](../Atlas/Models/NativeArchiveValidator.swift)；[LegacyArchiveImporter.swift](../Atlas/Models/LegacyArchiveImporter.swift)；[ArchivePolicy.swift](../Atlas/Models/ArchivePolicy.swift)。
 
-`mutate` 在主线程保存旧状态，应用整组修改后立即尝试持久化；失败则恢复旧状态并保留错误信息。业务成功反馈依赖写入结果。加密旧格式规范化后实际写回磁盘，不能仅更新内存中的“已保存”缓存。旧明文迁移先完成新加密文件写入，再移除旧文件。
+`mutate` 在主线程保存旧状态，应用整组修改后立即尝试持久化；失败则恢复旧状态并保留错误信息。业务成功反馈依赖写入结果。加密旧格式规范化后实际写回磁盘，不能仅更新内存中的“已保存”缓存。旧明文迁移先完成新加密文件写入，再移除旧文件；升级原件保留或遗留明文清理失败时，`load` 同样阻止普通写入，不发布成功加载状态。
 
 ### 本机文件与密钥
 
@@ -228,7 +231,7 @@ flowchart TD
 
 ## 5. 可移植备份、云端文件与恢复流程
 
-可移植备份通过 `PBKDF2-HMAC-SHA256`、随机 16 字节盐和 600,000 轮迭代派生 256 位密钥，再使用 AES-GCM 封装。创建密码至少 10 个字符，UTF-8 最多 1,024 字节。账本明文上限为 25 MB；带 Base64 等封装开销的文件读取上限为 36 MB。这些数值均来自当前实现常量。
+可移植备份通过 `PBKDF2-HMAC-SHA256`、随机 16 字节盐和 600,000 轮迭代派生 256 位密钥，再使用 AES-GCM 封装。创建密码至少 10 个字符，UTF-8 最多 1,024 字节。账本明文上限为 25 MiB；带 Base64 等封装开销的文件读取上限为 36 MiB。这些数值均来自当前实现常量。
 
 ```mermaid
 flowchart TD
@@ -252,6 +255,8 @@ flowchart TD
     READER -->|失败| RETAIN["报告失败，当前账本不变"]
     OPEN -->|密码或格式错误| RETAIN
     PREVIEW -->|校验失败| RETAIN
+    JOURNAL -->|候选或日志写入失败| RETAIN
+    PRESERVE -->|原件保留失败| RETAIN
     REPLACE -->|未提交成功| RETAIN
 ```
 
