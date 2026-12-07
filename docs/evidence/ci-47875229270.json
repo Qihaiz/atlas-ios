@@ -1,0 +1,1770 @@
+{
+  "schema": 1,
+  "repository": "Qihaiz/atlas-ios",
+  "run": {
+    "id": 47875229270,
+    "head_branch": "audit/atlas-stability-20261207",
+    "head_sha": "a69cecfc888b074e6232ab00dde9de62b0e5dc77",
+    "event": null,
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-12-07T17:09:08Z",
+    "updated_at": "2026-12-07T18:02:18Z",
+    "run_attempt": 1,
+    "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47875229270"
+  },
+  "jobs": [
+    {
+      "id": 146824998084,
+      "run_id": 47875229270,
+      "run_attempt": 1,
+      "head_sha": "a69cecfc888b074e6232ab00dde9de62b0e5dc77",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-07T17:09:08Z",
+      "started_at": "2026-12-07T17:09:15Z",
+      "completed_at": "2026-12-07T18:02:17Z",
+      "runner_id": 1000000171,
+      "runner_name": "GitHub Actions 1000000171",
+      "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47875229270/job/146824998084",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-07T17:09:15Z",
+          "completed_at": "2026-12-07T17:09:15Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-07T17:09:15Z",
+          "completed_at": "2026-12-07T17:09:17Z"
+        },
+        {
+          "name": "Select and record toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-07T17:09:17Z",
+          "completed_at": "2026-12-07T17:09:20Z"
+        },
+        {
+          "name": "Install XcodeGen",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-07T17:09:20Z",
+          "completed_at": "2026-12-07T17:09:24Z"
+        },
+        {
+          "name": "Verification tool regression tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-07T17:09:24Z",
+          "completed_at": "2026-12-07T17:09:26Z"
+        },
+        {
+          "name": "Generate project",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-07T17:09:26Z",
+          "completed_at": "2026-12-07T17:09:30Z"
+        },
+        {
+          "name": "Build (unsigned)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-07T17:09:30Z",
+          "completed_at": "2026-12-07T17:10:16Z"
+        },
+        {
+          "name": "Select isolated simulators",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-07T17:10:16Z",
+          "completed_at": "2026-12-07T17:10:20Z"
+        },
+        {
+          "name": "Mandatory unit and UI regression tests",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 9,
+          "started_at": "2026-12-07T17:10:20Z",
+          "completed_at": "2026-12-07T18:01:34Z"
+        },
+        {
+          "name": "Compact iPhone accessibility UI regression",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-12-07T18:01:34Z",
+          "completed_at": "2026-12-07T18:01:34Z"
+        },
+        {
+          "name": "Export XCTest summaries and actual screenshots",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-07T18:01:34Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Enforce named tests and screenshot evidence",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Stamp build info",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Package unsigned IPA",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 14,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Validate IPA and exact revision manifest",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Upload IPA",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Publish GitHub Release",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:42Z"
+        },
+        {
+          "name": "Upload full verification evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-07T18:01:42Z",
+          "completed_at": "2026-12-07T18:01:56Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 36,
+          "started_at": "2026-12-07T18:01:56Z",
+          "completed_at": "2026-12-07T18:01:57Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 37,
+          "started_at": "2026-12-07T18:01:57Z",
+          "completed_at": "2026-12-07T18:02:16Z"
+        }
+      ]
+    }
+  ],
+  "independently_checked": {
+    "reviewed_at_utc": "2026-12-07T18:08:38.470889+00:00",
+    "expected_sha": "a69cecfc888b074e6232ab00dde9de62b0e5dc77",
+    "run_id": 47875229270,
+    "job_id": 146824998084,
+    "zip": {
+      "bytes": 376039526,
+      "sha256": "3e6d5f14c65c3e219e07ee4ee5d0bae55ea962e8376e3f2f1c2487e4152ca39c"
+    },
+    "environment": {
+      "git_sha": "a69cecfc888b074e6232ab00dde9de62b0e5dc77",
+      "branch": "audit/atlas-stability-20261207",
+      "run_id": "47875229270",
+      "run_attempt": "1",
+      "run_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47875229270",
+      "xcode": "Xcode 26.6\nBuild version 17F113",
+      "iphoneos_sdk": "26.5",
+      "iphonesimulator_sdk": "26.5",
+      "xcodegen": "Version: 2.49.0",
+      "python": "3.15.2",
+      "host": "macOS-26.7.2-arm64-arm-64bit-Mach-O"
+    },
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "1361D1F4-0534-458D-B178-53493B96C1BD",
+            "deviceName": "Atlas-standard",
+            "modelName": "iPhone 17 Pro",
+            "osBuildNumber": "23F77",
+            "osVersion": "26.5",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 2,
+          "passedTests": 100,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "Atlas · Built with macOS 26.7.2",
+      "expectedFailures": 0,
+      "failedTests": 2,
+      "finishTime": 1796666487.454,
+      "passedTests": 100,
+      "result": "Failed",
+      "skippedTests": 0,
+      "startTime": 1796663486.27,
+      "statistics": [],
+      "testFailures": [
+        {
+          "failureText": "Test exceeded execution time allowance of 3 minutes",
+          "targetName": "AtlasUITests",
+          "testIdentifier": 79,
+          "testIdentifierString": "AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch()",
+          "testIdentifierURL": "test://com.apple.xcode/Atlas/AtlasUITests/AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
+          "testName": "testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch()"
+        },
+        {
+          "failureText": "Failed to get matching snapshot: No matches found for first query match sequence: `Descendants matching type TextField` -> `Elements matching predicate '\"atlas.account.platformName\" IN identifiers'`, given input App element pid: 28270",
+          "targetName": "AtlasUITests",
+          "testIdentifier": 80,
+          "testIdentifierString": "AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch()",
+          "testIdentifierURL": "test://com.apple.xcode/Atlas/AtlasUITests/AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch",
+          "testName": "testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch()"
+        }
+      ],
+      "title": "Test - Atlas",
+      "topInsights": [
+        {
+          "category": "Longest Test Runs",
+          "impact": "33% of duration",
+          "text": "1 longest test run with outlier durations exceeding 0.83s (three standard deviations)"
+        }
+      ],
+      "totalTestCount": 102
+    },
+    "counts_by_target": {
+      "AtlasTests": {
+        "Passed": 76
+      },
+      "AtlasUITests": {
+        "Passed": 24,
+        "Failed": 2
+      }
+    },
+    "tests": [
+      {
+        "name": "AtlasAssetSuggestionTests/testConflictingTypeWordsProduceNoSuggestion",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.007831931114196777,
+        "log_duration_seconds": 0.008,
+        "log_result_line": 1222
+      },
+      {
+        "name": "AtlasAssetSuggestionTests/testContactsBrandsNumbersAndLocalFilesRemainUnclassified",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.004149079322814941,
+        "log_duration_seconds": 0.004,
+        "log_result_line": 1224
+      },
+      {
+        "name": "AtlasAssetSuggestionTests/testDomainsAndHTTPURLsUseValidatedHosts",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.002442002296447754,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1226
+      },
+      {
+        "name": "AtlasAssetSuggestionTests/testExplicitAssetKindWordsAreConservative",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.007969975471496582,
+        "log_duration_seconds": 0.008,
+        "log_result_line": 1228
+      },
+      {
+        "name": "AtlasAssetSuggestionTests/testIPv4AndMalformedAddressesDoNotFallBackToKeywords",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0014688968658447266,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1230
+      },
+      {
+        "name": "AtlasAssetSuggestionTests/testUTF8InputLimitRejectsWholeInputWithoutTruncating",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.001992940902709961,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1232
+      },
+      {
+        "name": "AtlasDataTests/testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.05837607383728027,
+        "log_duration_seconds": 0.058,
+        "log_result_line": 1237
+      },
+      {
+        "name": "AtlasDataTests/testAtomicAssetFailureLeavesNoNewRelationshipRecords",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.012357950210571289,
+        "log_duration_seconds": 0.012,
+        "log_result_line": 1239
+      },
+      {
+        "name": "AtlasDataTests/testConflictingNativeV1AccountIDRejectsWithoutChangingCurrentVault",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.018995046615600586,
+        "log_duration_seconds": 0.019,
+        "log_result_line": 1241
+      },
+      {
+        "name": "AtlasDataTests/testDanglingRelationshipsRepairWithoutDroppingActualRecords",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.589136004447937,
+        "log_duration_seconds": 0.589,
+        "log_result_line": 1243
+      },
+      {
+        "name": "AtlasDataTests/testDuplicateNodeIDsNeverCommitAFileThatCannotReopen",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.00672304630279541,
+        "log_duration_seconds": 0.007,
+        "log_result_line": 1245
+      },
+      {
+        "name": "AtlasDataTests/testEncryptedV2UpgradePersistsV3ImmediatelyWithoutAnyEdit",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.329353928565979,
+        "log_duration_seconds": 0.329,
+        "log_result_line": 1247
+      },
+      {
+        "name": "AtlasDataTests/testExtremeDatesRejectAtWriteAndImportAndYieldNoExpiryState",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0028220415115356445,
+        "log_duration_seconds": 0.003,
+        "log_result_line": 1249
+      },
+      {
+        "name": "AtlasDataTests/testMalformedLegacyTimeAndOrderCannotDriveDeletion",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.07903802394866943,
+        "log_duration_seconds": 0.079,
+        "log_result_line": 1251
+      },
+      {
+        "name": "AtlasDataTests/testMonthlyCostsExcludeIncompleteAndInactiveRecordsAndConvertWithinEachCurrency",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.04445195198059082,
+        "log_duration_seconds": 0.044,
+        "log_result_line": 1253
+      },
+      {
+        "name": "AtlasDataTests/testNameOnlySequentialAccountsKeepDistinctIDsAndOneExplicitPlatform",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.004606008529663086,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1255
+      },
+      {
+        "name": "AtlasDataTests/testNoteIsExcludedFromCostsAndExpiryAndClassificationRetainsIdentity",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005298018455505371,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1257
+      },
+      {
+        "name": "AtlasDataTests/testOversizedMutationRollsBackAndNormalLedgerReopens",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.47863197326660156,
+        "log_duration_seconds": 0.479,
+        "log_result_line": 1259
+      },
+      {
+        "name": "AtlasDataTests/testRealNativeV1LinkedFixturePreservesIDsDatesNotesAndDivergentMetadata",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0017799139022827148,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1261
+      },
+      {
+        "name": "AtlasDataTests/testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.34783506393432617,
+        "log_duration_seconds": 0.348,
+        "log_result_line": 1263
+      },
+      {
+        "name": "AtlasDataTests/testUnknownLegacyFieldsRejectAndLeaveOriginalCiphertextUnchanged",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.004690051078796387,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1265
+      },
+      {
+        "name": "AtlasDataTests/testUnknownNativeFieldsAtEveryNestedSchemaBoundaryRejectWithoutOverwrite",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.010792970657348633,
+        "log_duration_seconds": 0.011,
+        "log_result_line": 1267
+      },
+      {
+        "name": "AtlasDataTests/testWebShortIDsAndDivergentPlatformMetadataMigrateStablyWithoutAccountMerge",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0037469863891601562,
+        "log_duration_seconds": 0.004,
+        "log_result_line": 1269
+      },
+      {
+        "name": "AtlasRegressionTests/testCorruptOriginalIsNotOverwritten",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.023193001747131348,
+        "log_duration_seconds": 0.023,
+        "log_result_line": 1274
+      },
+      {
+        "name": "AtlasRegressionTests/testCurrencyAndOneTimeCost",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0192110538482666,
+        "log_duration_seconds": 0.019,
+        "log_result_line": 1276
+      },
+      {
+        "name": "AtlasRegressionTests/testExportDoesNotClaimSuccessAndImportRecovery",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.020820975303649902,
+        "log_duration_seconds": 0.021,
+        "log_result_line": 1278
+      },
+      {
+        "name": "AtlasRegressionTests/testFreshLedgerAndDistinctIdentities",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.3934800624847412,
+        "log_duration_seconds": 0.393,
+        "log_result_line": 1280
+      },
+      {
+        "name": "AtlasRegressionTests/testInputValidation",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0007929801940917969,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1282
+      },
+      {
+        "name": "AtlasRegressionTests/testInvalidArchiveRejectedWithoutMutation",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.006508946418762207,
+        "log_duration_seconds": 0.007,
+        "log_result_line": 1284
+      },
+      {
+        "name": "AtlasRegressionTests/testLegacyMigrationEncryptsAndPreservesRecords",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.014005064964294434,
+        "log_duration_seconds": 0.014,
+        "log_result_line": 1286
+      },
+      {
+        "name": "AtlasRegressionTests/testPortableEncryptionAndWrongPassword",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.5311160087585449,
+        "log_duration_seconds": 0.531,
+        "log_result_line": 1288
+      },
+      {
+        "name": "AtlasRegressionTests/testRelationshipCleanupAndUndo",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.012275099754333496,
+        "log_duration_seconds": 0.012,
+        "log_result_line": 1290
+      },
+      {
+        "name": "AtlasRegressionTests/testSaveFailureRollsBack",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0053479671478271484,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1292
+      },
+      {
+        "name": "AtlasRelationshipTests/testAccountAssetEdgeSurvivesSkippedVisualLayer",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.002461075782775879,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1297
+      },
+      {
+        "name": "AtlasRelationshipTests/testCardReverseTraversalFindsEveryPaymentWithoutDuplicates",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0014889240264892578,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1299
+      },
+      {
+        "name": "AtlasRelationshipTests/testMissingTargetsAndCrossPlatformAccountDoNotCreateGhostEdges",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0014580488204956055,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1301
+      },
+      {
+        "name": "AtlasRelationshipTests/testRepeatedContactLinkProducesOneEdgeAndIsolatedNoteHasNone",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0019729137420654297,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1303
+      },
+      {
+        "name": "AtlasReminderTests/testCancelledSettingsReadDoesNotPromptForDeletedReminder",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.013344049453735352,
+        "log_duration_seconds": 0.013,
+        "log_result_line": 1308
+      },
+      {
+        "name": "AtlasReminderTests/testChangingDateCreatesNewEventAndPrunesOldHistory",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.000989079475402832,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1310
+      },
+      {
+        "name": "AtlasReminderTests/testDeniedPermissionCancelsOnlyAtlasRequests",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.008590936660766602,
+        "log_duration_seconds": 0.009,
+        "log_result_line": 1312
+      },
+      {
+        "name": "AtlasReminderTests/testExplicitPermissionRequestWithoutEventsExplainsWhyItDidNotPrompt",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.11615800857543945,
+        "log_duration_seconds": 0.116,
+        "log_result_line": 1314
+      },
+      {
+        "name": "AtlasReminderTests/testFailedAddDoesNotRecordSuccessAndCanRetry",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.012933015823364258,
+        "log_duration_seconds": 0.013,
+        "log_result_line": 1316
+      },
+      {
+        "name": "AtlasReminderTests/testForegroundRefreshDoesNotMoveOrRepeatAcceptedEvent",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0006250143051147461,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1318
+      },
+      {
+        "name": "AtlasReminderTests/testHistoryRetainsMoreThan2048CurrentHandledEvents",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0525820255279541,
+        "log_duration_seconds": 0.053,
+        "log_result_line": 1320
+      },
+      {
+        "name": "AtlasReminderTests/testInFlightAcceptedAddIsRemovedAfterDeletion",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 1.9536679983139038,
+        "log_duration_seconds": 1.954,
+        "log_result_line": 1322
+      },
+      {
+        "name": "AtlasReminderTests/testNearestSixtyFourEventsAndZeroCapacity",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005858898162841797,
+        "log_duration_seconds": 0.006,
+        "log_result_line": 1324
+      },
+      {
+        "name": "AtlasReminderTests/testPastDisabledInactiveNoteMissingAndInvalidDatesExcluded",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.000496983528137207,
+        "log_duration_seconds": 0.0,
+        "log_result_line": 1326
+      },
+      {
+        "name": "AtlasReminderTests/testPermissionDemandDropsObsoleteAndAlreadyDecidedRequests",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0004119873046875,
+        "log_duration_seconds": 0.0,
+        "log_result_line": 1328
+      },
+      {
+        "name": "AtlasReminderTests/testPermissionDemandMergesRefreshAndConsumesOnce",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0009829998016357422,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1330
+      },
+      {
+        "name": "AtlasReminderTests/testPermissionFailureIsVisibleWithoutSuccessHistory",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005643010139465332,
+        "log_duration_seconds": 0.006,
+        "log_result_line": 1332
+      },
+      {
+        "name": "AtlasReminderTests/testRefreshDuringSettingsReadPreservesPermissionDemand",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005233049392700195,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1334
+      },
+      {
+        "name": "AtlasReminderTests/testSchedulerCapacityPreservesUnrelatedRequests",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.01308298110961914,
+        "log_duration_seconds": 0.013,
+        "log_result_line": 1336
+      },
+      {
+        "name": "AtlasReminderTests/testSchedulerDateChangeAndDisableCancelOldRequests",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.008882999420166016,
+        "log_duration_seconds": 0.009,
+        "log_result_line": 1338
+      },
+      {
+        "name": "AtlasReminderTests/testSchedulerPreservesNonGregorianCalendarInTrigger",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.004617929458618164,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1340
+      },
+      {
+        "name": "AtlasReminderTests/testSchedulerRepeatedForegroundDoesNotAddAgain",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.00642704963684082,
+        "log_duration_seconds": 0.006,
+        "log_result_line": 1342
+      },
+      {
+        "name": "AtlasReminderTests/testTemporarilyDisabledHandledEventDoesNotRepeatOnReenable",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0009090900421142578,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1344
+      },
+      {
+        "name": "AtlasReminderTests/testThreeDayReminderUsesLocalTenInMorning",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0010949373245239258,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1346
+      },
+      {
+        "name": "AtlasReminderTests/testTimeZoneAndDaylightSavingUseCalendarDays",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.004018068313598633,
+        "log_duration_seconds": 0.004,
+        "log_result_line": 1348
+      },
+      {
+        "name": "AtlasReminderTests/testTodayAndWithinThreeDaysUseOneSoonReminder",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0007250308990478516,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1350
+      },
+      {
+        "name": "AtlasSecurityTests/testAutomaticBackupCoalescesAndRecognizesRestartedSnapshot",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.06516897678375244,
+        "log_duration_seconds": 0.065,
+        "log_result_line": 1355
+      },
+      {
+        "name": "AtlasSecurityTests/testAutomaticBackupFailureDoesNotClaimSuccess",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.017574071884155273,
+        "log_duration_seconds": 0.018,
+        "log_result_line": 1357
+      },
+      {
+        "name": "AtlasSecurityTests/testBackgroundStateRefusesAuthorization",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0008310079574584961,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1359
+      },
+      {
+        "name": "AtlasSecurityTests/testBackupReaderRejectsOversizedFiles",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.016279101371765137,
+        "log_duration_seconds": 0.016,
+        "log_result_line": 1361
+      },
+      {
+        "name": "AtlasSecurityTests/testCommittedRecoveryJournalSurvivesPublicationFailureAndRelaunch",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.019129037857055664,
+        "log_duration_seconds": 0.019,
+        "log_result_line": 1363
+      },
+      {
+        "name": "AtlasSecurityTests/testDisableInvalidatesInFlightBackupBeforeWrite",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.020691990852355957,
+        "log_duration_seconds": 0.021,
+        "log_result_line": 1365
+      },
+      {
+        "name": "AtlasSecurityTests/testInvalidAutomaticBackupPasswordNeverUpdatesConfiguration",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0027000904083251953,
+        "log_duration_seconds": 0.003,
+        "log_result_line": 1367
+      },
+      {
+        "name": "AtlasSecurityTests/testMissingUnavailableAndMalformedKeysNeverReplaceExistingVault",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.013028979301452637,
+        "log_duration_seconds": 0.013,
+        "log_result_line": 1369
+      },
+      {
+        "name": "AtlasSecurityTests/testPortablePasswordBoundariesAndCrossDeviceRecovery",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.3646179437637329,
+        "log_duration_seconds": 0.365,
+        "log_result_line": 1371
+      },
+      {
+        "name": "AtlasSecurityTests/testPrivateClipboardIsLocalAndExpiringWithoutLaterClear",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.0015070438385009766,
+        "log_duration_seconds": 0.002,
+        "log_result_line": 1373
+      },
+      {
+        "name": "AtlasSecurityTests/testRecoveryFailurePreservesLiveAndExistingRecovery",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005383968353271484,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1375
+      },
+      {
+        "name": "AtlasSecurityTests/testSensitiveOperationsDeniedOrCancelled",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.001013040542602539,
+        "log_duration_seconds": 0.001,
+        "log_result_line": 1377
+      },
+      {
+        "name": "AtlasSecurityTests/testSensitivePermitInvalidatedInFlightAndAfterAuthorization",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005095005035400391,
+        "log_duration_seconds": 0.005,
+        "log_result_line": 1379
+      },
+      {
+        "name": "AtlasSecurityTests/testStorageBoundsRejectBeforeChangingCurrentVault",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.005980014801025391,
+        "log_duration_seconds": 0.006,
+        "log_result_line": 1381
+      },
+      {
+        "name": "AtlasSecurityTests/testStoreRecoverySurvivesRelaunchAndCanRestoreBothDirections",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.021127939224243164,
+        "log_duration_seconds": 0.021,
+        "log_result_line": 1383
+      },
+      {
+        "name": "AtlasSecurityTests/testStoreRecoveryWriteFailureKeepsMemoryDiskAndRecoveryUnchanged",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.012717008590698242,
+        "log_duration_seconds": 0.013,
+        "log_result_line": 1385
+      },
+      {
+        "name": "AtlasSecurityTests/testUpgradeCheckpointPreservesExactOldFormatAndIsImmutable",
+        "target": "AtlasTests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 0.008292913436889648,
+        "log_duration_seconds": 0.008,
+        "log_result_line": 1387
+      },
+      {
+        "name": "AtlasCompletionInteractionTests/testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 108.30044603347778,
+        "log_duration_seconds": 108.3,
+        "log_result_line": 1784
+      },
+      {
+        "name": "AtlasCompletionInteractionTests/testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 66.6628270149231,
+        "log_duration_seconds": 66.663,
+        "log_result_line": 1998
+      },
+      {
+        "name": "AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Failed",
+        "xcresult_duration_seconds": 180,
+        "log_duration_seconds": 183.783,
+        "log_result_line": 2565
+      },
+      {
+        "name": "AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Failed",
+        "xcresult_duration_seconds": 97.27238297462463,
+        "log_duration_seconds": 97.272,
+        "log_result_line": 3008
+      },
+      {
+        "name": "AtlasFailureInteractionTests/testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 50.282063007354736,
+        "log_duration_seconds": 50.282,
+        "log_result_line": 3178
+      },
+      {
+        "name": "AtlasInteractionTests/testCompactLayoutAndLargeText",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 122.29708302021027,
+        "log_duration_seconds": 122.297,
+        "log_result_line": 3615
+      },
+      {
+        "name": "AtlasInteractionTests/testConsecutiveAccountsAndAssetsPersistAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 113.7601569890976,
+        "log_duration_seconds": 113.76,
+        "log_result_line": 4069
+      },
+      {
+        "name": "AtlasInteractionTests/testCoreTabsAndAddCancel",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 91.32631707191467,
+        "log_duration_seconds": 91.326,
+        "log_result_line": 4365
+      },
+      {
+        "name": "AtlasInteractionTests/testDeleteUndoAndRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 61.621814012527466,
+        "log_duration_seconds": 61.622,
+        "log_result_line": 4588
+      },
+      {
+        "name": "AtlasInteractionTests/testFirstLaunchCanSkipWithoutRecords",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 41.099308013916016,
+        "log_duration_seconds": 41.099,
+        "log_result_line": 4707
+      },
+      {
+        "name": "AtlasInteractionTests/testInlineIdentityAndCancelEdit",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 111.5441370010376,
+        "log_duration_seconds": 111.544,
+        "log_result_line": 5116
+      },
+      {
+        "name": "AtlasInteractionTests/testNameOnlyAccountAndAsset",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 111.6198400259018,
+        "log_duration_seconds": 111.62,
+        "log_result_line": 5547
+      },
+      {
+        "name": "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 147.04631888866425,
+        "log_duration_seconds": 147.046,
+        "log_result_line": 6079
+      },
+      {
+        "name": "AtlasInteractionTests/testSavedRecordSurvivesDiscardAndRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 77.21609497070312,
+        "log_duration_seconds": 77.216,
+        "log_result_line": 6370
+      },
+      {
+        "name": "AtlasInteractionTests/testServerNodeDeletionPreservesRemainingPortsAndRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 170.0529420375824,
+        "log_duration_seconds": 170.053,
+        "log_result_line": 6986
+      },
+      {
+        "name": "AtlasPrivacyCoverageTests/testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 131.70369291305542,
+        "log_duration_seconds": 131.704,
+        "log_result_line": 7465
+      },
+      {
+        "name": "AtlasPrivacyCoverageTests/testMaskedOverviewShowsUnlabelledEmailAndPhoneWithoutRawValues",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 22.336490035057068,
+        "log_duration_seconds": 22.336,
+        "log_result_line": 7550
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testDuplicateAccountCancelAndExplicitKeepNeverMerge",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 151.49905002117157,
+        "log_duration_seconds": 151.499,
+        "log_result_line": 8132
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 134.79221403598785,
+        "log_duration_seconds": 134.792,
+        "log_result_line": 8645
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testInlinePhoneDiscardLeavesNoRecordThenSavePersists",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 174.63501501083374,
+        "log_duration_seconds": 174.635,
+        "log_result_line": 9258
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 103.1834419965744,
+        "log_duration_seconds": 103.183,
+        "log_result_line": 9638
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 123.84935998916626,
+        "log_duration_seconds": 123.849,
+        "log_result_line": 10063
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testPlatformManualColorSurvivesNoteEditAndRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 103.42666900157928,
+        "log_duration_seconds": 103.427,
+        "log_result_line": 10439
+      },
+      {
+        "name": "AtlasProgressiveInteractionTests/testSixtyContactsRemainSelectableWithoutOverflow",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 50.91843795776367,
+        "log_duration_seconds": 50.918,
+        "log_result_line": 10629
+      },
+      {
+        "name": "AtlasSuggestionInteractionTests/testDomainSuggestionCanBeIgnoredRevertedAndSavedAfterRelaunch",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 140.74448096752167,
+        "log_duration_seconds": 140.744,
+        "log_result_line": 11205
+      },
+      {
+        "name": "AtlasSuggestionInteractionTests/testOtherAssetSuggestionsCanBeRevertedAndDiscardedWithoutRecords",
+        "target": "AtlasUITests",
+        "result": "Passed",
+        "xcresult_duration_seconds": 147.32301104068756,
+        "log_duration_seconds": 147.323,
+        "log_result_line": 11806
+      }
+    ],
+    "tool_tests": {
+      "count": 34,
+      "duration_seconds": 0.035,
+      "result": "OK"
+    },
+    "fixed_gate_source_files": [
+      {
+        "path": "tools/verification/required_tests.json",
+        "sha256": "8c218036b1bb497e11cd728ecfeafed391d68004bbd1e33612f89d4bc2daa02f",
+        "equals_expected_commit": true
+      },
+      {
+        "path": "tools/verification/verify_screenshots.py",
+        "sha256": "37bab781a2899a7894f320d9ac2d347b8a78f47c7a20b2d249753f7f125b0105",
+        "equals_expected_commit": true
+      },
+      {
+        "path": "tools/verification/verify_test_results.py",
+        "sha256": "b6d3c7771787b3237bdcb2a0ce7fee6fa4cfd8813deb1f90a7e6c1e71714212f",
+        "equals_expected_commit": true
+      },
+      {
+        "path": ".github/workflows/build.yml",
+        "sha256": "2920a7df60857f5cdd2b1cb5e741e9761a65df24976d129748cf6b47837b60ca",
+        "equals_expected_commit": true
+      }
+    ],
+    "local_replay_gates": {
+      "standard_tests": {
+        "status": "failed",
+        "required_count": 102,
+        "executed_count": 102,
+        "issues": [
+          "xcodebuild did not report TEST SUCCEEDED",
+          "xcodebuild reported TEST FAILED",
+          "Required case did not pass exactly once: AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
+          "Required case did not pass exactly once: AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch",
+          "Failure or skip observed: AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
+          "Failure or skip observed: AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch"
+        ]
+      },
+      "standard_screenshots": {
+        "status": "failed",
+        "png_count": 40,
+        "required": [
+          "atlas-empty-home",
+          "atlas-name-only-account",
+          "atlas-name-only-asset",
+          "atlas-linked-identity",
+          "atlas-delete-undo",
+          "atlas-relaunch-records",
+          "atlas-large-text-editor",
+          "atlas-large-data-search",
+          "atlas-relationships-without-identity",
+          "atlas-nested-delete-undo",
+          "atlas-node-delete-middle",
+          "atlas-nodes-empty-after-relaunch",
+          "atlas-progressive-long-notes",
+          "atlas-classified-note-relaunch",
+          "atlas-inline-phone-relaunch",
+          "atlas-duplicate-accounts-kept",
+          "atlas-identity-edit-relaunch",
+          "atlas-platform-color-preserved",
+          "atlas-masked-search",
+          "atlas-masked-relationships",
+          "atlas-sixty-contact-wallet",
+          "atlas-save-failure-visible",
+          "atlas-save-failure-draft-preserved",
+          "atlas-save-retry-relaunch-detail",
+          "atlas-platform-library-save-failure",
+          "atlas-platform-library-retry-relaunch",
+          "atlas-account-long-note-end",
+          "atlas-platform-long-note-end",
+          "atlas-contact-long-note-end",
+          "atlas-masked-unlabelled-overview",
+          "atlas-masked-asset-detail",
+          "atlas-masked-asset-account-menu",
+          "atlas-masked-subscription-payment-card",
+          "atlas-credential-preserved-relaunch",
+          "atlas-credential-cleared-relaunch",
+          "atlas-dirty-draft-after-gestures",
+          "atlas-suggestion-unaccepted-note",
+          "atlas-suggestion-domain-relaunch",
+          "atlas-suggestions-discarded-relaunch",
+          "atlas-records-search",
+          "atlas-records-filter-empty",
+          "atlas-records-name-sort"
+        ],
+        "issues": [
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-credential-preserved-relaunch",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-credential-cleared-relaunch"
+        ]
+      },
+      "compact_screenshot_absence": {
+        "status": "failed",
+        "png_count": 0,
+        "required": [
+          "atlas-large-text-editor",
+          "atlas-large-data-search",
+          "atlas-records-search",
+          "atlas-records-filter-empty",
+          "atlas-records-name-sort"
+        ],
+        "issues": [
+          "No PNG attachments exported from XCTest result",
+          "Missing or invalid xcresult attachment manifest: [Errno 2] No such file or directory: '/workspace/scratch/74bc5f765786/atlas-evidence/run9/compact-screenshots/manifest.json'",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-large-text-editor",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-large-data-search",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-records-search",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-records-filter-empty",
+          "Missing named XCTest screenshot bound to a valid PNG: atlas-records-name-sort"
+        ]
+      }
+    },
+    "png_independent_decoder": {
+      "library": "Pillow",
+      "version": "13.0.0",
+      "verify_plus_full_rgb_decode": true
+    },
+    "pngs": [
+      {
+        "file": "02131E6C-C26D-4E08-878B-93A175C73A9E.png",
+        "zip_member": "standard-screenshots/02131E6C-C26D-4E08-878B-93A175C73A9E.png",
+        "bytes": 1374851,
+        "sha256": "ae10eb33cb01cdd5db1f295a25bfb7df9084e4d59df0d7bf821a87f90c2c770d",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "842108ac0d9c91d3574a3ce54e3c17f00faed08aef82dadff3dab192b34b126a",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "045DA52C-BAC4-42EC-80D0-4819BCBE23DF.png",
+        "zip_member": "standard-screenshots/045DA52C-BAC4-42EC-80D0-4819BCBE23DF.png",
+        "bytes": 1661902,
+        "sha256": "80b14d8effbaa8c9f372600a844444d47b55e162f874615b49f7473b9950e9be",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "eb4672dba6c7edd26e6c98c4ab5bd491f37112f5172fe1e040ef2807934a354d",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "09329CAF-1177-4965-A8B4-AFB104C795F4.png",
+        "zip_member": "standard-screenshots/09329CAF-1177-4965-A8B4-AFB104C795F4.png",
+        "bytes": 261636,
+        "sha256": "072baee1db23b378fe8efe234bee0e4f573e247a8875ccb762ed6245af1548d4",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "cb614d1b00f99701d1eaf5c1515b5fd4d40fe05ec7bb10ccc1bf122d68f3c4b4",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "1387831D-8D30-4314-8796-7542029017E6.png",
+        "zip_member": "standard-screenshots/1387831D-8D30-4314-8796-7542029017E6.png",
+        "bytes": 220655,
+        "sha256": "e985d467e29e687d7a2e924059565c813f95dfdfbada929aa6e5c2cfeb55170e",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "a26e0e0237844465a169c5a3f740f62dd947e86dd9ffee99df513f68463044d1",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "1BC02303-5CA2-42EE-8651-59B528DEF017.png",
+        "zip_member": "standard-screenshots/1BC02303-5CA2-42EE-8651-59B528DEF017.png",
+        "bytes": 114125,
+        "sha256": "2f00337d9dd9257d2aa97ab337e42f24ff505ffaa9851d1fcacf84755cbb0e62",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "4a794936293c82f3a11d547c01693a1cc6cbd6a1258a6793917ccb6f06eba860",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "2356DA3F-C796-474D-9FF5-32369E57BC21.png",
+        "zip_member": "standard-screenshots/2356DA3F-C796-474D-9FF5-32369E57BC21.png",
+        "bytes": 1024978,
+        "sha256": "91a9b51b5849e317522aa6cbcab9b128620968d108d3d5eda73dbfaad2684016",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "929293809c954813a5a134cad57b5ba01825e7a086cf3f6ea5396df087e73cb5",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "25F8908E-74BA-4FB4-8EDA-81C78461943B.png",
+        "zip_member": "standard-screenshots/25F8908E-74BA-4FB4-8EDA-81C78461943B.png",
+        "bytes": 195708,
+        "sha256": "3b8bf9a271eb8a0785817af46879c850b01200db3d09eb8116a1164032302016",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "ffc9fdf53dbf148fab4567a65c76ce30716817d1fd93a8b948c3c15cad49d0be",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "26E5496F-5B7E-4E91-BF66-0BD3B03EE830.png",
+        "zip_member": "standard-screenshots/26E5496F-5B7E-4E91-BF66-0BD3B03EE830.png",
+        "bytes": 227959,
+        "sha256": "e28a6ec46ce1456b09738ab0a876a0ec74c8dfd9244fde3c296d5419b9c8e9b4",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "f67f414aab93d1f7cc3840f4e7dbd9648f65d7b2a2810be358ce0ed02ce9bcdf",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "2BB982D0-3B11-4AD7-878F-4D10F8462B83.png",
+        "zip_member": "standard-screenshots/2BB982D0-3B11-4AD7-878F-4D10F8462B83.png",
+        "bytes": 236224,
+        "sha256": "129450aaf63bfff6a5313516c4dc8cdba4a7837f1433bbc8ba0230f84e1cdaae",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "a7bfbccf14d0377a116ea243f5cbfd27de7410ed92993ea84c1001f9dc627a13",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "2BF4BFC3-8130-416A-82DA-5AD86C6230F4.png",
+        "zip_member": "standard-screenshots/2BF4BFC3-8130-416A-82DA-5AD86C6230F4.png",
+        "bytes": 1363871,
+        "sha256": "e8873a5c2502597f6fef066591fe9cf8050582df2c6dac2056b976efd1a66530",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "bc2331c23c99aab3ce08e06a44899eda951f7972fa7561ab2a9b5f5350492eb1",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "2D7F5F72-9C97-4AFB-A469-1DDB84D0DBBC.png",
+        "zip_member": "standard-screenshots/2D7F5F72-9C97-4AFB-A469-1DDB84D0DBBC.png",
+        "bytes": 287898,
+        "sha256": "0524ab768559f2c0862e4ffc73cbda93b2c9eb1fa11aebed94e01fcf60f062ad",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "46b2a1b44632b81329dba84fc9ed7c22eb1c82054a65fa2f71bae8fd29a3438b",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "3A1BA3DD-A595-49F9-9A38-0A37508E18D7.png",
+        "zip_member": "standard-screenshots/3A1BA3DD-A595-49F9-9A38-0A37508E18D7.png",
+        "bytes": 292917,
+        "sha256": "a57865dd325c12b7681df9562daa634a865fdb35d8717c1c27fb5f72e47de4bf",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "03a5e55ec458438edc67da3044bd748ea4f339f6c47159538d80ba88cba97ebf",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "41D2C295-3E6C-4E41-9D63-D92F2C7BFDA9.png",
+        "zip_member": "standard-screenshots/41D2C295-3E6C-4E41-9D63-D92F2C7BFDA9.png",
+        "bytes": 226111,
+        "sha256": "46dafec7abf11ea0769286b79912b2f30d8cd18fec1bc0491dadc22697d826a5",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "216c2a5ab620546bdf2a32c16f086dfee032b266ecb956f8de9c3dd4df3d45b4",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "44251AC3-1515-4FAF-98BD-028A14C44BC8.png",
+        "zip_member": "standard-screenshots/44251AC3-1515-4FAF-98BD-028A14C44BC8.png",
+        "bytes": 1365418,
+        "sha256": "65449c95a8cacf3332c84a4002e989f733f9bcce5388a100fb6f3c13448b6dfc",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "90cd85929686af71720fc4d6c325b1295549f947de41ee74c0236124293be511",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "45A3582C-C37A-41A7-AE22-3DE5CB2CBA3A.png",
+        "zip_member": "standard-screenshots/45A3582C-C37A-41A7-AE22-3DE5CB2CBA3A.png",
+        "bytes": 486556,
+        "sha256": "1b2315b44237496827376812c1263b0fad167986dc3cee5c1d170cf955de322a",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "50a28355fbfa18c813e2fb4cc14b744669a398f2a47c3d0fb35fb82d4648b4e0",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "48ED1BC7-328F-4DFE-B943-77639F855F0C.png",
+        "zip_member": "standard-screenshots/48ED1BC7-328F-4DFE-B943-77639F855F0C.png",
+        "bytes": 219414,
+        "sha256": "531c49e104a0252e6dfc1cc827890c5b2b3becb83b93a8301722d6de469b307e",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "7e7e852ade571355d0d3994734eb02bed689e989bc4314e07e172c29070c2dde",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "4C1A31E0-B680-417D-AEE9-F7C3F0A70C6F.png",
+        "zip_member": "standard-screenshots/4C1A31E0-B680-417D-AEE9-F7C3F0A70C6F.png",
+        "bytes": 174894,
+        "sha256": "0a5b3dea3eeb31f12112ecae40f47d72ef84fa7f1a4f190e28d4ee1e35ec363f",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "155322fe70d954e33db8f205f52bc745667fef073f921cec81db11454505e215",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "52AF8AED-A1E7-4FE9-AADA-4B259A627B27.png",
+        "zip_member": "standard-screenshots/52AF8AED-A1E7-4FE9-AADA-4B259A627B27.png",
+        "bytes": 304139,
+        "sha256": "efacde23076bebfa35040f9a275b5448628c25c9ff9ad13b4dd192ab6fc11bef",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "aeac5c0c09ce952afe5e84aff27ec38208690a430b298fb7335a62fe085f4cc4",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "6454014C-83ED-4705-BCC7-3A06824C9CC6.png",
+        "zip_member": "standard-screenshots/6454014C-83ED-4705-BCC7-3A06824C9CC6.png",
+        "bytes": 142338,
+        "sha256": "fb6c2de54c7fc8acf9605e7b20535b499ce3395f094b606c8209f7e5d0421f8b",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "d8f6a4211cc440cbeb33c6265f16a2ca077362674c0a6e81fc1a3301dbc9bf7f",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "657EB803-58AB-4B36-AECF-2D99E0190901.png",
+        "zip_member": "standard-screenshots/657EB803-58AB-4B36-AECF-2D99E0190901.png",
+        "bytes": 218242,
+        "sha256": "e0e2f4416492b549ee5713096dda598c9a0fe2cd154039befd121849c272948b",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "a77a7058a25b9c48e0aa6701ff81fa4f42e2a36ecb9de5946c08e004379ef0b7",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "7499438D-6CB3-4C6C-AFD1-D68ADF1B3FD8.png",
+        "zip_member": "standard-screenshots/7499438D-6CB3-4C6C-AFD1-D68ADF1B3FD8.png",
+        "bytes": 138705,
+        "sha256": "b2692e8181dd457ed77489193f3d5272fa02828286b64434aee37c6802f8f3d1",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "47c831b8bea9cd81b5e893cb93f2c023c492777445cedf11edbb3ad6ead7acfe",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "76EE5AD9-F299-4623-8CBE-A7AA12226B4F.png",
+        "zip_member": "standard-screenshots/76EE5AD9-F299-4623-8CBE-A7AA12226B4F.png",
+        "bytes": 779578,
+        "sha256": "57911953e614efc7845da4b46dc3d4f8099aba663fe95c89a0573f3193cc0de0",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "4c5cc5e58ad2db024af06105181c35c24afefdf1602cc5b9842691d831be1367",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "82E58BA8-EBC1-466D-A6BA-DB72AE1833A9.png",
+        "zip_member": "standard-screenshots/82E58BA8-EBC1-466D-A6BA-DB72AE1833A9.png",
+        "bytes": 289555,
+        "sha256": "d7b4b1c71d8131c371a7cf766a968155788a010df17338beec771696825a44bb",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "ab70203203c1d1ee1959f1ce9fe7046d4de500414b788320962578af778da08f",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "8A9997C7-57EE-45E9-814F-8A73CA7AA304.png",
+        "zip_member": "standard-screenshots/8A9997C7-57EE-45E9-814F-8A73CA7AA304.png",
+        "bytes": 122897,
+        "sha256": "a2ffc1548c524d0f4ebe3562d40a3acce1bcd5829c93e32a1f3be182d0568dd2",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "34bf8798f3e4a109f78a6c69b0b6b9c1d5585f6efe3b32c82c70480dbb96df24",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "8AC0EE82-CBCD-4712-8130-17F25864E025.png",
+        "zip_member": "standard-screenshots/8AC0EE82-CBCD-4712-8130-17F25864E025.png",
+        "bytes": 180900,
+        "sha256": "a09e04b5ce471772bc31f816b2e69ebacab6fa9997ea5469f9d0080be2ee7b07",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "f2f173032440695f235e32214a9e0b619169702a981e8ff4cca9c14094a80ecb",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "95941BDB-8686-47A5-BEA1-080B108B07E5.png",
+        "zip_member": "standard-screenshots/95941BDB-8686-47A5-BEA1-080B108B07E5.png",
+        "bytes": 267971,
+        "sha256": "e48f4c9dc44c0af6e612c37e7fafbcab5e71c35525b06882fea65188fe60e87a",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "f116ed59e9b356f5b55dd33bcff563053773e6c7e79032712ebbd24ffa8cbcb5",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "AAC5674B-0A6F-4012-9D16-3CF9D869B5EB.png",
+        "zip_member": "standard-screenshots/AAC5674B-0A6F-4012-9D16-3CF9D869B5EB.png",
+        "bytes": 169046,
+        "sha256": "ddf9321c9419c284e5190a719e35411f35bdbb70ccde6cf517b984b50a9dd36e",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "6db62bd77b6b53eb975f39d8c5017d371a7ef14fc110b95f4c5c6564648210a6",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "AEEDDE0B-3D7B-425D-A7EF-76E246BEBBD7.png",
+        "zip_member": "standard-screenshots/AEEDDE0B-3D7B-425D-A7EF-76E246BEBBD7.png",
+        "bytes": 266791,
+        "sha256": "a863604a88c356ecfe1098e402217767a9e7e63e6f1058a169651cc867c565eb",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "00762e8f1dd5f714578541a182e0a585496cefea36c1209f2b47e1def5912aee",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "B15DB376-0240-4556-A776-408ADF42A9E3.png",
+        "zip_member": "standard-screenshots/B15DB376-0240-4556-A776-408ADF42A9E3.png",
+        "bytes": 192786,
+        "sha256": "2966905887018f0299ad11c6535189681b36d8b1547b5926b4011743c63aae3e",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "ec4a1adcd0c4f9a51f265a4d86544ca752f9c71d1a9ef8fbac48fe03d0ca80f9",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "B489EB56-92E8-4852-B691-705C140865F2.png",
+        "zip_member": "standard-screenshots/B489EB56-92E8-4852-B691-705C140865F2.png",
+        "bytes": 334549,
+        "sha256": "3661d83367460e4e104bf35e8ec1e6c0c37ed5b99813dccdb71ecd6c818401a7",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "aa1e95289c083b8c07807f8705dccbbfefe310b5e891a018dc27d7faf875d4d9",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "B8167B46-3C3F-425E-84DF-59001A82D1D3.png",
+        "zip_member": "standard-screenshots/B8167B46-3C3F-425E-84DF-59001A82D1D3.png",
+        "bytes": 222544,
+        "sha256": "99c1d39ba5b791c94f83a71073842cd535020edc3f00ea65354321e78d4070df",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "d703d1ae7b122801f3899879a24590589d695fcffaf03e21ef3eac9065ec685b",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "C4344623-BDBE-42DF-9F23-0A52FF3608AC.png",
+        "zip_member": "standard-screenshots/C4344623-BDBE-42DF-9F23-0A52FF3608AC.png",
+        "bytes": 384055,
+        "sha256": "e2afca48284e2a98ba2678b84dee059c4f8e8bc67c874494b093b3fa861d47cd",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "b0e0d0a0451f191138ab0ab8b7ab009be54f23ecbdc63647f8a2d2514dbdfe65",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "CDC419AB-66BF-4EFB-B8BE-1DB4954A27DA.png",
+        "zip_member": "standard-screenshots/CDC419AB-66BF-4EFB-B8BE-1DB4954A27DA.png",
+        "bytes": 148285,
+        "sha256": "3f12c816d519501b2bfe7f6a5f678e9193624286c0925c65efaa34113b5c44b7",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "6177d55f5ce2a598936eccfa3e1b5196b0d60d8dda67b57c1bbde4c1059a8b59",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "D4465680-D1EB-4921-93C8-996EF9E008E4.png",
+        "zip_member": "standard-screenshots/D4465680-D1EB-4921-93C8-996EF9E008E4.png",
+        "bytes": 127760,
+        "sha256": "23cf594ea2131c1188cef9d858b850b749423a3df20e814f79a5b4d70895cff1",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "d2ddeea424eb5214df68014deb3c8ea105767a49b9c713c30df3f3eb71edfea1",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "E56B4D3D-8288-4841-83E5-425044EAB51E.png",
+        "zip_member": "standard-screenshots/E56B4D3D-8288-4841-83E5-425044EAB51E.png",
+        "bytes": 181956,
+        "sha256": "4dfdbf50a8a522474ce1e8a307304924b3cebcbf2f27a5950908218ac247fd10",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "c2be9432d0f24cdd42b6ecdca601d965f1f8754fc2375a1724e685337c6060fd",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "FA70921F-500F-4884-A80C-269E626C6F1D.png",
+        "zip_member": "standard-screenshots/FA70921F-500F-4884-A80C-269E626C6F1D.png",
+        "bytes": 121831,
+        "sha256": "73a35e5c8f0781afceb611a6c01c5d2cb48fb28a7941169a6739743df14a7c7c",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "9de5cd8cf658128fe940e2d45108f47c0021059c1e3dd271ab917a88f2433663",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "FAA86A37-1743-4B9B-AC9F-139039605685.png",
+        "zip_member": "standard-screenshots/FAA86A37-1743-4B9B-AC9F-139039605685.png",
+        "bytes": 200671,
+        "sha256": "b55c7023a9eafc233a1f3b246fc6b2928f13a2ff1683791e9bdfc3daf8b9715f",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "df5c36be8740c6cf97ec272e49a4cf0ddd3339acb6a9f0c1c50753a37ee416bc",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "FAFAAA39-E655-4177-9F3B-033B09FA3BA6.png",
+        "zip_member": "standard-screenshots/FAFAAA39-E655-4177-9F3B-033B09FA3BA6.png",
+        "bytes": 262364,
+        "sha256": "c82a1f90288af96912d7269ad621042745c3ed2f623baa89611a25461e3ec7bc",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "81b2d524d9fd88f2174b44fdf20be52078d667ad777768adbec7c5062175f7c9",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "FCB53F45-A458-4712-BD3D-9545F89E1A45.png",
+        "zip_member": "standard-screenshots/FCB53F45-A458-4712-BD3D-9545F89E1A45.png",
+        "bytes": 168513,
+        "sha256": "05a659b1c8ef578b5465d5bcee574e3fd65f43be17ce3c8f3255ac8d53e87a5c",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "dfdb98c66d76ed099a7e8f669b15169503442ad21f8e36a38b8fed3c3ace6f1e",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      },
+      {
+        "file": "FF36DEFE-D87E-4DD7-BEF2-206F3952A3C1.png",
+        "zip_member": "standard-screenshots/FF36DEFE-D87E-4DD7-BEF2-206F3952A3C1.png",
+        "bytes": 277044,
+        "sha256": "c5e147c435ac2df3cd25467f3a55cd21f699a1aa9fa480d37ee3adf120f348a7",
+        "width": 1206,
+        "height": 2622,
+        "mode": "RGB",
+        "decoded_rgb_sha256": "7362b4e75e80ce30861ab8af2d0e0d862a8ab22e3ce77fc42bb5d8860a59bb48",
+        "pillow_verify_and_full_decode": true,
+        "matches_zip_bytes": true
+      }
+    ],
+    "metadata_log_zip_matches": [
+      {
+        "relative_path": "environment.json",
+        "zip_member": "environment.json",
+        "sha256": "0bfc88e54e9e8ec9e83c981c17c655e9d25988374a7267f08cde917cf7d584c4",
+        "equal": true
+      },
+      {
+        "relative_path": "standard-xcresult-summary.json",
+        "zip_member": "standard-xcresult-summary.json",
+        "sha256": "d31c23d0a60285f3b32f4408405513df9fa0ad12849c3d0c31a5f0d4cbeabfe3",
+        "equal": true
+      },
+      {
+        "relative_path": "standard-xcresult-tests.json",
+        "zip_member": "standard-xcresult-tests.json",
+        "sha256": "05c40561bf2f22ebd45e234bc95da3e8d8e608356c68a0d6910bd9802bcffe9d",
+        "equal": true
+      },
+      {
+        "relative_path": "standard-screenshots/manifest.json",
+        "zip_member": "standard-screenshots/manifest.json",
+        "sha256": "5b867708e99ffae2b98f4ab3edf3306e45d11e6cbae9454ecf6d8efa425497a1",
+        "equal": true
+      },
+      {
+        "relative_path": "tool-tests.log",
+        "zip_member": "tool-tests.log",
+        "sha256": "cd88ed530de40641e34d1256655b8072288acfe9c38c4a68b82879d9a96ea234",
+        "equal": true
+      },
+      {
+        "relative_path": "standard-test.log",
+        "zip_member": "standard-test.log",
+        "sha256": "455d736436741f81a10c6d6fd4832bdf2b56e7c050dced7be2f0c919d2998fdb",
+        "equal": true
+      },
+      {
+        "relative_path": "build.log",
+        "zip_member": "build.log",
+        "sha256": "a7e814338728d7760ddbac710eb8cdd85b7c1ad571d0680b4d47bddb350418a2",
+        "equal": true
+      }
+    ],
+    "limitations": [
+      "No compact lane executed.",
+      "No IPA generated.",
+      "Local gate replay does not change skipped CI gate status.",
+      "PNG integrity and decoding do not establish visual UX acceptance.",
+      "Credential videos were not reviewed in this report.",
+      "No device, signing, Face ID, or iCloud delivery validation."
+    ]
+  },
+  "interpretation": {
+    "current_result": "failure; 76 unit passed, 24 UI passed, 2 UI failed; compact and IPA skipped",
+    "prior_cancelled_runs": "cause remains unknown; this SHA produced actual build/test evidence",
+    "visual_review": "PNG decoding is integrity only; four new named screenshots and surviving credential recording frames were separately viewed",
+    "clear_recording": "60-byte error text, not usable video; exact modal title/timing in clear scenario is inferred from matching controls, not directly recorded"
+  },
+  "artifact": {
+    "id": 16089930940,
+    "name": "Atlas-verification-a69cecfc888b074e6232ab00dde9de62b0e5dc77",
+    "size_in_bytes": 376039526,
+    "digest": "sha256:3e6d5f14c65c3e219e07ee4ee5d0bae55ea962e8376e3f2f1c2487e4152ca39c",
+    "expires_at": "2027-01-06T18:01:43Z",
+    "url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47875229270/artifacts/16089930940"
+  }
+}
