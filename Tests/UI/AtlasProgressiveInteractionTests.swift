@@ -329,7 +329,11 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
         let identityLink = app.switches["关联 Example 邮箱"].firstMatch
         reach(identityLink, in: app)
         XCTAssertEqual(identityLink.value as? String, "0")
-        tap(identityLink, in: app)
+        // SwiftUI exposes this switch with the full label row's AX bounds. The recorded
+        // center tap hit its text; activate the visible native slider on the right instead.
+        identityLink.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.5)).tap()
+        let linked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: identityLink)
+        XCTAssertEqual(XCTWaiter.wait(for: [linked], timeout: 8), .completed)
         XCTAssertEqual(identityLink.value as? String, "1")
         save(app)
         search("privacy", in: app)

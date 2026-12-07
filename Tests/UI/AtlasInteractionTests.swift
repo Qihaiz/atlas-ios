@@ -30,7 +30,10 @@ final class AtlasInteractionTests: XCTestCase {
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, scroll: Bool = false) {
         if scroll {
             // Lazy containers do not expose offscreen children to XCTest.
-            for _ in 0..<10 where !element.exists || !element.isHittable { app.swipeUp() }
+            for _ in 0..<10 {
+                if element.exists && element.isHittable { break }
+                app.swipeUp()
+            }
         }
         XCTAssertTrue(element.waitForExistence(timeout: 10))
         let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
@@ -227,6 +230,23 @@ final class AtlasInteractionTests: XCTestCase {
         fill("atlas.asset.name", "Keep Saved Record", in: app)
         save(app, continueAdding: true)
         fill("atlas.asset.name", "Discard Unsaved Record", in: app)
+        tap(app.buttons["收起键盘"].firstMatch, in: app)
+        let keyboardHidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.keyboards.firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [keyboardHidden], timeout: 8), .completed)
+        let navigation = app.navigationBars["新建随手记"].firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 8))
+        // Attempt the native sheet dismissal from its navigation area, with no keyboard intercepting the drag.
+        let handle = navigation.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: app.frame.height * 0.40)))
+        XCTAssertTrue(app.buttons["atlas.editor.save"].firstMatch.isHittable)
+        XCTAssertEqual(app.textFields["atlas.asset.name"].firstMatch.value as? String, "Discard Unsaved Record")
+        // Attempt a native navigation-back edge gesture as well. Dirty capture cannot silently pop.
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.35))
+        edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.80, dy: 0.35)))
+        XCTAssertTrue(navigation.exists)
+        XCTAssertTrue(app.buttons["atlas.editor.save"].firstMatch.isHittable)
+        XCTAssertEqual(app.textFields["atlas.asset.name"].firstMatch.value as? String, "Discard Unsaved Record")
+        snapshot("atlas-dirty-draft-after-gestures", app: app)
         tap(app.buttons["atlas.editor.cancel"], in: app)
         tap(topButton("atlas.editor.discard", in: app), in: app)
         closeTypePickerIfShown(app)
@@ -252,7 +272,10 @@ final class AtlasInteractionTests: XCTestCase {
         tap(app.buttons["atlas.inlineIdentity.confirm"], in: app)
         tap(app.buttons["atlas.editor.save"], in: app)
         let linkedEmail = app.staticTexts["later@example.com"].firstMatch
-        for _ in 0..<6 where !linkedEmail.exists || !linkedEmail.isHittable { app.swipeDown() }
+        for _ in 0..<6 {
+            if linkedEmail.exists && linkedEmail.isHittable { break }
+            app.swipeDown()
+        }
         XCTAssertTrue(linkedEmail.waitForExistence(timeout: 8))
         XCTAssertTrue(linkedEmail.isHittable)
         snapshot("atlas-linked-identity", app: app)

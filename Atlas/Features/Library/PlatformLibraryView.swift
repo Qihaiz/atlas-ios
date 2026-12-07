@@ -79,6 +79,7 @@ struct PlatformLibraryView: View {
                         .padding(.bottom, 40)
                     }
                     .scrollIndicators(.hidden)
+                    .accessibilityIdentifier("atlas.library.list")
                 }
             }
             .navigationTitle("平台库 · \(PlatformPreset.all.count)")

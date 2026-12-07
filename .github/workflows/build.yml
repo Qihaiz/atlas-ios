@@ -16,7 +16,7 @@ jobs:
   build:
     # Xcode is pinned below to the toolchain observed in baseline run 47684448654.
     runs-on: macos-latest
-    timeout-minutes: 65
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
           python3 tools/verification/select_simulators.py verification/simulators.json
 
       - name: Mandatory unit and UI regression tests
-        timeout-minutes: 45
+        timeout-minutes: 55
         run: |
           set -euo pipefail
           ATLAS_STANDARD_SIM=$(python3 -c 'import json; print(json.load(open("verification/simulators.json"))["standard"]["udid"])')

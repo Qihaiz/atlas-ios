@@ -71,11 +71,16 @@ P0=严重可即时数据丢失/安全，P1=高风险或核心验收阻断，P2=�
 |UX-020|P2|源码及实际截图确认|AccountSheets/IdentitySheet/ThreadsView/SearchView/TimelineSheet仍把邮箱手机号称为“身份”，删除平台提示“移走子项”；与无需理解技术模型的规范不一致|用户界面使用“联系方式”或“邮箱和手机号”，关系操作用记录/关联；保留“身份验证”、服务器节点与内部模型名，CSV既有表头兼容不改|既有UI完整回归保持记录/计数语义，截图核对简明文案，不改变存档及关系结构|开放|
 |TEST-008|P1验收|Actions层级与视频确认|run47690157006：Compact保存后TabBar“记录”为“已折叠”；Duplicate有PopoverDismissRegion而无cancel角色按钮；Masked实际Switch标签为“关联 Example 邮箱”；Nodes数字键盘覆盖添加行，第二次点击未新增节点|测试采用系统展开Tab、真实弹窗取消区域、实际Toggle语义与收起键盘操作；原功能、名称、计数、重启及隐私断言保持|原18个UI方法全部完整执行；不得删除原生交互、改用直接Store操作或跳过剩余断言|开放|
 |UX-021|P2|Actions实际界面确认|run47690157006的第60卡可见区域约x44…358pt，Button AX范围却为x−118.9/宽1310.6pt，超出402pt屏幕；标准button.tap后仍为首页、无详情导航栏。IdentityCardView含超宽移动poster/sheen装饰层|装饰层不参与无障碍；卡片Button用既有明确标签、值和提示统一语义，并限定真实卡面交互形状；不改变卡面视觉或用测试坐标绕过|当前卡AX范围在屏内；普通button.tap打开正确联系方式详情；位置/60条选择/重启原断言保留|开放|
-
 |BUILD-007|P1构建|Actions编译诊断确认|04a7310 / run47694688364 的 WalletView.swift:31 表达式无法在合理时间内完成类型检查；Release构建失败，UI未执行|拆分卡片Button与滚动位姿表达式，保留普通点击、AX语义、内容形状及动画数值|新SHA Release编译及全部既定回归通过，不删除无障碍修复或放宽门禁|开放|
 |UX-022|P2|原始截图及源码确认|0c9e8a1 / run47690157006 最大辅助字号记录页，EntitiesView.controls固定HStack使最近添加/全部状态逐字竖排；04a未改此布局|仅在辅助功能字号下将排序/筛选/重置改为全宽分行；保持字体缩放、颜色、普通字号布局和筛选行为|标准与小屏最大字号用例及对应截图通过，控件可读可操作、结果仍可滚动访问|开放|
+|TEST-009|P1验收|Actions时限与日志确认|cda4bfe / run47695141944 的节点用例超过180秒后runner重启，末尾passed不能代替xcresult；AtlasInteractionTests.tap(scroll:true)的for…where在控件可点后仍执行全部10轮远端查询，11段无交互查询合计约29秒|有界滚动在目标存在且可点时立即退出；保留最大滚动次数、180秒时限、真实节点增删改及重启全部断言|新SHA原方法在时限内完整通过；不能增加时限、删步骤或接受runner重启的假通过|开放|
+|OBS-001|P3观察|未确认渲染或采集原因|run47690157006两张原始PNG中部分系统Tab图标/文字暂缺；Nested录屏约56–58秒完整、60–62秒部分内容暂缺、63.2秒恢复完整，随后可进入详情|先保留原生Tab行为，复核新SHA稳定截图；无证据时不按持续故障改架构|新SHA对应PNG及操作结果；真机若复现保留连续视频。当前不能证明正常动画或采集异常|观察中|
 
 TEST-007复核追加：run47690157006的NestedUndo停在等待已缓存的第3个按钮索引，尚未执行六秒保持或撤销。完整失败层级只有两个atlas.undo，视频确认资产详情底部撤销可见。等待账户详情关闭后重新定位当前可点入口，六秒后再活查询；不得把本次失败称为数据恢复失败，也不得据入口可见关闭恢复验收。
+
+TEST-008第五轮复核：run47695141944的Masked关联开关事件8E00805E实际触点(201.0,401.8333)pt，录屏58.5/59.95秒显示右侧可见开关约x307…370/y388…415pt、没有键盘遮挡，触点落在整行文字区域，值保持0。测试按已观察到的原生滑块区域点击，仍检查0→1并保留保存、重启及隐私断言；没有快照层级证据证明存在子Switch，不臆造选择器或修改关系绑定。
+
+OBS-001第五轮复核：cda4bfe的36C37124-7504-4C4D-839B-71987C1EF625.png再次显示完整横向Tab胶囊内中间记录/关系图标文字缺失；同批2C3AEB3E-593D-483A-810E-51FA16EB6D13.png四Tab完整。须与排序截图只剩当前Tab的系统折叠形态区别。相关业务方法通过不等于此现象消失，持续时间/点击影响/渲染或采集原因仍未确认。
 
 SEC-001/002复审细化：SecretRow的复制任务必须在离页/后台后失效；备注采用明确安全复制入口，避免原生选区复制绕过本机60秒剪贴板策略。用权限generation检查与统一SecureClipboard，仍须真机LA回调时序验收。
 
@@ -121,25 +126,25 @@ SYS-001决定：仅打开添加页的App Intent，保留App锁，不读取/输�
 |UX-001|PlatformNameInput、AccountEditor、InlineIdentityEditor、InlineAssetRelationshipEditor|CAP-02/05；仅平台名账户、内联邮箱/手机号、复合原子保存|
 |UX-002|OnboardingView可跳过的一屏介绍；空账本可进入全部主页面|CAP-01；FirstLaunchCanSkipWithoutRecords|
 |UX-003|IdentitySheet把编辑完成回调接回展示状态|UI-02；IdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue|
-|UX-004|共享RecordNotes展示完整备注，账户/平台/资产/联系方式详情采用该组件|UI-03；长备注完整AX值与平台备注编辑截图；读屏/视觉末行人工复核|
+|UX-004|共享RecordNotes展示完整备注，账户/平台/资产/联系方式详情采用该组件|UI-03；原资产分类长备注及新增三类详情完整AX/视口/末行截图；真实执行与审图后关闭，读屏仍人工|
 |UX-005|EntityKind.note与EntityEditor后续分类；Store及ReminderPlanner排除不完整费用/提醒|CAP-04/DATA-09；分类保持ID/时间/备注单元与真实UI重启|
 |UX-006|四Tab调用同一AddSheet；CaptureRouter系统入口复用|UI-01；四页添加存在，实际卡包/记录/搜索录入；系统入口待真机|
 |UX-007|账户/联系方式/资产/平台相似提示；账户另存保留独立ID|CAP-07；DuplicateAccountCancelAndExplicitKeepNeverMerge及空用户名连续保存|
-|UX-008|CaptureEditorActions：dirty时确认取消、隐藏默认返回、阻止下滑误丢|CAP-08/UI-03；已保存首条/放弃第二草稿/重启；手势仍人工验证|
+|UX-008|CaptureEditorActions：dirty时确认取消、隐藏默认返回、阻止下滑误丢|CAP-08/UI-03；已保存首条、第二草稿下拉/左缘退出受阻、明确放弃及重启；其他表单/层级仍人工|
 |UX-009|EntitiesView就地查询、状态/待补充筛选、最近与名称排序|UI-04；60条记录查询/筛选/重置/排序/新增/重启|
 |UX-010|Tokens语义字体、共享44pt操作、减少动态/透明度处理、无障碍标签|UI-06/07；最大字号标准/小屏实际操作与截图；VoiceOver及全量开关待人工|
-|UX-011|Graph/关联选择/详情使用Mask；密码不进入搜索或CSV|SEC-05；MaskedSearchAndRelationshipLabelsHidePrivateIdentifiers与密码搜索/CSV直接单元断言；其他页面人工|
+|UX-011|Graph/关联选择/详情使用Mask；密码不进入搜索或CSV|SEC-05；搜索/关系、冷启动无标签卡包、统计及资产账户选择的实际UI；密码搜索/CSV单元；未覆盖页面人工|
 |UX-012|NeighborBoard可从任意已有记录选中心，无联系方式时仍显示账户/平台/资产|UI-05；NestedAccountDeletionUndoRemainsAvailable的无联系方式图操作|
 |UX-013|AtlasRelationships统一方向边，包含账户—资产与扣款卡反向关系|UI-05/DATA-06；4项关系投影单元、无联系方式图实际点击；付款卡图形人工|
-|UX-014|PlatformLibrary调用Store结果失败时显示storageFailureAlert，草稿不假成功|UI-09；共享提交故障单元及实际保存失败UI；平台库故障入口仍需人工|
+|UX-014|PlatformLibrary调用Store结果失败时显示storageFailureAlert，草稿不假成功|UI-09；共享提交故障单元、编辑器保存失败及新增平台库首次故障/重试/重启UI；新增执行前不关闭|
 |UX-015|EntityEditor服务器节点以UUID解析Binding，不保留可失效数组索引|UI-08；三节点删除中/首/末、改剩余端口、重启空节点|
 |UX-016|WalletView.Dots多记录显示当前位置；HomeView可搜索选择联系方式|UI-10；SixtyContactsRemainSelectableWithoutOverflow|
-|UX-017|AutoDetect不猜第三方登录；AccountEditor改变登录方式/存放位置不静默删除secret|CAP-07/SEC-05；密码保留与明确删除路径源码，数据保存/备份完整断言；真实密码操作待真机|
+|UX-017|AutoDetect不猜第三方登录；AccountEditor改变登录方式/存放位置不静默删除secret|CAP-07/SEC-05；新建会话切换选项非空保留/取消清除/确认清除及重启入口；已存密码编辑和明文仍待真机|
 |BUILD-001|workflow精确触发本分支，标准和compact测试均为强制门禁|CI-01；真实run失败即停止IPA打包|
 |BUILD-002|完整tee日志、always导出xcresult/附件、环境与工件；截图逐名称绑定|CI-03；真实失败工件及新提交成功工件；强制平台取消边界另记|
 |BUILD-003|固定Xcode26.6/XcodeGen2.49.0，隔离标准及最小可用设备，记录运行环境|CI-03/UI-06；environment/simulators/xcresult与实际截图|
 |BUILD-004|ipa_manifest检查完整SHA/Bundle/arm64/未签名与摘要；check_signing只读材料|CI-04/05；工具反例与实际IPA；最终签名兼容仍未验证|
-|TEST-001|18项UI覆盖主要新增/编辑/取消/重复/删除/撤销/重启/打码/节点/大量数据|CAP/UI；完整51项覆盖矩阵逐一保留未覆盖子条件，不能把测试数量视为全验收|
+|TEST-001|24项UI覆盖主要新增/编辑/取消/重复/删除/撤销/重启/打码/节点/大量数据|CAP/UI；完整51项覆盖矩阵逐一保留未覆盖子条件，不能把测试数量视为全验收|
 |TEST-002|Root.UITestVault稳定UUID测试会话、独立目录与密钥，relaunch移除reset|CAP-06/08；连续录入及多种重启真实UI；Release无测试入口|
 |TEST-003|新增真实原生v1/v2及历史Web/旧原生格式合成fixture|DATA-03；不以当前Archive明文加密用例代替历史schema|
 |TEST-004|DEBUG可注入存储/Keychain错误；Store与journal集成，页面首次写失败再重试|DATA-01/07/08/BACKUP-02/UI-09；内存、密文、恢复副本、UI和重启断言|
@@ -163,9 +168,10 @@ SYS-001决定：仅打开添加页的App Intent，保留App锁，不读取/输�
 |UX-020|用户可见的身份记录改为联系方式，删除/关系说明用具体记录语言|原UI计数与数据期待保持；完整新SHA回归及截图核对|
 |TEST-008|InteractionSupport及两组UI用例按实际折叠Tab、PopoverDismissRegion、Toggle标签和键盘呈现操作|同18方法、全部原断言；标准与compact完整重跑|
 |UX-021|IdentityCardView装饰层排除AX，WalletView卡面统一语义与实际交互形状|UI-10/07；当前卡范围、普通点击、详情导航栏、60条选择及重启|
-
 |BUILD-007|WalletView.cardButton与positionedCard隔离编译推断，位姿Double显式类型|CI-01/02；同SHA Release与全部固定回归，未运行前不关闭|
 |UX-022|EntitiesView.filterControls按辅助字号采用分行全宽；普通字号保留横排|UI-06/07；标准及小屏真实最大字号操作与原始截图|
+
+P6覆盖交叉审查：UX-004、UX-011、UX-014、UX-017仍有可执行UI证据缺口，按IMPLEMENTATION_PLAN补足对应具体页面；未执行前保持待验证。对SecureField仅检查合成密码非空/遮罩长度与显式清除结果，不把它说成实际设备认证或精确明文读取。
 
 ## 问题关闭记录
 

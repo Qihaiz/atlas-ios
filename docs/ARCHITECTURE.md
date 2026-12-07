@@ -19,7 +19,7 @@ flowchart TD
     GRAPH --> ADD
     SEARCH --> ADD
     ADD --> FORM["渐进式表单：保存或保存并继续"]
-    FORM --> DETAIL["详情：补充、编辑、删除"]
+    DETAIL["详情：补充、编辑、删除"]
     HOME --> DETAIL
     RECORDS --> DETAIL
     GRAPH --> DETAIL
@@ -278,6 +278,6 @@ flowchart TD
 
 ## 6. 与验证交付的对应关系
 
-本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口包括数据、关系、安全恢复、通知及三组真实 UI 交互测试，具体方法与全部 51 项固定验收的对应关系见 [TEST_MATRIX.md](TEST_MATRIX.md)；实际执行由 [GitHub Actions 构建流程](../.github/workflows/build.yml) 统一检查。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。
+本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口包括数据、关系、安全恢复、通知及六组真实 UI 交互测试，具体方法与全部 51 项固定验收的对应关系见 [TEST_MATRIX.md](TEST_MATRIX.md)；实际执行由 [GitHub Actions 构建流程](../.github/workflows/build.yml) 统一检查。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。
 
 证书、描述文件、实际 entitlement、真机 Keychain/设备认证、Files 提供商、通知递送与后台限制的最终验证，不由这些结构图替代。未签名 IPA 的可下载入口和它对应的源码提交应与构建产物一同交付。

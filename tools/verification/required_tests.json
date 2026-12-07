@@ -1,5 +1,9 @@
 {
   "standard": [
+    "AtlasCompletionInteractionTests/testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch",
+    "AtlasCompletionInteractionTests/testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch",
+    "AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
+    "AtlasCredentialEditingTests/testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch",
     "AtlasDataTests/testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart",
     "AtlasDataTests/testAtomicAssetFailureLeavesNoNewRelationshipRecords",
     "AtlasDataTests/testConflictingNativeV1AccountIDRejectsWithoutChangingCurrentVault",
@@ -28,6 +32,8 @@
     "AtlasInteractionTests/testNestedAccountDeletionUndoRemainsAvailable",
     "AtlasInteractionTests/testSavedRecordSurvivesDiscardAndRelaunch",
     "AtlasInteractionTests/testServerNodeDeletionPreservesRemainingPortsAndRelaunch",
+    "AtlasPrivacyCoverageTests/testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers",
+    "AtlasPrivacyCoverageTests/testMaskedOverviewShowsUnlabelledEmailAndPhoneWithoutRawValues",
     "AtlasProgressiveInteractionTests/testDuplicateAccountCancelAndExplicitKeepNeverMerge",
     "AtlasProgressiveInteractionTests/testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue",
     "AtlasProgressiveInteractionTests/testInlinePhoneDiscardLeavesNoRecordThenSavePersists",

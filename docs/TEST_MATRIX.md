@@ -1,6 +1,6 @@
 # Atlas 固定验收覆盖与证据边界
 
-本文逐项对应 [ACCEPTANCE.md](../ACCEPTANCE.md) 的全部 **51 项固定标准**，不改写或降低标准。方法名称、断言及源码边界由产品、数据安全、构建三个模块交叉复核，主代理合并核对。覆盖关系最初依据 `0c9e8a1` 建立；后续仅文案或测试操作定位的变化不自动取得通过状态。
+本文逐项对应 [ACCEPTANCE.md](../ACCEPTANCE.md) 的全部 **51 项固定标准**，不改写或降低标准。方法名称、断言及源码边界由产品、数据安全、构建三个模块交叉复核，主代理合并核对。覆盖关系最初依据 `0c9e8a1` 建立；后续文案、测试操作定位和追加的界面覆盖均需本次提交自己的执行证据。
 
 **这里记录“测试覆盖了什么”，执行结果统一见 [PROGRESS.md](../PROGRESS.md)。** 编译、单元、模拟器实际操作、截图人工复核和最终签名真机必须分别记录。没有直接覆盖的子条件如实保留；“未覆盖”不自动等同“已确认产品缺陷”，也不等同已验收。所有测试资料均为隔离的合成数据。
 
@@ -8,6 +8,7 @@
 
 - [数据测试](../Tests/Unit/AtlasDataTests.swift)、[基础回归](../Tests/Unit/AtlasRegressionTests.swift)、[关系测试](../Tests/Unit/AtlasRelationshipTests.swift)、[安全与恢复](../Tests/Unit/AtlasSecurityTests.swift)、[通知测试](../Tests/Unit/AtlasReminderTests.swift)。
 - [主要交互](../Tests/UI/AtlasInteractionTests.swift)、[渐进录入与隐私交互](../Tests/UI/AtlasProgressiveInteractionTests.swift)、[保存失败交互](../Tests/UI/AtlasFailureInteractionTests.swift)。
+- [平台库故障及长备注](../Tests/UI/AtlasCompletionInteractionTests.swift)、[统计与选择器打码](../Tests/UI/AtlasPrivacyCoverageTests.swift)、[新建凭据保留及清除](../Tests/UI/AtlasCredentialEditingTests.swift)。
 - [固定用例名单](../tools/verification/required_tests.json)、[实际执行门禁](../tools/verification/verify_test_results.py)、[图像证据门禁](../tools/verification/verify_screenshots.py)、[工作流](../.github/workflows/build.yml)。
 - [最终签名与真机清单](DEVICE_ACCEPTANCE.md)；证书、真实账户、跨设备恢复与系统交互不能由合成 fixture 替代。
 
@@ -20,9 +21,13 @@
 |I|`AtlasInteractionTests`，`Tests/UI/AtlasInteractionTests.swift`|10 个 UI 方法|
 |P|`AtlasProgressiveInteractionTests`，`Tests/UI/AtlasProgressiveInteractionTests.swift`|7 个 UI 方法|
 |F|`AtlasFailureInteractionTests`，`Tests/UI/AtlasFailureInteractionTests.swift`|1 个 UI 方法|
+|C|`AtlasCompletionInteractionTests`，`Tests/UI/AtlasCompletionInteractionTests.swift`|2 个 UI 方法|
+|V|`AtlasPrivacyCoverageTests`，`Tests/UI/AtlasPrivacyCoverageTests.swift`|2 个 UI 方法|
+|E|`AtlasCredentialEditingTests`，`Tests/UI/AtlasCredentialEditingTests.swift`|2 个 UI 方法|
 |D|`AtlasDataTests`，`Tests/Unit/AtlasDataTests.swift`|17 个单元方法；下表只引用相关项|
 |R|`AtlasRegressionTests`，`Tests/Unit/AtlasRegressionTests.swift`|10 个单元方法；下表只引用相关项|
 |G|`AtlasRelationshipTests`，`Tests/Unit/AtlasRelationshipTests.swift`|4 个单元方法|
+|S|`AtlasSecurityTests`，`Tests/Unit/AtlasSecurityTests.swift`|17 个单元方法；下表只引用相关项|
 |N|`AtlasReminderTests`，`Tests/Unit/AtlasReminderTests.swift`|22 个单元方法；下表只引用相关项|
 
 UI 用例在隔离合成测试库上执行真实界面操作，使用独立 session 和真实磁盘；重启时移除 reset 参数。大量初始记录由 DEBUG fixture 预置，磁盘失败由限定故障注入；目标录入、编辑、删除和撤销仍通过界面完成。名称搜索结果的 `atlas.search.*Result.<UUID>` 可用于确认记录身份。共享输入工具在 `Tests/UI/InteractionSupport.swift`；输入断言验证替换后值，不能将定位失败解释成业务成功。
@@ -38,7 +43,7 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 |CAP-05 后补邮箱/手机号，取消无半条记录|`I.testInlineIdentityAndCancelEdit`：已存账户内联加入邮箱，保存回详情能看到邮箱；再修改用户名后取消，重启邮箱/关联保留，取消的用户名不存在。`P.testInlinePhoneDiscardLeavesNoRecordThenSavePersists`：已有账户内联加入手机号后放弃父编辑器；重启搜索手机号得到零联系方式与零关联账户结果；再次加入并保存，重启得到各一个结果，账户详情显示规范化手机号。|`D.testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart`：平台+账户+新邮箱同次保存故障，三者均不存在、旧文件字节保持、重启仍无残留；恢复写入后一次提交成功。`D.testAtomicAssetFailureLeavesNoNewRelationshipRecords`：资产内联平台/账户失败时无部分记录，重试后关系重读正确。|手机号 UI 覆盖的是“确认内联草稿后放弃父编辑器”，没有独立执行内联弹层自身的取消/下滑；它编辑已存在的平台账户，新增账户同时创建平台再取消的无半条平台情形主要由保存边界和单元故障回滚支持，尚无独立 UI 计数断言。|
 |CAP-06 连续新增两个账户与两个资产，独立且重启保留|`I.testConsecutiveAccountsAndAssetsPersistAfterRelaunch`：账户保存并继续→第二账户普通保存；随手记保存并继续→第二条普通保存；重启后分别搜索四个唯一名称，要求对应类型结果存在。`I.testCoreTabsAndAddCancel` 另测连续两个邮箱且前条输入被清空。|`D.testNameOnlySequentialAccountsKeepDistinctIDsAndOneExplicitPlatform` 直接断言账户 UUID 集合与重启保持；`R.testFreshLedgerAndDistinctIdentities` 断言邮箱 UUID 集合。|连续录入 UI 断言四条均存在，没有直接比较两资产的 UUID 或精确计数；独立名称及分别可检索提供功能证据，但不能写成已经通过所有类型/多轮无限连续录入压力测试。|
 |CAP-07 相似记录提示，账户不自动合并|`P.testDuplicateAccountCancelAndExplicitKeepNeverMerge`：同平台同用户名保存触发提示；取消提示后输入仍在，放弃编辑后结果只有一个；再次录入并显式另存，结果为两个独立 UUID，包含原 UUID，重启后 UUID 集合相同。|`D.testNameOnlySequentialAccountsKeepDistinctIDsAndOneExplicitPlatform`：空用户名不自动合并，也不返回重复提示；`D.testWebShortIDsAndDivergentPlatformMetadataMigrateStablyWithoutAccountMerge`：旧数据同域名同用户名仍保留独立账户。|同平台不同非空用户名的新增 UI 分支没有单独方法；重复邮箱/手机号提示、“多个同名平台选已有项”也未作为 UI 用例执行。不能把相似账户测试描述为所有重复检测均已验证。|
-|CAP-08 首条保存后放弃第二条，只丢弃草稿|`I.testSavedRecordSurvivesDiscardAndRelaunch`：首条随手记保存并继续、第二条输入后点取消与放弃确认；重启首条可查、第二条无结果。|没有专门单元“编辑器取消”方法；Store 回滚方法覆盖写失败，不能代替用户取消。|实际覆盖“取消按钮→确认放弃”这一退出路径；手势下滑、导航返回、系统杀进程时未保存草稿是否按规范处理需人工检查。已保存记录在重启后保留有 UI 断言。|
+|CAP-08 首条保存后放弃第二条，只丢弃草稿|`I.testSavedRecordSurvivesDiscardAndRelaunch`：首条随手记保存并继续、第二条输入后收起键盘，实际下拉编辑导航区及左缘返回尝试，均断言编辑器可操作且草稿值保持；再点取消与放弃确认；重启首条可查、第二条无结果。|没有专门单元“编辑器取消”方法；Store 回滚方法覆盖写失败，不能代替用户取消。|实际覆盖随手记编辑器的下拉/左缘返回尝试与“取消按钮→确认放弃”；其他表单和嵌套层级、系统杀进程时未保存草稿的处理需人工检查。已保存记录在重启后保留有 UI 断言。|
 
 ## UI 固定场景
 
@@ -46,18 +51,32 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 |---|---|---|---|
 |UI-01 四 Tab 统一添加；搜索无结果可继续录入|`I.testCoreTabsAndAddCancel`、`I.testFirstLaunchCanSkipWithoutRecords` 逐页断言同一添加 ID 存在；Core 方法在卡包/搜索调用统一添加并执行保存/取消；`I.testCompactLayoutAndLargeText` 从记录页进入随手记。|`Atlas/Features/HomeView.swift`、`Atlas/Features/Entities/EntitiesView.swift`、`Atlas/Features/Graph/ThreadsView.swift`、`Atlas/Features/Search/SearchView.swift` 连接 `Atlas/Features/Detail/EntityEditor.swift` 中统一 `AddSheet`，属于源码证据。|关系 Tab 添加按钮目前只断言存在，没有从该 Tab 实际打开并保存；“搜索无结果后点添加并成功录入”没有独立完整流程。输入未自动上传属于源码/依赖及网络行为审查，UI 点击测试不能单独证明无上传。|
 |UI-02 邮箱/账户/资产/平台保存后返回更新详情，取消保留原记录|`P.testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue`：邮箱修改后详情可见新值；另一次改值取消，重启旧输入和取消输入均查不到，仅已保存的新值同 UUID 存在。`I.testInlineIdentityAndCancelEdit`：账户邮箱关联更新与取消用户名。`P.testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch`：资产类型更改返回详情并重启。`P.testPlatformManualColorSurvivesNoteEditAndRelaunch`：手动颜色 #FF9F0A、编辑备注、返回详情与重启仍保持颜色和备注。|`D.testNoteIsExcludedFromCostsAndExpiryAndClassificationRetainsIdentity` 保持 ID/备注/时间；Store 原子更新与重读测试作为数据支持。|邮箱/账户的有改动取消有 UI；平台有改动取消与资产有改动取消并未各自完整执行。资产测试的最后一次取消是未更改草稿。不要称“四类所有保存/取消分支均已 UI 通过”。|
-|UI-03 长备注完整阅读；取消/返回/下滑一致草稿保护|`P.testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch` 精确断言完整长备注 AX label、保留截图；`I.testSavedRecordSurvivesDiscardAndRelaunch`、`P.testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue`、`P.testInlinePhoneDiscardLeavesNoRecordThenSavePersists` 执行取消与放弃确认。|`Atlas/Features/Shared/CaptureSupport.swift` 中编辑器草稿保护和备注视图是静态实现证据。没有自动化手势退出专用方法。|**部分覆盖。** 长备注 AX 内容完整不等于视觉已读到最后一行；下滑、返回、无改动退出以及不同嵌套层级的手势保护仍需人工或后续经计划确认的 UI 验证；不能据源码关闭这些子条件。|
+|UI-03 长备注完整阅读；取消/返回/下滑一致草稿保护|`C.testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch` 补三类详情实际滚动及完整视口截图（下表）；`P.testNoteClassificationPreservesRecordAndLongNotesAfterRelaunch` 精确断言完整长备注 AX label、保留截图；`I.testSavedRecordSurvivesDiscardAndRelaunch`、`P.testIdentityEditReturnsToUpdatedDetailAndCancelPreservesSavedValue`、`P.testInlinePhoneDiscardLeavesNoRecordThenSavePersists` 执行取消与放弃确认。|`Atlas/Features/Shared/CaptureSupport.swift` 中编辑器草稿保护和备注视图是静态实现证据。既有SavedRecord方法追加键盘关闭后的真实下拉与左缘返回手势，并保存手势后截图。|**部分覆盖。** 长备注 AX 内容完整不等于视觉已读到最后一行；除已覆盖随手记外的下滑/返回、无改动退出以及不同嵌套层级的手势保护仍需人工验证；不能据源码关闭这些子条件。|
 |UI-04 50+搜索/排序/状态筛选实时刷新，区分空库/无结果|`I.testCompactLayoutAndLargeText` 在 60 条合成资产上搜索 060；记录列表搜索精确一条；筛选已注销后无结果且零行；重置清空查询并恢复状态；按名称排序并断言前两条为001/002；保存新长名称记录后可搜索、重启仍在。`I.testFirstLaunchCanSkipWithoutRecords` 留空库截图。|`D.testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport` 断言删除/导入后缓存清空及新旧搜索结果正确。|实际 UI 覆盖上述一种状态、一种排序、60 条随手记；不同类型/不同状态组合、已打开过滤列表中跨 sheet 编辑引发即时增删排序、性能时间/内存没有专用断言。不得把60条测试描述为大量混合账户和资产的完整性能验收。|
 |UI-05 无邮箱仍有关系；账户资产与扣款卡反向正确；删除无幽灵节点|`I.testNestedAccountDeletionUndoRemainsAvailable`：内联创建平台/账户/服务器且无联系方式；关系页精确统计计数；账户、平台、资产节点可达并能打开各详情；从资产进入账户后删除账户，资产账户链接消失；6秒后撤销仍可点，链接恢复，重启可进入原账户。`I.testDeleteUndoAndRelaunch`：删除随手记后搜索结果消失，撤销结果恢复且重启存在。|`G.testAccountAssetEdgeSurvivesSkippedVisualLayer` 断言无联系方式情况下直接账户—资产边；`G.testCardReverseTraversalFindsEveryPaymentWithoutDuplicates` 断言卡片反向查到每条付款且无重复；`G.testMissingTargetsAndCrossPlatformAccountDoNotCreateGhostEdges` 排除无效/跨平台边；`G.testRepeatedContactLinkProducesOneEdgeAndIsolatedNoteHasNone` 防重边；`R.testRelationshipCleanupAndUndo` 断言依赖平台不能删、删卡/邮箱解除关联、撤销恢复边。|卡片反向关系的视觉布局与点击未做 UI；删除后回关系图检查所有节点/连线无幽灵也未直接执行，现有 UI 只检查资产详情关系链接和搜索结果。上述图语义单元不能替代这两项界面观察。|
 |UI-06 最小支持屏幕/最大字体，键盘不遮保存取消，截图可审阅|`I.testCompactLayoutAndLargeText` 设置 Accessibility XXXL，60条搜索/筛选/排序，并在键盘出现的长名称录入页断言保存、取消可点击；随后保存、重启查找；多个明确命名截图。系统标签栏收缩时通过真实点击展开后再切换。|没有单元测试能证明实际布局。执行设备/尺寸应从 Actions 当前 lane 的 simulator/environment 与 xcresult 取得，不能根据方法名推出真的跑了小屏。|当前 SHA 的 standard 与 compact lane 必须分别完成并查看各自真实截图。历史失败记录与每个SHA结果见PROGRESS；不能以standard设备截图代替compact，或用旧图证明新SHA。横屏、各详情/选择器、其他输入法仍待人工。|
 |UI-07 减少动态/透明度、VoiceOver、44pt主要触控，保留风格|现有 UI 方法的 `isHittable` 证明被测场景中的控件可触达；没有显式启用 VoiceOver、Reduce Motion、Reduce Transparency 的方法，也没有全量44pt frame断言。|`Atlas/Design/Tokens.swift`、`Motion.swift`、`Features/Detail/SheetKit.swift` 以及各按钮 minHeight/AX label 的源码是实现证据；不能将其记为系统无障碍操作通过。|**主要需要人工。** 检查焦点顺序/读屏内容、系统开关后动画/材料实际行为、所有主要触控区大小、最大字号整体可读性及风格一致性。没有已运行的自动化证据覆盖此 ID 的全部要求。|
 |UI-08 多节点删除首/中/末，不越界/误改|`I.testServerNodeDeletionPreservesRemainingPortsAndRelaunch`：添加三个不同 UUID/端口；删除中间项后首末值保持；改末项为10033，首项仍10001；删首再删末，控件数为0、节点计数为0；保存重启，再进入编辑仍为0；两张截图。|`D.testDuplicateNodeIDsNeverCommitAFileThatCannotReopen` 验证重复节点 UUID 不落盘；它不替代动态 Binding 界面操作。|当前用例覆盖三条节点的一个顺序、端口字段及最终空列表；协议/备注编辑与更多节点批量组合未逐一 UI 测。完整方法通过前不能只因后端校验已过而关闭。|
-|UI-09 保存失败有错误，保留草稿，无虚假成功|`F.testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch`：首笔真实界面保存注入底层磁盘失败；显示“操作未完成”及指定错误；无“已保存，可以继续记录”；关错误后编辑器和原名称仍在、可重试；重试关闭编辑器；重启恰好一个结果，可打开详情；三张截图。|`R.testSaveFailureRollsBack`、`D.testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart`、`D.testAtomicAssetFailureLeavesNoNewRelationshipRecords`、`D.testOversizedMutationRollsBackAndNormalLedgerReopens` 验证失败回滚、字节不变/重读与大小边界。|UI 用例直接覆盖随手记普通保存故障；保存并继续、已有记录编辑/删除/撤销、复合账户编辑的可见错误未分别 UI 执行。没有直接断言“成功勾选”的AX节点，已断言草稿仍在和指定成功文案不出现。|
+|UI-09 保存失败有错误，保留草稿，无虚假成功|`C.testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch` 补平台库实际失败/重试/重启（下表）；`F.testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch`：首笔真实界面保存注入底层磁盘失败；显示“操作未完成”及指定错误；无“已保存，可以继续记录”；关错误后编辑器和原名称仍在、可重试；重试关闭编辑器；重启恰好一个结果，可打开详情；三张截图。|`R.testSaveFailureRollsBack`、`D.testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart`、`D.testAtomicAssetFailureLeavesNoNewRelationshipRecords`、`D.testOversizedMutationRollsBackAndNormalLedgerReopens` 验证失败回滚、字节不变/重读与大小边界。|UI 用例直接覆盖随手记普通保存故障；保存并继续、已有记录编辑/删除/撤销、复合账户编辑的可见错误未分别 UI 执行。没有直接断言“成功勾选”的AX节点，已断言草稿仍在和指定成功文案不出现。|
 |UI-10 50+联系方式无点阵横溢，可快速选；缓存有界|`P.testSixtyContactsRemainSelectableWithoutOverflow`：seed60邮箱，用查找卡片搜索060，选择后目标UUID卡片标“当前卡片”、位置值60/60；位置组件横向范围及当前卡片四边均位于屏幕内；普通button.tap后断言专属“Seed Contact 060”详情导航栏及邮箱；重启查找仍返回相同UUID；卡包截图。|`D.testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport`：两个512-entry缓存共1024容量；填到1300组每步不超上限；删除与导入清空；输入长度截断规则与搜索正确。|UI 几何断言覆盖当前第60卡和位置组件，不能证明所有卡片/标签无横向溢出；seed全部为邮箱，手机号卡包、混合种类、最大字号、滑动到其他卡片和选择耗时没有专用断言。需截图审阅与人工补充。|
 
-## 全部 18 个 UI 方法的定位检查
+## 全部 24 个 UI 方法的定位检查
 
-上面映射包含当前全部 18 个 UI 方法，不存在把单元方法计入 UI 总数的情况。`P.testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers` 主要对应 **SEC-05**，不属于 CAP/UI 标题里的独立条目，但与 UI-05 同一关系页有关：先在未打码状态断言邮箱和用户名存在；重启打开打码后，搜索结果显示预期掩码、页面 StaticText/Button 标签不含原值；进入关系页同样无原值并断言账户节点掩码。它只覆盖搜索与关系页及这两种字段；统计、详情、其他选择器、备注复制、系统剪贴板到期仍须各自安全测试/人工证据。该方法的每次执行结果必须从对应提交的 CI 核验。
+上面的核心映射与下面的补充映射合计包含当前全部 24 个 UI 方法，不存在把单元方法计入 UI 总数的情况。`P.testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers` 主要对应 **SEC-05**，不属于 CAP/UI 标题里的独立条目，但与 UI-05 同一关系页有关：先在未打码状态断言邮箱和用户名存在；重启打开打码后，搜索结果显示预期掩码、页面 StaticText/Button 标签不含原值；进入关系页同样无原值并断言账户节点掩码。它只覆盖搜索与关系页及这两种字段；统计、资产详情及关联选择器的追加覆盖见下表；其他选择器、备注复制、系统剪贴板到期仍须各自安全测试/人工证据。该方法的每次执行结果必须从对应提交的 CI 核验。
+
+
+### P6 对原验收缺口的直接补足
+
+新增方法没有替换或删除原 18 个 UI 方法；执行前仍为未验证。`--atlas-test-completeness-fixture` 只在 DEBUG 隔离会话首次 reset 时写入已知 ID、空标签联系方式和多段备注；重启不会再次写入。这类 fixture 证明读取/显示路径，不冒充编辑器创建操作。新增凭据用例从空库通过实际表单创建，不使用该 fixture。
+
+|方法|原固定标准及直接断言|剩余边界|
+|---|---|---|
+|`C.testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch`|UI-09/UX-014：记录→平台→平台库，首次Google预置写失败，真实错误可见；失败后仍可添加且无已添加状态；重试才变为禁用的已添加；重启搜索恰好一平台并进入详情。两张截图。|故障来自限定的首次写入注入，不代表实际磁盘损坏；其他平台库创建/编辑故障路径没有逐条UI覆盖。|
+|`C.testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch`|UI-03/UX-004：合成账户、平台、空标签邮箱在同会话无reset重启后，分别按固定UUID进入详情；完整8行AX内容相等，实际滚动使整段及其下复制控件位于可见视口；三张末行截图。|需看原始截图确认末行实际渲染；测试不证明这三类编辑器输入/保存长备注，也不证明任意长度文本可一次放入屏幕。|
+|`V.testMaskedOverviewShowsUnlabelledEmailAndPhoneWithoutRawValues`|SEC-05/UX-011：冷启动卡包邮箱卡片显示遮罩；真实关系→概览，无标签邮箱/手机号可见且保留各一个关联账户计数；label/value不含合成原值，保留统计截图。|固定两种联系方式和此界面，未遍历所有系统读屏状态或任意备注；自由备注不承诺自动识别打码。|
+|`V.testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers`|SEC-05/UX-011：固定UUID服务器/订阅详情账户行、编辑当前账户值及展开菜单选项均显示遮罩，无原标识；选择同一账户取消不产生脏草稿，账户行与UUID保持；订阅扣款卡名称仍在。两张截图。|不覆盖所有选择器/详情组合，不访问凭据认证，也不是扣款卡反向关系图的视觉测试。|
+|`E.testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch`|CAP-07/SEC-05/UX-017：真实新建Google账户，默认登录仍为密码；输入合成密码后改平台、Apple登录、1Password，非空SecureField遮罩保持；保存重启，平台/方式/位置及密码查看/复制入口存在。|只证明没有自动清空及非空落盘，不能凭遮罩证明明文完全相同；已存密码再次编辑需要实际设备认证，仍待真机。|
+|`E.testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch`|SEC-05/UX-017：新建会话中取消原生清除确认保留遮罩，再明确确认后外部保存位置的密码框消失；保存重启保留账户与1Password且无密码查看/复制入口。|不是已保存且受保护账户的清除/取消编辑测试；没有加入认证绕过。|
 
 
 ## DATA：数据、迁移与恢复
@@ -201,10 +220,12 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 当前对应测试：
 
 - `AtlasProgressiveInteractionTests.testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers`：真实 UI 新增邮箱和关联账户，按自动生成标签定位实际关联Toggle并检查0→1；未打码能见原邮箱/用户名；带打码参数重启后搜索结果包含预期遮罩，静态文本/按钮不包含原值；关系页账户标签也遮罩且原值不暴露。
+- `AtlasPrivacyCoverageTests.testMaskedOverviewShowsUnlabelledEmailAndPhoneWithoutRawValues` 与 `testMaskedAssetDetailsAndAccountMenusHidePrivateIdentifiers`：补冷启动卡包、无标签联系方式统计及服务器/订阅账户详情和菜单实际显示；具体断言与边界见P6表。
+- `AtlasCredentialEditingTests` 两个方法：新建会话内切换选项不清空及明确清除后的落盘状态；不读取已存密码明文，不绕过编辑认证。
 - `AtlasDataTests.testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport`：两类缓存各最多 512 条，删除/导入清空，旧记录不再搜索到；长文本归一化限长。此项只辅助说明搜索数据生命周期，不证明全部打码或密码排除。
 - `AtlasDataTests.testEncryptedV2UpgradePersistsV3ImmediatelyWithoutAnyEdit`：升级后及磁盘重开后，以唯一合成密码搜索均无四类结果；CSV 包含账户用户名但不包含密码；完整便携加密备份解密后仍保留平台、账户与密码，密文不含密码原文。
 
-证据边界：新增 UI 方法覆盖搜索与关系两类页面，尚未自动遍历统计、详情、所有关联选择器及 VoiceOver 全部文本。已保存密码不进入搜索与CSV有直接单元断言；没有捕获全部运行日志并验证无密码的自动化断言，无 secret 日志仍结合源码复核。不能由搜索/关系的遮罩用例推广成所有页面真机验收通过。
+证据边界：UI方法覆盖搜索、关系、指定统计、资产详情和账户选择场景，仍未自动遍历全部详情、所有关联选择器及VoiceOver全部文本。已保存密码不进入搜索与CSV有直接单元断言；没有捕获全部运行日志并验证无密码的自动化断言，无 secret 日志仍结合源码复核。不能由这些特定场景的遮罩用例推广成所有页面真机验收通过。
 
 ## BACKUP：便携加密、自动备份与恢复交互
 
@@ -272,9 +293,13 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 - `Tests/Unit/AtlasDataTests.swift`
 - `Tests/Unit/AtlasRelationshipTests.swift`
 - `Tests/Unit/AtlasSecurityTests.swift`
+- `Tests/Unit/AtlasReminderTests.swift`
 - `Tests/UI/AtlasInteractionTests.swift`
 - `Tests/UI/AtlasProgressiveInteractionTests.swift`
 - `Tests/UI/AtlasFailureInteractionTests.swift`
+- `Tests/UI/AtlasCompletionInteractionTests.swift`
+- `Tests/UI/AtlasPrivacyCoverageTests.swift`
+- `Tests/UI/AtlasCredentialEditingTests.swift`
 - 判定规范：`ACCEPTANCE.md`；接口静态复核：`Atlas/Models/Store.swift`、`Atlas/Supports/{Backup,VaultStorage,PortableBackup,CloudBackup,SensitiveActionAuthorizer,SecureClipboard,AppLock}.swift` 及相关详情视图。
 
 本 SHA 实际执行的方法、结果及对应日志、xcresult、截图统一记录在 PROGRESS 与 Actions 工件；保留以上缺口与待真机标签。不能仅因为固定方法存在、编译成功或旧 SHA 曾通过就关闭整项验收。
@@ -357,17 +382,17 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 
 **实际证据：** run 47687856713 已真实触发、Release 成功、UI 失败即整体 failure，后续 package / IPA 上传未执行。后续各提交的实际运行结果见 PROGRESS。
 
-**边界：** Linux 没有本地 Xcode，不以静态检查声明当前代码编译通过。工作流标准 45 分钟、compact 8 分钟、作业 65 分钟、单用例 180 秒；预算修改扩充了运行窗口，未取消命名断言或截图要求。
+**边界：** Linux 没有本地 Xcode，不以静态检查声明当前代码编译通过。工作流标准 55 分钟、compact 8 分钟、作业 75 分钟、单用例 180 秒；预算修改扩充了运行窗口，未取消命名断言或截图要求。
 
 ### CI-02
 
 **固定断言：** 必需命名用例存在，单元 / UI 均非零，不跳过关键用例；旧测试覆盖不减少。
 
-**CI 与工具：** 工作流 `Enforce named tests and screenshot evidence` `:119–128`；`tools/verification/required_tests.json` 标准固定 88 个、compact 固定 1 个；`verify_test_results.py` 同时发现源码测试，拒绝缺失、零测试、失败、跳过和重试掩盖失败。`EvidenceGateTests/test_zero_test_green_log_is_rejected`、`test_missing_skipped_and_failed_required_case_are_rejected`、`test_retry_cannot_hide_first_failure`、`test_each_named_case_must_really_pass`、`test_current_source_cases_are_included` 为对应工具反例测试。
+**CI 与工具：** 工作流 `Enforce named tests and screenshot evidence` `:119–128`；`tools/verification/required_tests.json` 标准固定 94 个、compact 固定 1 个；`verify_test_results.py` 同时发现源码测试，拒绝缺失、零测试、失败、跳过和重试掩盖失败。`EvidenceGateTests/test_zero_test_green_log_is_rejected`、`test_missing_skipped_and_failed_required_case_are_rejected`、`test_retry_cannot_hide_first_failure`、`test_each_named_case_must_really_pass`、`test_current_source_cases_are_included` 为对应工具反例测试。
 
-**读取核对：** 当前源码 70 单元 + 18 UI 与标准名单精确一致。基线 AtlasRegressionTests 的 10 个方法在当前全部保留；原 testCoreTabsAndAddCancel 仍在 UI 套件。历史用例的语义和断言不能仅由名称保留得到证明，交付使用当前完整执行与独立代码复审作为补充。
+**读取核对：** 当前源码 70 单元 + 24 UI 与标准名单精确一致。基线 AtlasRegressionTests 的 10 个方法在当前全部保留；原 testCoreTabsAndAddCancel 仍在 UI 套件。历史用例的语义和断言不能仅由名称保留得到证明，交付使用当前完整执行与独立代码复审作为补充。
 
-**状态与边界：** 此处说明源码与清单覆盖；88 + 1 的每次实际执行须以相同 SHA 的日志为准，不以旧提交结果填充新提交门禁。
+**状态与边界：** 此处说明源码与清单覆盖；94 + 1 的每次实际执行须以相同 SHA 的日志为准，不以旧提交结果填充新提交门禁。
 
 ### CI-03
 
@@ -375,11 +400,11 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 
 **CI 步骤：** `Select and record toolchain`、`Verification tool regression tests`、`Select isolated simulators` 保存 Xcode / SDK / XcodeGen / 环境 / 设备；构建和测试经 tee 保存全量日志；`Export XCTest summaries and actual screenshots` `:105–117` 与 `Upload full verification evidence` `:191–198` 使用 `if: always()`。工件包含整个 verification 目录及 xcresult。
 
-**截图完整性：** 当前标准 27 个、compact 5 个必需名称。`verify_screenshots.py` 按真实 Xcode 26.6 manifest 的 `attachments[].suggestedHumanReadableName` → `exportedFileName` 逐名称绑定；检查路径、唯一性、完整 PNG chunk / CRC / zlib / scanline / palette；输出每张图的测试标识、文件名、宽高、字节数与 SHA256。`PNGIntegrityTests` 6 项、`ScreenshotBindingTests` 5 项覆盖假签名文件、缺实际文件、损坏压缩流、路径逃逸、重复文件和错误 manifest 等反例。
+**截图完整性：** 当前标准 38 个、compact 5 个必需名称。`verify_screenshots.py` 按真实 Xcode 26.6 manifest 的 `attachments[].suggestedHumanReadableName` → `exportedFileName` 逐名称绑定；检查路径、唯一性、完整 PNG chunk / CRC / zlib / scanline / palette；输出每张图的测试标识、文件名、宽高、字节数与 SHA256。`PNGIntegrityTests` 6 项、`ScreenshotBindingTests` 5 项覆盖假签名文件、缺实际文件、损坏压缩流、路径逃逸、重复文件和错误 manifest 等反例。
 
-**实际证据：** 上一失败运行仍成功上传完整证据；其中 7 张实际 PNG 已解码检查。新门禁未将不齐全的旧包判为通过。完整 27 + 5 张必须来自对应提交，并且由人工复核实际图像内容。
+**实际证据：** 此前失败运行仍成功上传完整证据与实际PNG，历史具体数量见PROGRESS。新门禁未将不齐全的旧包判为通过。完整 38 + 5 张必须来自对应提交，并且由人工复核实际图像内容。
 
-**边界：** “命名截图存在”只能证明捕获了图片，不证明 UI 美观、内容正确或所有触控区域达标。`always()` 处理正常步骤失败；平台异常、强制取消或整个作业超时时，无法承诺后处理一定执行。当前 65 − 45 − 8 = 12 分钟给前置构建、导出和上传；实际历史前置约 3 分钟、证据导出上传不足 1 分钟，预算合理但不构成无限等待保证。
+**边界：** “命名截图存在”只能证明捕获了图片，不证明 UI 美观、内容正确或所有触控区域达标。`always()` 处理正常步骤失败；平台异常、强制取消或整个作业超时时，无法承诺后处理一定执行。当前 75 − 55 − 8 = 12 分钟给前置构建、导出和上传；实际历史前置约 3 分钟、证据导出上传不足 1 分钟，预算合理但不构成无限等待保证。
 
 ### CI-04
 

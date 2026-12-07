@@ -52,3 +52,5 @@
 - D-029：本分支中修正历史 Release 模板的“数据只存在本机”说明，使其准确描述用户选择文件夹后的加密备份。仅修改文本，不改变 main-only 发布条件；本轮不修改 main、不运行正式发布。
 - D-030：模拟器测试遵循实际原生交互：收缩Tab先展开，popover通过系统取消区域关闭，表单先收起遮挡的键盘。不能通过取消原生效果、直接改Store或删断言获得通过；控制语义和运行结果分开判断。
 - D-031：卡片光泽/海报装饰保留视觉，但不参与无障碍范围或命中区域。卡片提供单一明确的可访问按钮，测试继续普通激活并确认正确详情，不用测试专属坐标绕开UX-021。依据：[Apple content shape](https://developer.apple.com/documentation/swiftui/contentshapekinds/accessibility)、[单一无障碍元素](https://developer.apple.com/documentation/swiftui/accessibilitychildbehavior/ignore)；装饰、命中和可访问语义分别处理，保留按钮的明确名称与动作。
+
+- D-032：独立复审识别可执行的原验收证据缺口时，追加具体页面UI并加强固定门禁；不以共享组件/单元测试替代页面结果。已有密码编辑入口需要设备认证，测试不添加成功绕过；只在新建草稿中验证选项切换和显式清除，已存凭据/精确明文仍列真机。合成显示fixture只存在于DEBUG隔离会话，不进入Release。

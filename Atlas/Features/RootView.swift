@@ -198,7 +198,8 @@ private enum UITestVault {
             }
             let seedStorage = VaultStorage(directory: directory, debugKey: key)
             if arguments.contains("--atlas-test-reset"),
-               argument("--atlas-test-seed-count") != nil || argument("--atlas-test-seed-identities") != nil {
+               argument("--atlas-test-seed-count") != nil || argument("--atlas-test-seed-identities") != nil
+                || arguments.contains("--atlas-test-completeness-fixture") {
                 var archive = Store.Archive()
                 let assetCount = Int(argument("--atlas-test-seed-count") ?? "0") ?? 0
                 let identityCount = Int(argument("--atlas-test-seed-identities") ?? "0") ?? 0
@@ -210,6 +211,9 @@ private enum UITestVault {
                 archive.identities = (0..<min(max(identityCount, 0), 1000)).map { index in
                     Identity(kind: .email, value: String(format: "seed%03d@example.com", index + 1),
                              label: String(format: "Seed Contact %03d", index + 1), skin: .deepSea)
+                }
+                if arguments.contains("--atlas-test-completeness-fixture") {
+                    addCompletenessFixture(to: &archive, includeAssets: arguments.contains("--atlas-test-privacy-assets"))
                 }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.sortedKeys]
@@ -230,6 +234,40 @@ private enum UITestVault {
             // A broken test fixture must fail its test, never fall back to a real user vault.
             fatalError("Unable to prepare synthetic UI test vault: \(error.localizedDescription)")
         }
+    }
+
+    /// Existing synthetic records for detail/credential/privacy UI checks, not a substitute for creation tests.
+    /// This entire fixture and its fixed secret are excluded from Release builds.
+    private static func addCompletenessFixture(to archive: inout Store.Archive, includeAssets: Bool) {
+        func fixtureID(_ suffix: String) -> UUID {
+            UUID(uuidString: "10000000-0000-4000-8000-00000000000" + suffix)!
+        }
+        func notes(_ title: String) -> String {
+            ((1...7).map { "\(title) note line \($0)" } + ["\(title.uppercased()) NOTE END"]).joined(separator: "\n")
+        }
+        let platform = Platform(id: fixtureID("1"), name: "Google", domain: "google.com",
+                                category: "工具", hex: 0x4285F4, note: notes("Platform"))
+        let email = Identity(id: fixtureID("2"), kind: .email, value: "private-owner@example.com",
+                             label: "", skin: .deepSea, note: notes("Contact"))
+        let phone = Identity(id: fixtureID("3"), kind: .phone, value: "+86 138 0000 2222",
+                             label: "", skin: .lime, note: notes("Contact"))
+        let account = Account(id: fixtureID("4"), platformID: platform.id, username: "private-account-42",
+                              identityIDs: [email.id, phone.id], loginMethod: .password,
+                              credVault: CredentialVault.none, secret: "Synthetic-Only-Atlas-Secret-42!",
+                              note: notes("Account"))
+        archive.platforms.append(platform)
+        archive.identities.append(contentsOf: [email, phone])
+        archive.accounts.append(account)
+        guard includeAssets else { return }
+        var card = Entity(kind: .card)
+        card.id = fixtureID("5"); card.name = "Privacy Card"; card.last4 = "2222"; card.expiryEnabled = false
+        var server = Entity(kind: .server)
+        server.id = fixtureID("6"); server.name = "Privacy Server"; server.expiryEnabled = false
+        server.platformID = platform.id; server.accountID = account.id
+        var subscription = Entity(kind: .subscription)
+        subscription.id = fixtureID("7"); subscription.name = "Privacy Subscription"; subscription.expiryEnabled = false
+        subscription.platformID = platform.id; subscription.accountID = account.id; subscription.cardAssetID = card.id
+        archive.assets.append(contentsOf: [card, server, subscription])
     }
 }
 #endif
