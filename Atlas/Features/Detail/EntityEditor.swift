@@ -159,12 +159,6 @@ struct EntityEditor: View {
     private var expiryBinding: Binding<Date> {
         Binding(get: { draft.expiry ?? Calendar.current.date(byAdding: .day, value: 30, to: Date()) ?? Date() }, set: { draft.expiry = $0 })
     }
-    private var likelyDomain: Bool {
-        let value = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.contains("."), !value.contains("@"), !value.contains(" "),
-              let suffix = value.split(separator: ".").last else { return false }
-        return suffix.contains { $0.isLetter }
-    }
     private var hasDuplicate: Bool {
         store.assets.contains { $0.id != draft.id && $0.kind == draft.kind && $0.name.caseInsensitiveCompare(draft.name.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame }
     }
@@ -184,10 +178,13 @@ struct EntityEditor: View {
                     if draft.kind == .note {
                         Text("暂时不分类也可以。以后编辑这条记录，就能补充类型和关联。")
                             .font(.caption).foregroundStyle(AtlasColor.secondary)
-                        if likelyDomain {
-                            Button { draft.kind = .domain } label: {
-                                Label("看起来是域名，改为域名", systemImage: "sparkle").font(.subheadline).frame(minHeight: 44)
+                        if let suggestion = AssetKindSuggestion.suggest(for: draft.name) {
+                            Button { draft.kind = suggestion } label: {
+                                Label("看起来是\(suggestion.title)，改为\(suggestion.title)", systemImage: "sparkle")
+                                    .font(.subheadline).frame(minHeight: 44)
                             }
+                            .accessibilityIdentifier("atlas.asset.kindSuggestion")
+                            .accessibilityValue(suggestion.title)
                         }
                         RecordNotesEditor(text: $draft.note)
                     }
@@ -207,6 +204,7 @@ struct EntityEditor: View {
                     .accessibilityIdentifier("atlas.editor.more")
                 }.padding(18).padding(.bottom, 24)
             }.scrollDismissesKeyboard(.interactively)
+                .accessibilityIdentifier("atlas.editor.scroll")
         }
         .navigationTitle(isNew ? "新建\(draft.kind.title)" : "编辑\(draft.kind.title)")
         .navigationBarTitleDisplayMode(.inline)

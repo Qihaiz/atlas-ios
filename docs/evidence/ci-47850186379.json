@@ -95,12 +95,12 @@
     }
   ],
   "interpretation": {
-    "assigned_runner": false,
-    "executed_steps": 0,
+    "runner_assignment": "unknown",
+    "reported_steps_count": 0,
     "xcode_build_verified": false,
     "swift_tests_verified": false,
-    "unsigned_ipa_generated": false,
+    "unsigned_ipa_available": false,
     "underlying_cause": "unknown",
-    "note": "The API job started_at timestamp is retained verbatim; with runner_id=0 and steps=[] it is not evidence of an actual build starting. Both attempts were observed as run failure and job cancelled. No cancellation request was made by this task."
+    "note": "Both attempts were observed as run failure and job cancelled, with no reported steps, unavailable logs and no artifacts. This establishes no verifiable Xcode or test result and no available IPA, not whether a runner was assigned or unreported steps executed. The later job 146763910048 in run 47857939406 also returned runner_id=0 and an empty runner_name while reporting successful build steps; those runner fields cannot establish non-assignment. The original started_at timestamps are retained verbatim and alone do not prove a build began. The stopping stage and underlying cause remain unknown. No cancellation request was made by this task."
   }
 }

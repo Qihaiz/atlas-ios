@@ -233,6 +233,7 @@ struct AccountDetailSheet: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .accessibilityIdentifier("atlas.account.detailScroll")
     }
 }
 
@@ -321,6 +322,7 @@ struct AccountEditor: View {
                 }.padding(18).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            .accessibilityIdentifier("atlas.editor.scroll")
         }
         .navigationTitle(isNew ? "新建账户" : "编辑账户")
         .navigationBarTitleDisplayMode(.inline)

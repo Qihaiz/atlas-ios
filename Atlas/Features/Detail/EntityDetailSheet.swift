@@ -119,7 +119,8 @@ struct EntityDetailSheet: View {
                         }
                         ForEach(Array(infoRows(asset).enumerated()), id: \.offset) { _, row in
                             SheetDivider()
-                            ValueRow(title: row.0, value: row.1)
+                            ValueRow(title: row.0, value: row.1,
+                                     valueIdentifier: row.0 == "扣款卡" ? "atlas.asset.paymentCard" : nil)
                         }
                     }
                 }
@@ -188,6 +189,7 @@ struct EntityDetailSheet: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .accessibilityIdentifier("atlas.asset.detailScroll")
     }
 
     private func monthYear(_ date: Date) -> String {

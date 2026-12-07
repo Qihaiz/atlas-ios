@@ -231,8 +231,11 @@ def main():
         "atlas-platform-library-save-failure", "atlas-platform-library-retry-relaunch",
         "atlas-account-long-note-end", "atlas-platform-long-note-end", "atlas-contact-long-note-end",
         "atlas-masked-unlabelled-overview", "atlas-masked-asset-detail", "atlas-masked-asset-account-menu",
+        "atlas-masked-subscription-payment-card",
         "atlas-credential-preserved-relaunch", "atlas-credential-cleared-relaunch",
         "atlas-dirty-draft-after-gestures",
+        "atlas-suggestion-unaccepted-note", "atlas-suggestion-domain-relaunch",
+        "atlas-suggestions-discarded-relaunch",
     ] + record_markers
     report = check(args.directory, markers)
     Path(args.output).write_text(json.dumps(report, indent=2) + "\n")

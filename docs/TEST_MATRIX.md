@@ -1,6 +1,6 @@
 # Atlas 固定验收覆盖与证据边界
 
-本文逐项对应 [ACCEPTANCE.md](../ACCEPTANCE.md) 的全部 **51 项固定标准**，不改写或降低标准。方法名称、断言及源码边界由产品、数据安全、构建三个模块交叉复核，主代理合并核对。覆盖关系最初依据 `0c9e8a1` 建立；后续文案、测试操作定位和追加的界面覆盖均需本次提交自己的执行证据。
+本文逐项对应 [ACCEPTANCE.md](../ACCEPTANCE.md) 的全部 **51 项原固定标准及追加的 SUP-01**，不改写或降低标准。方法名称、断言及源码边界由产品、数据安全、构建三个模块交叉复核，主代理合并核对。覆盖关系最初依据 `0c9e8a1` 建立；后续文案、测试操作定位和追加的界面覆盖均需本次提交自己的执行证据。
 
 **这里记录“测试覆盖了什么”，执行结果统一见 [PROGRESS.md](../PROGRESS.md)。** 编译、单元、模拟器实际操作、截图人工复核和最终签名真机必须分别记录。没有直接覆盖的子条件如实保留；“未覆盖”不自动等同“已确认产品缺陷”，也不等同已验收。所有测试资料均为隔离的合成数据。
 
@@ -9,6 +9,7 @@
 - [数据测试](../Tests/Unit/AtlasDataTests.swift)、[基础回归](../Tests/Unit/AtlasRegressionTests.swift)、[关系测试](../Tests/Unit/AtlasRelationshipTests.swift)、[安全与恢复](../Tests/Unit/AtlasSecurityTests.swift)、[通知测试](../Tests/Unit/AtlasReminderTests.swift)。
 - [主要交互](../Tests/UI/AtlasInteractionTests.swift)、[渐进录入与隐私交互](../Tests/UI/AtlasProgressiveInteractionTests.swift)、[保存失败交互](../Tests/UI/AtlasFailureInteractionTests.swift)。
 - [平台库故障及长备注](../Tests/UI/AtlasCompletionInteractionTests.swift)、[统计与选择器打码](../Tests/UI/AtlasPrivacyCoverageTests.swift)、[新建凭据保留及清除](../Tests/UI/AtlasCredentialEditingTests.swift)。
+- [本地类型建议规则](../Tests/Unit/AtlasAssetSuggestionTests.swift)、[建议按钮真实交互](../Tests/UI/AtlasSuggestionInteractionTests.swift)。
 - [固定用例名单](../tools/verification/required_tests.json)、[实际执行门禁](../tools/verification/verify_test_results.py)、[图像证据门禁](../tools/verification/verify_screenshots.py)、[工作流](../.github/workflows/build.yml)。
 - [最终签名与真机清单](DEVICE_ACCEPTANCE.md)；证书、真实账户、跨设备恢复与系统交互不能由合成 fixture 替代。
 
@@ -24,6 +25,8 @@
 |C|`AtlasCompletionInteractionTests`，`Tests/UI/AtlasCompletionInteractionTests.swift`|2 个 UI 方法|
 |V|`AtlasPrivacyCoverageTests`，`Tests/UI/AtlasPrivacyCoverageTests.swift`|2 个 UI 方法|
 |E|`AtlasCredentialEditingTests`，`Tests/UI/AtlasCredentialEditingTests.swift`|2 个 UI 方法|
+|Q|`AtlasSuggestionInteractionTests`，`Tests/UI/AtlasSuggestionInteractionTests.swift`|2 个 UI 方法|
+|A|`AtlasAssetSuggestionTests`，`Tests/Unit/AtlasAssetSuggestionTests.swift`|6 个单元方法|
 |D|`AtlasDataTests`，`Tests/Unit/AtlasDataTests.swift`|17 个单元方法；下表只引用相关项|
 |R|`AtlasRegressionTests`，`Tests/Unit/AtlasRegressionTests.swift`|10 个单元方法；下表只引用相关项|
 |G|`AtlasRelationshipTests`，`Tests/Unit/AtlasRelationshipTests.swift`|4 个单元方法|
@@ -60,9 +63,9 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 |UI-09 保存失败有错误，保留草稿，无虚假成功|`C.testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch` 补平台库实际失败/重试/重启（下表）；`F.testFirstSaveFailurePreservesDraftAndRetryPersistsAfterRelaunch`：首笔真实界面保存注入底层磁盘失败；显示“操作未完成”及指定错误；无“已保存，可以继续记录”；关错误后编辑器和原名称仍在、可重试；重试关闭编辑器；重启恰好一个结果，可打开详情；三张截图。|`R.testSaveFailureRollsBack`、`D.testAtomicAccountFailureRollsBackPlatformIdentityAndAccountAcrossRestart`、`D.testAtomicAssetFailureLeavesNoNewRelationshipRecords`、`D.testOversizedMutationRollsBackAndNormalLedgerReopens` 验证失败回滚、字节不变/重读与大小边界。|UI 用例直接覆盖随手记普通保存故障；保存并继续、已有记录编辑/删除/撤销、复合账户编辑的可见错误未分别 UI 执行。没有直接断言“成功勾选”的AX节点，已断言草稿仍在和指定成功文案不出现。|
 |UI-10 50+联系方式无点阵横溢，可快速选；缓存有界|`P.testSixtyContactsRemainSelectableWithoutOverflow`：seed60邮箱，用查找卡片搜索060，选择后目标UUID卡片标“当前卡片”、位置值60/60；位置组件横向范围及当前卡片四边均位于屏幕内；普通button.tap后断言专属“Seed Contact 060”详情导航栏及邮箱；重启查找仍返回相同UUID；卡包截图。|`D.testSearchCachesStayWithinTwo512EntryLimitsAndClearOnDeleteAndImport`：两个512-entry缓存共1024容量；填到1300组每步不超上限；删除与导入清空；输入长度截断规则与搜索正确。|UI 几何断言覆盖当前第60卡和位置组件，不能证明所有卡片/标签无横向溢出；seed全部为邮箱，手机号卡包、混合种类、最大字号、滑动到其他卡片和选择耗时没有专用断言。需截图审阅与人工补充。|
 
-## 全部 24 个 UI 方法的定位检查
+## 全部 26 个 UI 方法的定位检查
 
-上面的核心映射与下面的补充映射合计包含当前全部 24 个 UI 方法，不存在把单元方法计入 UI 总数的情况。`P.testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers` 主要对应 **SEC-05**，不属于 CAP/UI 标题里的独立条目，但与 UI-05 同一关系页有关：先在未打码状态断言邮箱和用户名存在；重启打开打码后，搜索结果显示预期掩码、页面 StaticText/Button 标签不含原值；进入关系页同样无原值并断言账户节点掩码。它只覆盖搜索与关系页及这两种字段；统计、资产详情及关联选择器的追加覆盖见下表；其他选择器、备注复制、系统剪贴板到期仍须各自安全测试/人工证据。该方法的每次执行结果必须从对应提交的 CI 核验。
+上面的核心映射与下面的补充映射合计包含当前全部 26 个 UI 方法，不存在把单元方法计入 UI 总数的情况。`P.testMaskedSearchAndRelationshipLabelsHidePrivateIdentifiers` 主要对应 **SEC-05**，不属于 CAP/UI 标题里的独立条目，但与 UI-05 同一关系页有关：先在未打码状态断言邮箱和用户名存在；重启打开打码后，搜索结果显示预期掩码、页面 StaticText/Button 标签不含原值；进入关系页同样无原值并断言账户节点掩码。它只覆盖搜索与关系页及这两种字段；统计、资产详情及关联选择器的追加覆盖见下表；其他选择器、备注复制、系统剪贴板到期仍须各自安全测试/人工证据。该方法的每次执行结果必须从对应提交的 CI 核验。
 
 
 ### P6 对原验收缺口的直接补足
@@ -78,6 +81,25 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 |`E.testNewCredentialSurvivesPlatformLoginAndVaultChangesAfterRelaunch`|CAP-07/SEC-05/UX-017：真实新建Google账户，默认登录仍为密码；输入合成密码后改平台、Apple登录、1Password，非空SecureField遮罩保持；保存重启，平台/方式/位置及密码查看/复制入口存在。|只证明没有自动清空及非空落盘，不能凭遮罩证明明文完全相同；已存密码再次编辑需要实际设备认证，仍待真机。|
 |`E.testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch`|SEC-05/UX-017：新建会话中取消原生清除确认保留遮罩，再明确确认后外部保存位置的密码框消失；保存重启保留账户与1Password且无密码查看/复制入口。|不是已保存且受保护账户的清除/取消编辑测试；没有加入认证绕过。|
 
+
+## SUP-01：随手记的本地类型建议
+
+这组覆盖追加用户原补充需求，没有替换原手动分类用例或任何固定标准。`AssetKindSuggestion` 只返回可选类型；`EntityEditor` 仅在随手记草稿显示同一个建议按钮，接受后改草稿，正常保存才提交。
+
+|实际方法|直接断言|覆盖边界|
+|---|---|---|
+|`A.testExplicitAssetKindWordsAreConservative`|中文明确类型词及英文单词边界匹配卡片、服务器、订阅、域名；显卡、SIM卡、serverless等不猜|有限规则，不承诺任意自然语言分类|
+|`A.testDomainsAndHTTPURLsUseValidatedHosts`|ASCII/Punycode域名、HTTP(S)主机；路径/查询中的类型词与@不覆盖主机；损坏标签不猜|只验证格式，无DNS、注册或所有权查询；不支持原始Unicode地址|
+|`A.testIPv4AndMalformedAddressesDoNotFallBackToKeywords`|严格四段IPv4；非法数字、userinfo、端口、百分号、控制字符、其他协议和IPv6不回退成关键词建议|不是网络连通性、IPv6或完整URL解析器验收|
+|`A.testConflictingTypeWordsProduceNoSuggestion`|不同类型线索冲突返回空，同类重复线索仍可建议|明确HTTP(S)地址以主机优先，详见规范|
+|`A.testContactsBrandsNumbersAndLocalFilesRemainUnclassified`|邮箱、数字、模糊品牌、常见文件后缀及路径不猜|有限文件后缀名单并非所有文件格式|
+|`A.testUTF8InputLimitRejectsWholeInputWithoutTruncating`|原输入256字节ASCII/中文/emoji边界；257字节、超长输入和控制字符不猜；不截断后强猜|限制建议计算，不限制用户正常手动录入与保存|
+|`Q.testDomainSuggestionCanBeIgnoredRevertedAndSavedAfterRelaunch`|出现建议时仍是随手记；忽略后普通保存为随手记；编辑接受域名、改回、再接受，名称和两行备注保持；保存、重启后同UUID为域名，完整备注仍相同；两张截图|属于未分类记录的建议路径；原手动分类长备注方法继续保留|
+|`Q.testOtherAssetSuggestionsCanBeRevertedAndDiscardedWithoutRecords`|银行卡、VPS、订阅建议逐一真实接受和改回；名称保持；明确取消并重启后该前缀零记录；一张截图|这三类验证草稿可逆及取消不落库，保存后的类型行为由既有资产保存与分类测试支持，不能称三类都新增了独立保存重启UI|
+
+原94项标准方法全部保留，追加6单元+2UI成为102项；compact原方法仍独立执行。建议截图新增3张，TEST-011扣款卡可见性另增1张，原38张及compact5张保留，总计42+5张。所有执行结果必须属于同一准确提交；本节源码映射不代表已经运行。
+
+TEST-010的共享驱动用于受影响的凭据和新增建议用例：完整可见视口检查、实际滚动和点击、键盘出现后输入。TEST-011使订阅扣款卡以当前详情中的稳定值标识验收名称及完整可见区域；服务器/订阅后续菜单与隐私断言保持。真实层级与运行结果仍以本提交xcresult和截图为准。
 
 ## DATA：数据、迁移与恢复
 
@@ -388,11 +410,11 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 
 **固定断言：** 必需命名用例存在，单元 / UI 均非零，不跳过关键用例；旧测试覆盖不减少。
 
-**CI 与工具：** 工作流 `Enforce named tests and screenshot evidence` `:119–128`；`tools/verification/required_tests.json` 标准固定 94 个、compact 固定 1 个；`verify_test_results.py` 同时发现源码测试，拒绝缺失、零测试、失败、跳过和重试掩盖失败。`EvidenceGateTests/test_zero_test_green_log_is_rejected`、`test_missing_skipped_and_failed_required_case_are_rejected`、`test_retry_cannot_hide_first_failure`、`test_each_named_case_must_really_pass`、`test_current_source_cases_are_included` 为对应工具反例测试。
+**CI 与工具：** 工作流 `Enforce named tests and screenshot evidence` `:119–128`；`tools/verification/required_tests.json` 标准固定 102 个、compact 固定 1 个；`verify_test_results.py` 同时发现源码测试，拒绝缺失、零测试、失败、跳过和重试掩盖失败。`EvidenceGateTests/test_zero_test_green_log_is_rejected`、`test_missing_skipped_and_failed_required_case_are_rejected`、`test_retry_cannot_hide_first_failure`、`test_each_named_case_must_really_pass`、`test_current_source_cases_are_included` 为对应工具反例测试。
 
-**读取核对：** 当前源码 70 单元 + 24 UI 与标准名单精确一致。基线 AtlasRegressionTests 的 10 个方法在当前全部保留；原 testCoreTabsAndAddCancel 仍在 UI 套件。历史用例的语义和断言不能仅由名称保留得到证明，交付使用当前完整执行与独立代码复审作为补充。
+**读取核对：** 当前源码 76 单元 + 26 UI 与标准名单精确一致。基线 AtlasRegressionTests 的 10 个方法在当前全部保留；原 testCoreTabsAndAddCancel 仍在 UI 套件。历史用例的语义和断言不能仅由名称保留得到证明，交付使用当前完整执行与独立代码复审作为补充。
 
-**状态与边界：** 此处说明源码与清单覆盖；94 + 1 的每次实际执行须以相同 SHA 的日志为准，不以旧提交结果填充新提交门禁。
+**状态与边界：** 此处说明源码与清单覆盖；102 + 1 的每次实际执行须以相同 SHA 的日志为准，不以旧提交结果填充新提交门禁。
 
 ### CI-03
 
@@ -400,9 +422,9 @@ UI 用例在隔离合成测试库上执行真实界面操作，使用独立 sess
 
 **CI 步骤：** `Select and record toolchain`、`Verification tool regression tests`、`Select isolated simulators` 保存 Xcode / SDK / XcodeGen / 环境 / 设备；构建和测试经 tee 保存全量日志；`Export XCTest summaries and actual screenshots` `:105–117` 与 `Upload full verification evidence` `:191–198` 使用 `if: always()`。工件包含整个 verification 目录及 xcresult。
 
-**截图完整性：** 当前标准 38 个、compact 5 个必需名称。`verify_screenshots.py` 按真实 Xcode 26.6 manifest 的 `attachments[].suggestedHumanReadableName` → `exportedFileName` 逐名称绑定；检查路径、唯一性、完整 PNG chunk / CRC / zlib / scanline / palette；输出每张图的测试标识、文件名、宽高、字节数与 SHA256。`PNGIntegrityTests` 6 项、`ScreenshotBindingTests` 5 项覆盖假签名文件、缺实际文件、损坏压缩流、路径逃逸、重复文件和错误 manifest 等反例。
+**截图完整性：** 当前标准 42 个、compact 5 个必需名称。`verify_screenshots.py` 按真实 Xcode 26.6 manifest 的 `attachments[].suggestedHumanReadableName` → `exportedFileName` 逐名称绑定；检查路径、唯一性、完整 PNG chunk / CRC / zlib / scanline / palette；输出每张图的测试标识、文件名、宽高、字节数与 SHA256。`PNGIntegrityTests` 6 项、`ScreenshotBindingTests` 5 项覆盖假签名文件、缺实际文件、损坏压缩流、路径逃逸、重复文件和错误 manifest 等反例。
 
-**实际证据：** 此前失败运行仍成功上传完整证据与实际PNG，历史具体数量见PROGRESS。新门禁未将不齐全的旧包判为通过。完整 38 + 5 张必须来自对应提交，并且由人工复核实际图像内容。
+**实际证据：** 此前失败运行仍成功上传完整证据与实际PNG，历史具体数量见PROGRESS。新门禁未将不齐全的旧包判为通过。完整 42 + 5 张必须来自对应提交，并且由人工复核实际图像内容。
 
 **边界：** “命名截图存在”只能证明捕获了图片，不证明 UI 美观、内容正确或所有触控区域达标。`always()` 处理正常步骤失败；平台异常、强制取消或整个作业超时时，无法承诺后处理一定执行。当前 75 − 55 − 8 = 12 分钟给前置构建、导出和上传；实际历史前置约 3 分钟、证据导出上传不足 1 分钟，预算合理但不构成无限等待保证。
 

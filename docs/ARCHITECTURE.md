@@ -18,7 +18,7 @@ flowchart TD
     RECORDS --> ADD
     GRAPH --> ADD
     SEARCH --> ADD
-    ADD --> FORM["渐进式表单：保存或保存并继续"]
+    ADD --> FORM["渐进式表单：本地建议、保存或保存并继续"]
     DETAIL["详情：补充、编辑、删除"]
     HOME --> DETAIL
     RECORDS --> DETAIL
@@ -37,6 +37,7 @@ flowchart TD
 | 从零开始 | 可跳过欢迎；四个主要页面均可打开同一 `AddSheet` | [RootView.swift](../Atlas/Features/RootView.swift) 的 `TabView`；[OnboardingView.swift](../Atlas/Features/Onboarding/OnboardingView.swift)；[EntityEditor.swift](../Atlas/Features/Detail/EntityEditor.swift) 的 `AddSheet` |
 | 随手记账户 | 输入平台名即可保存；平台建议来自本地已有记录和预置目录；用户名、联系方式、凭据均可后补 | [AccountSheets.swift](../Atlas/Features/Detail/AccountSheets.swift) 的 `AccountEditor`；[CaptureSupport.swift](../Atlas/Features/Shared/CaptureSupport.swift) 的 `PlatformNameInput` |
 | 随手记资产 | 卡片、服务器、订阅、域名仅要求名称；暂时无法分类时使用随手记 | [EntityEditor.swift](../Atlas/Features/Detail/EntityEditor.swift) 的 `EntityEditor`；[Entity.swift](../Atlas/Models/Entity.swift) 的 `EntityKind.note` |
+| 名称中的类型建议 | 随手记根据明确类型词、ASCII/Punycode域名、严格IPv4或HTTP(S)主机提出建议；点击才改草稿，可改回或忽略，普通保存才写盘 | [AssetKindSuggestion.swift](../Atlas/Models/AssetKindSuggestion.swift)；[EntityEditor.swift](../Atlas/Features/Detail/EntityEditor.swift) 的建议按钮 |
 | 后续补充关联 | 在账户表单中加入邮箱/手机号；在资产表单中加入平台或账户；最终保存时一起提交 | [CaptureSupport.swift](../Atlas/Features/Shared/CaptureSupport.swift) 的 `InlineIdentityEditor`；[EntityEditor.swift](../Atlas/Features/Detail/EntityEditor.swift) 的 `InlineAssetRelationshipEditor` |
 | 连续记录与取消 | 普通保存关闭；“保存并继续”生成新的记录草稿；取消有未保存修改时要求确认 | [CaptureSupport.swift](../Atlas/Features/Shared/CaptureSupport.swift) 的 `CaptureEditorActions`；各编辑器的保存方法 |
 | 找到已有信息 | 记录页提供查找、名称/最近添加排序、状态及待补充筛选；搜索页支持跨类型检索和无结果时添加 | [EntitiesView.swift](../Atlas/Features/Entities/EntitiesView.swift)；[SearchView.swift](../Atlas/Features/Search/SearchView.swift)；[Store.swift](../Atlas/Models/Store.swift) 的 `search` |
@@ -71,7 +72,7 @@ flowchart TD
 | 模块 | 代码中的职责 | 源码锚点 |
 |---|---|---|
 | 展示与草稿 | SwiftUI 页面、统一表单动作、详情、空状态、失败提示；设计令牌与卡面独立于持久化 | [Features](../Atlas/Features)、[SheetKit.swift](../Atlas/Features/Detail/SheetKit.swift)、[CaptureSupport.swift](../Atlas/Features/Shared/CaptureSupport.swift)、[Design](../Atlas/Design) |
-| 本地建议 | 邮箱服务商、手机号号段、平台目录及可修改的表单建议；不调用大模型或外部识别服务 | [AutoDetect.swift](../Atlas/Models/AutoDetect.swift)、[FormEngine.swift](../Atlas/Models/FormEngine.swift)、[PlatformCatalog.swift](../Atlas/Models/PlatformCatalog.swift) |
+| 本地建议 | 已接入的邮箱服务商、手机号号段、已有平台/目录候选及随手记类型建议；类型规则在256字节内保守判断，冲突或不支持格式不猜；没有外部识别请求 | [IdentityEditSheet.swift](../Atlas/Features/Detail/IdentityEditSheet.swift)、[CaptureSupport.swift](../Atlas/Features/Shared/CaptureSupport.swift)、[AutoDetect.swift](../Atlas/Models/AutoDetect.swift)、[PlatformCatalog.swift](../Atlas/Models/PlatformCatalog.swift)、[AssetKindSuggestion.swift](../Atlas/Models/AssetKindSuggestion.swift) |
 | 账本状态 | 四组 `@Published private(set)` 记录、事务快照、索引查询、有限大小的搜索缓存；费用按原币种用 `Decimal` 分组 | [Store.swift](../Atlas/Models/Store.swift) 的 `mutate`、`saveAccount`、`saveAsset`、`monthlyCosts` |
 | 关系投影 | 根据真实引用构造边和直接邻居，包含账户到资产、资产到扣款卡及反向查找；不是另一份持久化数据 | [Relationships.swift](../Atlas/Models/Relationships.swift) 的 `AtlasRelationships` |
 | 格式与迁移 | 当前 schema 3；读取原生 v1/v2/v3 和已核实的历史 Web/旧原生格式；未知字段拒绝，结构、日期、大小受统一检查 | [ArchivePolicy.swift](../Atlas/Models/ArchivePolicy.swift)、[NativeArchiveValidator.swift](../Atlas/Models/NativeArchiveValidator.swift)、[LegacyArchiveImporter.swift](../Atlas/Models/LegacyArchiveImporter.swift)、[Samples.swift](../Atlas/Models/Samples.swift) 的 `migrate` |
@@ -283,6 +284,6 @@ flowchart TD
 
 ## 6. 与验证交付的对应关系
 
-本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口包括数据、关系、安全恢复、通知及六组真实 UI 交互测试，具体方法与全部 51 项固定验收的对应关系见 [TEST_MATRIX.md](TEST_MATRIX.md)；实际执行由 [GitHub Actions 构建流程](../.github/workflows/build.yml) 统一检查。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。
+本架构没有新增服务端、外部大模型、共享云容器或双向同步协议。当前可执行验证入口包括数据、关系、安全恢复、通知、本地类型建议及七组真实 UI 交互测试，具体方法与全部 51 项原固定验收及 SUP-01 的对应关系见 [TEST_MATRIX.md](TEST_MATRIX.md)；实际执行由 [GitHub Actions 构建流程](../.github/workflows/build.yml) 统一检查。测试源码的存在不代表已通过；最新提交的结果和保留证据由进度文档记录。未接入表单的 `AutoField` 定义不算已经交付的自动识别功能。
 
 证书、描述文件、实际 entitlement、真机 Keychain/设备认证、Files 提供商、通知递送与后台限制的最终验证，不由这些结构图替代。未签名 IPA 的可下载入口和它对应的源码提交应与构建产物一同交付。

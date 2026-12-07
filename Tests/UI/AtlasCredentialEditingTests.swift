@@ -5,6 +5,7 @@ import XCTest
 final class AtlasCredentialEditingTests: XCTestCase {
     private let session = UUID().uuidString
     private let syntheticSecret = "Synthetic-Only-Atlas-Secret-42!"
+    private var detailTitle: String?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -29,15 +30,40 @@ final class AtlasCredentialEditingTests: XCTestCase {
         XCTAssertTrue(app.buttons["atlas.add"].firstMatch.waitForExistence(timeout: 15))
     }
 
-    @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication, towardsTop: Bool = false) {
-        for _ in 0..<8 {
-            if element.exists && element.isHittable { break }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.35 : 0.70))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.60 : 0.45))
-            start.press(forDuration: 0.05, thenDragTo: end)
+    @MainActor private func scrollContext(in app: XCUIApplication, search: Bool = false)
+        -> (scroll: XCUIElement, window: XCUIElement, navigation: XCUIElement?, bottom: XCUIElement?)? {
+        if search {
+            return (app.scrollViews.containing(.textField, identifier: "atlas.search.field").firstMatch,
+                    app.windows.containing(.textField, identifier: "atlas.search.field").firstMatch,
+                    nil, app.tabBars.firstMatch)
         }
-        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing control: \(element.identifier)")
-        XCTAssertTrue(element.isHittable, "Unreachable control: \(element.identifier)")
+        let editor = app.scrollViews["atlas.editor.scroll"].firstMatch
+        if editor.exists {
+            return (editor, app.windows.containing(.scrollView, identifier: "atlas.editor.scroll").firstMatch,
+                    app.navigationBars.containing(.button, identifier: "atlas.editor.save").firstMatch,
+                    app.buttons["atlas.editor.saveContinue"].firstMatch)
+        }
+        guard let detailTitle else {
+            XCTFail("The credential scenario has no active editor or named account detail.")
+            return nil
+        }
+        return (app.scrollViews["atlas.account.detailScroll"].firstMatch,
+                app.windows.containing(.scrollView, identifier: "atlas.account.detailScroll").firstMatch,
+                app.navigationBars[detailTitle].firstMatch, nil)
+    }
+
+    @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication, towardsTop: Bool = false,
+                                  requiresHittable: Bool = true) {
+        guard let context = scrollContext(in: app) else { return }
+        app.atlasReach(element, in: context.scroll, window: context.window, navigationBar: context.navigation,
+                       bottomBar: context.bottom, requiresHittable: requiresHittable, towardsTop: towardsTop)
+    }
+
+    @MainActor private func focus(_ field: XCUIElement, in app: XCUIApplication, search: Bool = false,
+                                  towardsTop: Bool = false) -> Bool {
+        guard let context = scrollContext(in: app, search: search) else { return false }
+        return app.atlasFocus(field, in: context.scroll, window: context.window, navigationBar: context.navigation,
+                              bottomBar: context.bottom, towardsTop: towardsTop)
     }
 
     @MainActor private func tap(_ element: XCUIElement) {
@@ -49,8 +75,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
     @MainActor private func fill(_ identifier: String, with value: String, in app: XCUIApplication, towardsTop: Bool = false) {
         let field = app.textFields[identifier].firstMatch
-        reach(field, in: app, towardsTop: towardsTop)
-        tap(field)
+        guard focus(field, in: app, search: identifier == "atlas.search.field", towardsTop: towardsTop) else { return }
         field.atlasReplaceText(with: value)
     }
 
@@ -100,8 +125,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
         reach(location, in: app)
         XCTAssertEqual(location.value as? String, "Atlas 加密保险库")
         let field = app.secureTextFields["atlas.account.secret"].firstMatch
-        reach(field, in: app)
-        tap(field)
+        guard focus(field, in: app) else { return "" }
         let initial = field.value as? String ?? ""
         XCTAssertTrue(initial.isEmpty || initial == field.placeholderValue)
         field.typeText(syntheticSecret)
@@ -127,6 +151,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
         XCTAssertEqual(results.count, 1, "Saving the draft must create exactly one account.")
         tap(results.firstMatch)
         XCTAssertTrue(app.navigationBars[username].firstMatch.waitForExistence(timeout: 10))
+        detailTitle = username
     }
 
     @MainActor private func clearPrompt(_ app: XCUIApplication) -> XCUIElement {
@@ -226,7 +251,9 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
         relaunch(app)
         openSavedAccount(username, in: app)
-        reach(app.staticTexts["1Password"].firstMatch, in: app)
+        let vault = app.scrollViews["atlas.account.detailScroll"].staticTexts["1Password"].firstMatch
+        reach(vault, in: app, requiresHittable: false)
+        XCTAssertEqual(vault.label, "1Password")
         XCTAssertFalse(app.buttons["atlas.secret.reveal"].exists)
         XCTAssertFalse(app.buttons["atlas.secret.copy"].exists)
         snapshot("atlas-credential-cleared-relaunch", app: app)

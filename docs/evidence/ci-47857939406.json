@@ -1,0 +1,254 @@
+{
+  "schema": 1,
+  "repository": "Qihaiz/atlas-ios",
+  "sources": {
+    "run": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47857939406",
+    "jobs": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47857939406/jobs?per_page=100",
+    "artifacts": "https://api.github.com/repos/Qihaiz/atlas-ios/actions/runs/47857939406/artifacts"
+  },
+  "run": {
+    "id": 47857939406,
+    "head_branch": "audit/atlas-stability-20261207",
+    "head_sha": "fda3dd7c1c541add5af004a1ef39a90dfdf8a01e",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-12-07T15:45:22Z",
+    "updated_at": "2026-12-07T16:28:59Z",
+    "run_attempt": 1,
+    "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47857939406"
+  },
+  "jobs": [
+    {
+      "id": 146763910048,
+      "run_id": 47857939406,
+      "run_attempt": 1,
+      "head_sha": "fda3dd7c1c541add5af004a1ef39a90dfdf8a01e",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-07T15:45:24Z",
+      "started_at": "2026-12-07T15:45:27Z",
+      "completed_at": "2026-12-07T16:28:58Z",
+      "runner_id": 1000000167,
+      "runner_name": "GitHub Actions 1000000167",
+      "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47857939406/job/146763910048",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-07T15:45:27Z",
+          "completed_at": "2026-12-07T15:45:28Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-07T15:45:28Z",
+          "completed_at": "2026-12-07T15:45:30Z"
+        },
+        {
+          "name": "Select and record toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-07T15:45:30Z",
+          "completed_at": "2026-12-07T15:45:32Z"
+        },
+        {
+          "name": "Install XcodeGen",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-07T15:45:32Z",
+          "completed_at": "2026-12-07T15:45:36Z"
+        },
+        {
+          "name": "Verification tool regression tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-07T15:45:36Z",
+          "completed_at": "2026-12-07T15:45:38Z"
+        },
+        {
+          "name": "Generate project",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-07T15:45:38Z",
+          "completed_at": "2026-12-07T15:45:42Z"
+        },
+        {
+          "name": "Build (unsigned)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-07T15:45:42Z",
+          "completed_at": "2026-12-07T15:46:32Z"
+        },
+        {
+          "name": "Select isolated simulators",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-07T15:46:32Z",
+          "completed_at": "2026-12-07T15:46:36Z"
+        },
+        {
+          "name": "Mandatory unit and UI regression tests",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 9,
+          "started_at": "2026-12-07T15:46:36Z",
+          "completed_at": "2026-12-07T16:28:32Z"
+        },
+        {
+          "name": "Compact iPhone accessibility UI regression",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-12-07T16:28:32Z",
+          "completed_at": "2026-12-07T16:28:32Z"
+        },
+        {
+          "name": "Export XCTest summaries and actual screenshots",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-07T16:28:32Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Enforce named tests and screenshot evidence",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Stamp build info",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Package unsigned IPA",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 14,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Validate IPA and exact revision manifest",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Upload IPA",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Publish GitHub Release",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:37Z"
+        },
+        {
+          "name": "Upload full verification evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-07T16:28:37Z",
+          "completed_at": "2026-12-07T16:28:49Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 36,
+          "started_at": "2026-12-07T16:28:49Z",
+          "completed_at": "2026-12-07T16:28:49Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 37,
+          "started_at": "2026-12-07T16:28:49Z",
+          "completed_at": "2026-12-07T16:28:56Z"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 16079887745,
+      "name": "Atlas-verification-fda3dd7c1c541add5af004a1ef39a90dfdf8a01e",
+      "size_in_bytes": 361339627,
+      "digest": "sha256:bb89db993c04ace61b94b59020227627aeaa19853a970b85fd58ba7e76ed88b3",
+      "created_at": "2026-12-07T16:28:49Z",
+      "expires_at": "2027-01-06T16:28:38Z",
+      "expired": false
+    }
+  ],
+  "independently_checked": {
+    "complete_archive_downloaded": true,
+    "archive_sha256": "bb89db993c04ace61b94b59020227627aeaa19853a970b85fd58ba7e76ed88b3",
+    "tool_tests": {
+      "passed": 34,
+      "failed": 0
+    },
+    "release_build": "passed",
+    "standard_xcresult": {
+      "total": 94,
+      "passed": 91,
+      "failed": 3,
+      "skipped": 0,
+      "unit_passed": 70,
+      "ui_passed": 21,
+      "ui_failed": 3
+    },
+    "simulator": {
+      "model": "iPhone 17 Pro",
+      "os_version": "26.5",
+      "os_build": "23F77",
+      "architecture": "arm64"
+    },
+    "screenshot_integrity": {
+      "actual_pngs": 35,
+      "expected_for_this_sha": 38,
+      "all_present_pngs_decoded": true,
+      "width": 1206,
+      "height": 2622,
+      "missing": [
+        "atlas-credential-cleared-relaunch",
+        "atlas-credential-preserved-relaunch",
+        "atlas-masked-asset-account-menu"
+      ]
+    },
+    "compact": "not_executed",
+    "unsigned_ipa_available": false
+  },
+  "interpretation": {
+    "runner_assignment": "unknown; zero and empty API runner fields also occur in this job with actual successful steps",
+    "failure_scope": "Two credential UI tests failed before first password input; one privacy UI test failed at static payment-card lookup before the subscription account menu.",
+    "cause_of_prior_cancelled_run": "unknown",
+    "current_result": "failed; no successful complete acceptance or IPA"
+  }
+}

@@ -79,6 +79,7 @@ struct ValueRow: View {
     var value: String? = nil
     var chevron: Bool = false
     var tint: Color = AtlasColor.label
+    var valueIdentifier: String? = nil
     var action: (() -> Void)? = nil
 
     var body: some View {
@@ -100,11 +101,16 @@ struct ValueRow: View {
                 .foregroundStyle(tint)
             Spacer(minLength: 8)
             if let value, !value.isEmpty {
-                Text(value)
+                let text = Text(value)
                     .font(AtlasFont.cell)
                     .foregroundStyle(AtlasColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
+                if let valueIdentifier {
+                    text.accessibilityIdentifier(valueIdentifier)
+                } else {
+                    text
+                }
             }
             if chevron {
                 Image(systemName: "chevron.right")

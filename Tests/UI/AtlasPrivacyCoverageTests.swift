@@ -108,25 +108,42 @@ final class AtlasPrivacyCoverageTests: XCTestCase {
             reach(result, in: app)
             XCTAssertTrue(result.label.contains(asset.name))
             tap(result)
-            XCTAssertTrue(app.navigationBars[asset.name].firstMatch.waitForExistence(timeout: 10))
+            let detailNavigation = app.navigationBars[asset.name].firstMatch
+            XCTAssertTrue(detailNavigation.waitForExistence(timeout: 10))
+            let detailScrolls = app.scrollViews.matching(identifier: "atlas.asset.detailScroll")
+            let detailScroll = detailScrolls.firstMatch
+            XCTAssertTrue(detailScroll.waitForExistence(timeout: 10))
+            XCTAssertEqual(detailScrolls.count, 1, "The asset detail must expose one actual scroll container.")
+            let detailWindow = app.windows.containing(.scrollView, identifier: "atlas.asset.detailScroll").firstMatch
 
-            let accountLink = app.buttons["atlas.asset.accountLink"].firstMatch
-            reach(accountLink, in: app)
+            let accountLink = detailScroll.buttons["atlas.asset.accountLink"].firstMatch
+            app.atlasReach(accountLink, in: detailScroll, window: detailWindow, navigationBar: detailNavigation)
             XCTAssertTrue(accountLink.label.contains(maskedUsername), "The detail account row must display the masked username.")
             assertPrivateIdentifiersHidden(app)
             if index == 0 { snapshot("atlas-masked-asset-detail", app: app) }
             if index == 1 {
-                let paymentCard = app.staticTexts["Privacy Card"].firstMatch
-                reach(paymentCard, in: app)
+                let paymentValues = detailScroll.staticTexts.matching(identifier: "atlas.asset.paymentCard")
+                let paymentCard = paymentValues.firstMatch
+                // This is a selectable value, not a button. Require its entire real frame in the
+                // current detail viewport instead of interpreting hit-testability as visibility.
+                app.atlasReach(paymentCard, in: detailScroll, window: detailWindow,
+                               navigationBar: detailNavigation, requiresHittable: false)
+                XCTAssertEqual(paymentValues.count, 1, "The current detail must have one payment-card value.")
                 XCTAssertEqual(paymentCard.label, "Privacy Card")
+                assertPrivateIdentifiersHidden(app)
+                snapshot("atlas-masked-subscription-payment-card", app: app)
             }
 
-            let edit = app.buttons["atlas.detail.edit"].firstMatch
-            reach(edit, in: app)
+            let edit = detailScroll.buttons["atlas.detail.edit"].firstMatch
+            app.atlasReach(edit, in: detailScroll, window: detailWindow, navigationBar: detailNavigation)
             tap(edit)
             XCTAssertTrue(app.navigationBars[asset.editor].firstMatch.waitForExistence(timeout: 10))
-            let accountMenu = app.buttons["账户"].firstMatch
-            reach(accountMenu, in: app)
+            let editorScroll = app.scrollViews["atlas.editor.scroll"].firstMatch
+            let editorWindow = app.windows.containing(.scrollView, identifier: "atlas.editor.scroll").firstMatch
+            let editorNavigation = app.navigationBars.containing(.button, identifier: "atlas.editor.save").firstMatch
+            let accountMenu = editorScroll.buttons["账户"].firstMatch
+            app.atlasReach(accountMenu, in: editorScroll, window: editorWindow, navigationBar: editorNavigation,
+                           bottomBar: app.buttons["atlas.editor.saveContinue"].firstMatch)
             XCTAssertEqual(accountMenu.value as? String, maskedUsername,
                            "The selected account in the editor must expose only its masked value.")
             assertPrivateIdentifiersHidden(app)
@@ -154,7 +171,8 @@ final class AtlasPrivacyCoverageTests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [editorClosed], timeout: 8), .completed)
             XCTAssertFalse(app.buttons["atlas.editor.discard"].firstMatch.exists)
             XCTAssertTrue(app.navigationBars[asset.name].firstMatch.waitForExistence(timeout: 8))
-            reach(accountLink, in: app, towardsTop: true)
+            app.atlasReach(accountLink, in: detailScroll, window: detailWindow,
+                           navigationBar: detailNavigation, towardsTop: true)
             XCTAssertTrue(accountLink.label.contains(maskedUsername), "Cancelling must retain the actual masked account link in the detail.")
             assertPrivateIdentifiersHidden(app)
             tap(app.navigationBars[asset.name].buttons["完成"].firstMatch)

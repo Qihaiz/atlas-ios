@@ -1,5 +1,11 @@
 {
   "standard": [
+    "AtlasAssetSuggestionTests/testConflictingTypeWordsProduceNoSuggestion",
+    "AtlasAssetSuggestionTests/testContactsBrandsNumbersAndLocalFilesRemainUnclassified",
+    "AtlasAssetSuggestionTests/testDomainsAndHTTPURLsUseValidatedHosts",
+    "AtlasAssetSuggestionTests/testExplicitAssetKindWordsAreConservative",
+    "AtlasAssetSuggestionTests/testIPv4AndMalformedAddressesDoNotFallBackToKeywords",
+    "AtlasAssetSuggestionTests/testUTF8InputLimitRejectsWholeInputWithoutTruncating",
     "AtlasCompletionInteractionTests/testAccountPlatformAndContactLongNotesRemainReadableAfterRelaunch",
     "AtlasCompletionInteractionTests/testPlatformLibraryFirstWriteFailureShowsErrorAndRetryPersistsAfterRelaunch",
     "AtlasCredentialEditingTests/testNewCredentialClearCancellationAndConfirmedSaveAfterRelaunch",
@@ -93,7 +99,9 @@
     "AtlasSecurityTests/testStorageBoundsRejectBeforeChangingCurrentVault",
     "AtlasSecurityTests/testStoreRecoverySurvivesRelaunchAndCanRestoreBothDirections",
     "AtlasSecurityTests/testStoreRecoveryWriteFailureKeepsMemoryDiskAndRecoveryUnchanged",
-    "AtlasSecurityTests/testUpgradeCheckpointPreservesExactOldFormatAndIsImmutable"
+    "AtlasSecurityTests/testUpgradeCheckpointPreservesExactOldFormatAndIsImmutable",
+    "AtlasSuggestionInteractionTests/testDomainSuggestionCanBeIgnoredRevertedAndSavedAfterRelaunch",
+    "AtlasSuggestionInteractionTests/testOtherAssetSuggestionsCanBeRevertedAndDiscardedWithoutRecords"
   ],
   "compact": [
     "AtlasInteractionTests/testCompactLayoutAndLargeText"

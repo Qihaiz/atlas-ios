@@ -1,0 +1,64 @@
+{
+  "run_id": 47857939406,
+  "commit": "fda3dd7c1c541add5af004a1ef39a90dfdf8a01e",
+  "artifact_id": 16079887745,
+  "interpretation": "The decoded middle-tab regions match complete-tab controls. A lossless crop from the original duplicate-accounts screenshot visibly contains all four tabs. Preview discrepancies do not establish a defect in the PNG or app.",
+  "pixels": "Decoded RGB; region is [left, top, right, bottom], origin at image top-left. Originals unchanged.",
+  "comparisons": [
+    {
+      "file": "519B88D7-9F97-4383-807A-DB786971DD03.png",
+      "sha256": "807610ef84f6fa220dd7a86ae2ecdc28863802144adf1aeb2064044ea04057b1",
+      "region": [
+        360,
+        2380,
+        840,
+        2535
+      ],
+      "decoded_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471"
+    },
+    {
+      "file": "B96AE6E7-36AB-41E6-9DCD-5C3742F5AFB7.png",
+      "sha256": "a0511b20cbba4e0b214d5559d8e86334d8b17de5ef0e1d1000d672390c031253",
+      "region": [
+        360,
+        2380,
+        840,
+        2535
+      ],
+      "decoded_region_sha256": "6296fd1831303a0df0b7c5d1962967d37addc60667ce9062e64f3879e1fdf471"
+    },
+    {
+      "file": "1E1F6584-09CF-4C5D-B833-068737829323.png",
+      "sha256": "0296737ea8502bfacaf3c6765ca5807b3679ad507c5d551562ba067c35c81b8c",
+      "region": [
+        360,
+        2380,
+        840,
+        2535
+      ],
+      "decoded_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6"
+    },
+    {
+      "file": "AC6BA699-22BE-49F4-A0D0-5430EA0CBFC5.png",
+      "sha256": "ee3077bdaf647bcfa91d47b735139cd8398b344c8bc66194c7e54375c7bebdff",
+      "region": [
+        360,
+        2380,
+        840,
+        2535
+      ],
+      "decoded_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6"
+    },
+    {
+      "file": "A9DE8621-C02B-44F7-A986-4F728E4F0321.png",
+      "sha256": "31f6f42660fe30caaac52e7c14d1dd859ae5ec2f88736f8e31068ea3554f743c",
+      "region": [
+        360,
+        2380,
+        840,
+        2535
+      ],
+      "decoded_region_sha256": "b3d881cdf73cb5bd71cd6f554ddd7973bf6d12126f054f755d295e80fc279fa6"
+    }
+  ]
+}
