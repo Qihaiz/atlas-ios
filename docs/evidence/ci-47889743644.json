@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "repository": "Qihaiz/atlas-ios",
+  "head_sha": "7a0821c1a36f00ea36020234f06735a72105bad0",
+  "tree": "466185e3d81f557d84f34bc82dacb5f67126988d",
+  "attempts": [
+    {
+      "schema": 1,
+      "repository": "Qihaiz/atlas-ios",
+      "run": {
+        "id": 47889743644,
+        "head_branch": "audit/atlas-stability-20261207",
+        "head_sha": "7a0821c1a36f00ea36020234f06735a72105bad0",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-12-07T18:21:55Z",
+        "updated_at": "2026-12-07T18:36:57Z",
+        "run_attempt": 1,
+        "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47889743644"
+      },
+      "jobs": [
+        {
+          "id": 146876442664,
+          "run_id": 47889743644,
+          "run_attempt": 1,
+          "head_sha": "7a0821c1a36f00ea36020234f06735a72105bad0",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "created_at": "2026-12-07T18:21:55Z",
+          "started_at": "2026-12-07T18:21:55Z",
+          "completed_at": "2026-12-07T18:36:56Z",
+          "runner_id": 0,
+          "runner_name": "",
+          "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47889743644/job/146876442664",
+          "steps": []
+        }
+      ],
+      "log_retrieval": {
+        "error": "GitHub API error 404: ﻿<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.\nRequestId:a6461791-501e-004d-047a-86154d000000\nTime:2026-12-07T18:37:23.5913404Z</Message></Error>",
+        "error_code": "NOT_FOUND",
+        "error_data": {
+          "error_str": "GitHub API error 404: ﻿<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.\nRequestId:a6461791-501e-004d-047a-86154d000000\nTime:2026-12-07T18:37:23.5913404Z</Message></Error>"
+        }
+      },
+      "artifacts": {
+        "artifacts": []
+      },
+      "interpretation": {
+        "available_execution_evidence": "No verifiable Xcode, XCTest, screenshots or IPA result was returned.",
+        "cause": "unknown",
+        "runner_assignment": "not inferred from empty runner fields or steps",
+        "retry": "Same exact SHA; full single job will be retried once; failed/cancelled attempt remains recorded."
+      }
+    },
+    {
+      "run": {
+        "id": 47889743644,
+        "head_branch": "audit/atlas-stability-20261207",
+        "head_sha": "7a0821c1a36f00ea36020234f06735a72105bad0",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-12-07T18:21:55Z",
+        "updated_at": "2026-12-07T18:37:51Z",
+        "run_attempt": 2,
+        "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47889743644"
+      },
+      "jobs": [
+        {
+          "id": 146887564339,
+          "run_id": 47889743644,
+          "run_attempt": 2,
+          "head_sha": "7a0821c1a36f00ea36020234f06735a72105bad0",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-12-07T18:37:48Z",
+          "started_at": "2026-12-07T18:37:48Z",
+          "completed_at": "2026-12-07T18:37:51Z",
+          "runner_id": 0,
+          "runner_name": "",
+          "html_url": "https://github.com/Qihaiz/atlas-ios/actions/runs/47889743644/job/146887564339",
+          "steps": []
+        }
+      ],
+      "log_retrieval": {
+        "error": "GitHub API error 404: ﻿<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.\nRequestId:c84d781e-801e-002c-507a-86360e000000\nTime:2026-12-07T18:38:22.3549499Z</Message></Error>",
+        "error_code": "NOT_FOUND",
+        "error_data": {
+          "error_str": "GitHub API error 404: ﻿<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.\nRequestId:c84d781e-801e-002c-507a-86360e000000\nTime:2026-12-07T18:38:22.3549499Z</Message></Error>"
+        }
+      },
+      "artifacts": {
+        "artifacts": []
+      }
+    }
+  ],
+  "interpretation": {
+    "verified_execution": "Neither attempt returned verifiable Xcode build, test, screenshot or IPA evidence. Do not infer internal execution or runner assignment from empty API steps or runner fields.",
+    "cause": "unknown",
+    "latest_code_status": "TEST-012/013 implementation and independent source review complete, runtime verification pending.",
+    "next": "Persist exact results in a documentation checkpoint, then run the same full gates for that checkpoint SHA. No code, workflow, limits or assertions changed."
+  }
+}
