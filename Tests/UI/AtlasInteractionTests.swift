@@ -35,9 +35,11 @@ final class AtlasInteractionTests: XCTestCase {
                 app.swipeUp()
             }
         }
-        XCTAssertTrue(element.waitForExistence(timeout: 10))
-        let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 8), .completed, "Unreachable control: \(element.identifier)")
+        XCTAssertTrue(element.exists || element.waitForExistence(timeout: 10))
+        if !element.isHittable {
+            let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+            XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 8), .completed, "Unreachable control: \(element.identifier)")
+        }
         element.tap()
     }
 
@@ -49,7 +51,7 @@ final class AtlasInteractionTests: XCTestCase {
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.60 : 0.45))
             start.press(forDuration: 0.05, thenDragTo: end)
         }
-        XCTAssertTrue(element.waitForExistence(timeout: 8))
+        XCTAssertTrue(element.exists || element.waitForExistence(timeout: 8))
         XCTAssertTrue(element.isHittable, "Offscreen control or row: \(element.identifier)")
     }
 
@@ -126,8 +128,9 @@ final class AtlasInteractionTests: XCTestCase {
 
     @MainActor private func dismissNodeKeyboard(_ app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 8))
+        XCTAssertTrue(keyboard.exists || keyboard.waitForExistence(timeout: 8))
         tap(app.buttons["收起键盘"].firstMatch, in: app)
+        if !keyboard.exists { return }
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: keyboard)
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 8), .completed,
                        "Dismiss the number pad before scrolling or adding another node.")

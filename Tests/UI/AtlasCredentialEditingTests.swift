@@ -358,6 +358,11 @@ final class AtlasCredentialEditingTests: XCTestCase {
         XCTAssertEqual(removed, .completed,
                        "An external-vault draft must remove the secret field after explicit clearing.")
         XCTAssertFalse(app.buttons["清除密码"].firstMatch.exists)
+        // Removing SecureField can enqueue a remote offer after the popover closes.
+        // Give that presentation a chance to arrive *before* the one save tap.
+        if app.sheets["Save Password?"].firstMatch.waitForExistence(timeout: 4) {
+            XCTAssertTrue(declineSystemPasswordSavePrompt(in: app))
+        }
         save(app)
 
         relaunch(app)

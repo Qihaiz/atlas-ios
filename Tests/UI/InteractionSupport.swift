@@ -295,7 +295,13 @@ extension XCUIElement {
         if text.isEmpty {
             XCTAssertTrue(actual.isEmpty || actual == placeholderValue, file: file, line: line)
         } else {
-            XCTAssertEqual(actual, text, "Typed text differs from the intended value.", file: file, line: line)
+            // SwiftUI may still expose the penultimate keystroke. Never type twice.
+            if actual != text {
+                let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: self)
+                XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 3), .completed,
+                               "Typed text did not settle to the intended value.", file: file, line: line)
+                XCTAssertEqual(value as? String, text, "Typed text differs from the intended value.", file: file, line: line)
+            }
         }
     }
 }

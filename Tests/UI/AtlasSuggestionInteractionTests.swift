@@ -67,22 +67,24 @@ final class AtlasSuggestionInteractionTests: XCTestCase {
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, scroll: Bool = false, towardsTop: Bool = false) {
         if scroll {
             reach(element, in: app, towardsTop: towardsTop)
-        } else {
+        } else if !element.exists || !element.isHittable {
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed,
-                           "Control must exist and be reachable: \(element.identifier)")
+                           "Control must exist and be reachable.")
         }
         element.tap()
     }
 
     @MainActor private func waitUntilGone(_ element: XCUIElement) {
+        if !element.exists { return }
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed)
     }
 
     @MainActor private func dismissKeyboard(_ app: XCUIApplication) {
         if app.keyboards.firstMatch.exists {
-            tap(app.buttons["收起键盘"].firstMatch, in: app)
+            let dismiss = app.toolbars.buttons["收起键盘"].firstMatch
+            tap(dismiss.exists ? dismiss : app.buttons["收起键盘"].firstMatch, in: app)
             waitUntilGone(app.keyboards.firstMatch)
         }
     }
