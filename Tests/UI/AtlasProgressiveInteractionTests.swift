@@ -36,15 +36,17 @@ final class AtlasProgressiveInteractionTests: XCTestCase {
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardsTop ? 0.60 : 0.45))
             start.press(forDuration: 0.05, thenDragTo: end)
         }
-        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing control: \(element.identifier)")
+        XCTAssertTrue(element.exists || element.waitForExistence(timeout: 8), "Missing control: \(element.identifier)")
         XCTAssertTrue(element.isHittable, "Unreachable control: \(element.identifier)")
     }
 
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication, scroll: Bool = false, towardsTop: Bool = false) {
         if scroll { reach(element, in: app, towardsTop: towardsTop) }
-        XCTAssertTrue(element.waitForExistence(timeout: 10))
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed, "Unreachable control: \(element.identifier)")
+        else { XCTAssertTrue(element.exists || element.waitForExistence(timeout: 10)) }
+        if !element.isHittable {
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed, "Unreachable control: \(element.identifier)")
+        }
         element.tap()
     }
 

@@ -5,6 +5,8 @@ import XCTest
 final class AtlasCredentialEditingTests: XCTestCase {
     private let session = UUID().uuidString
     private let syntheticSecret = "Synthetic-Only-Atlas-Secret-42!"
+    // There is no password offer before typing a secret or after a fresh relaunch.
+    private var mayOfferPasswordSave = false
     private var detailTitle: String?
 
     /// Evaluate immediately, then wait in read-only intervals within the original deadline.
@@ -21,15 +23,16 @@ final class AtlasCredentialEditingTests: XCTestCase {
         while true {
             var remaining = deadline - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return .timedOut }
-            if checkingPasswordPrompt {
-                _ = declineSystemPasswordSavePrompt(in: app, timeout: remaining)
-                remaining = deadline - ProcessInfo.processInfo.systemUptime
-                guard remaining > 0 else { return .timedOut }
+            if predicate.evaluate(with: element) {
+                return ProcessInfo.processInfo.systemUptime < deadline ? .completed : .timedOut
             }
-            let matches = predicate.evaluate(with: element)
             remaining = deadline - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return .timedOut }
-            if matches { return .completed }
+            if checkingPasswordPrompt && mayOfferPasswordSave {
+                _ = declineSystemPasswordSavePrompt(in: app, timeout: remaining)
+            }
+            remaining = deadline - ProcessInfo.processInfo.systemUptime
+            guard remaining > 0 else { return .timedOut }
             let condition = XCTNSPredicateExpectation(predicate: predicate, object: element)
             let result = XCTWaiter.wait(for: [condition], timeout: min(0.5, remaining))
             if result != .completed && result != .timedOut { return result }
@@ -46,31 +49,24 @@ final class AtlasCredentialEditingTests: XCTestCase {
     /// This never handles authentication or saves a synthetic password to a system provider.
     @MainActor @discardableResult
     private func declineSystemPasswordSavePrompt(in app: XCUIApplication, timeout: TimeInterval = 8) -> Bool {
+        guard mayOfferPasswordSave else { return false }
         let deadline = ProcessInfo.processInfo.systemUptime + min(8, max(0, timeout))
         let title = "Save Password?"
         let message = "Securely store your password so it’s filled automatically the next time you need it."
         let sheet = app.sheets[title].firstMatch
         guard sheet.exists else { return false }
 
-        let body = sheet.staticTexts[message].firstMatch
-        let notNow = sheet.buttons["Not Now"].firstMatch
-        let systemSave = sheet.buttons["Save"].firstMatch
-        let signature = [(sheet, title), (body, message), (notNow, "Not Now"), (systemSave, "Save")]
-        // A title can arrive before its children during presentation. Give the complete
-        // known signature the same remaining budget; an unknown form must still fail.
-        for (control, label) in signature {
-            guard waitForCondition(NSPredicate(format: "exists == true"), on: control, in: app,
-                                   until: deadline, checkingPasswordPrompt: false) == .completed,
-                  waitForCondition(NSPredicate(format: "label == %@", label), on: control, in: app,
-                                   until: deadline, checkingPasswordPrompt: false) == .completed else {
-                XCTFail("The Save Password? sheet did not expose its exact known body and buttons within the deadline.")
-                return false
-            }
-        }
-        guard waitForCondition(NSPredicate(format: "hittable == true"), on: notNow, in: app,
-                               until: deadline, checkingPasswordPrompt: false) == .completed,
-              deadline - ProcessInfo.processInfo.systemUptime > 0 else {
-            XCTFail("The known system password offer has no reachable Not Now action within the deadline.")
+        // One query checks the complete signature on the same sheet. Each separate
+        // query otherwise requires another remote snapshot while the sheet animates.
+        let known = app.sheets.matching(NSPredicate(format: "label == %@", title))
+            .containing(.staticText, identifier: message)
+            .containing(.button, identifier: "Save")
+            .containing(.button, identifier: "Not Now").firstMatch
+        let notNow = known.buttons["Not Now"].firstMatch
+        guard waitForCondition(NSPredicate(format: "exists == true AND hittable == true"),
+                               on: notNow, in: app, until: deadline,
+                               checkingPasswordPrompt: false) == .completed else {
+            XCTFail("The exact password offer did not expose its reachable Not Now action in time.")
             return false
         }
         // Ordinary activation only. Do not call tap(_:in:), which would check this prompt again.
@@ -99,6 +95,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
     @MainActor private func relaunch(_ app: XCUIApplication) {
         app.terminate()
+        mayOfferPasswordSave = false
         app.launchArguments.removeAll { $0 == "--atlas-test-reset" }
         app.launch()
         XCTAssertTrue(exists(app.buttons["atlas.add"].firstMatch, in: app, timeout: 15))
@@ -106,7 +103,6 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
     @MainActor private func scrollContext(in app: XCUIApplication, search: Bool = false)
         -> (scroll: XCUIElement, window: XCUIElement, navigation: XCUIElement?, bottom: XCUIElement?)? {
-        declineSystemPasswordSavePrompt(in: app)
         if search {
             return (app.scrollViews.containing(.textField, identifier: "atlas.search.field").firstMatch,
                     app.windows.containing(.textField, identifier: "atlas.search.field").firstMatch,
@@ -218,6 +214,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
         let initial = field.value as? String ?? ""
         XCTAssertTrue(initial.isEmpty || initial == field.placeholderValue)
         declineSystemPasswordSavePrompt(in: app)
+        mayOfferPasswordSave = true
         field.typeText(syntheticSecret)
         declineSystemPasswordSavePrompt(in: app)
         dismissKeyboard(app)
@@ -225,11 +222,14 @@ final class AtlasCredentialEditingTests: XCTestCase {
     }
 
     @MainActor private func save(_ app: XCUIApplication) {
-        declineSystemPasswordSavePrompt(in: app)
-        let save = app.buttons["atlas.editor.save"].firstMatch
+        let bar = app.navigationBars["新建账户"].firstMatch
+        let save = bar.buttons["atlas.editor.save"].firstMatch
         XCTAssertTrue(save.isEnabled)
+        // A late system sheet can steal a tap between isHittable and event delivery.
+        // Recheck at the action boundary and never submit a second time.
+        declineSystemPasswordSavePrompt(in: app)
         tap(save, in: app)
-        let closed = waitForCondition(NSPredicate(format: "exists == false"), on: save, in: app, timeout: 10)
+        let closed = waitForCondition(NSPredicate(format: "exists == false"), on: app.buttons["atlas.editor.save"].firstMatch, in: app, timeout: 10)
         XCTAssertEqual(closed, .completed)
         XCTAssertTrue(exists(app.buttons["atlas.add"].firstMatch, in: app, timeout: 10))
     }
@@ -303,8 +303,20 @@ final class AtlasCredentialEditingTests: XCTestCase {
         let app = launch()
         let username = "credential-retained-42"
         let originalMask = beginAccount(username, in: app)
+        // Finish the native password interaction before opening a new keyboard.
+        // This also checks that collapsing and reopening details preserves the draft.
+        let more = app.buttons["atlas.editor.more"].firstMatch
+        // The expanded DisclosureGroup frame includes every child. Bring its
+        // immediately preceding row into view, then use the native button action.
+        reach(app.textFields["atlas.account.username"].firstMatch, in: app, towardsTop: true)
+        tap(more, in: app)
+        let password = app.secureTextFields["atlas.account.secret"].firstMatch
+        XCTAssertEqual(waitForCondition(NSPredicate(format: "exists == false"), on: password,
+                                        in: app, timeout: 8), .completed)
         fill("atlas.account.platformName", with: "Changed Provider", in: app, towardsTop: true)
         dismissKeyboard(app)
+        reach(more, in: app)
+        tap(more, in: app)
         choose("Apple 登录", for: "登录方式", in: app)
         choose("1Password", for: "保存位置", in: app)
         XCTAssertEqual(maskedValue(app), originalMask, "Changing platform, login method, or storage must not empty the current draft password.")
