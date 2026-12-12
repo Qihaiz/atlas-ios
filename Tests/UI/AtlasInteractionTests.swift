@@ -317,6 +317,27 @@ final class AtlasInteractionTests: XCTestCase {
         XCTAssertTrue(result("asset", in: app).waitForExistence(timeout: 8))
     }
 
+    /// The chooser updates before the graph finishes its collapse and unfold.
+    /// A hittable moving chip can still receive the tap at its old position.
+    @MainActor private func openRecenteredNode(_ node: XCUIElement, in app: XCUIApplication) {
+        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        var lastFrame = CGRect.null
+        var stationarySince = ProcessInfo.processInfo.systemUptime
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            let frame = node.exists && node.isHittable ? node.frame : .null
+            let now = ProcessInfo.processInfo.systemUptime
+            if frame.isEmpty || frame != lastFrame {
+                lastFrame = frame
+                stationarySince = now
+            } else if now - stationarySince >= 0.9 && now < deadline {
+                tap(node, in: app)
+                return
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        }
+        XCTFail("The selected relationship node did not settle into a tappable position.")
+    }
+
     @MainActor func testNestedAccountDeletionUndoRemainsAvailable() {
         let app = launch()
         begin("server", in: app)
@@ -343,12 +364,12 @@ final class AtlasInteractionTests: XCTestCase {
         closeDetail(app)
         tap(platformNode, in: app)
         XCTAssertTrue(app.buttons["atlas.graph.choose"].label.contains("Nested Provider"))
-        tap(platformNode, in: app)
+        openRecenteredNode(platformNode, in: app)
         XCTAssertTrue(app.navigationBars["Nested Provider"].waitForExistence(timeout: 8))
         closeDetail(app)
         tap(assetNode, in: app)
         XCTAssertTrue(app.buttons["atlas.graph.choose"].label.contains("Nested Undo Server"))
-        tap(assetNode, in: app)
+        openRecenteredNode(assetNode, in: app)
         XCTAssertTrue(app.navigationBars["Nested Undo Server"].waitForExistence(timeout: 8))
         closeDetail(app)
 
