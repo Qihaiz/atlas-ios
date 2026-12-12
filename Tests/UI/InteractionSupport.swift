@@ -234,7 +234,7 @@ extension XCUIApplication {
     @MainActor
     func atlasSelectTab(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let bar = tabBars.firstMatch
-        guard bar.waitForExistence(timeout: 10) else {
+        guard bar.exists || bar.waitForExistence(timeout: 10) else {
             XCTFail("The tab bar is not present when selecting \(title).", file: file, line: line)
             return
         }
@@ -260,16 +260,17 @@ extension XCUIApplication {
         }
 
         let target = bar.buttons[title].firstMatch
-        guard target.waitForExistence(timeout: 10) else {
+        guard target.exists || target.waitForExistence(timeout: 10) else {
             XCTFail("The requested tab is missing: \(title).", file: file, line: line)
             return
         }
         let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: target)
-        guard XCTWaiter.wait(for: [reachable], timeout: 8) == .completed else {
+        guard target.isHittable || XCTWaiter.wait(for: [reachable], timeout: 8) == .completed else {
             XCTFail("The requested tab cannot be tapped: \(title).", file: file, line: line)
             return
         }
         target.tap()
+        if target.exists && target.isSelected { return }
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: bar.buttons[title].firstMatch)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 8), .completed,
                        "The requested tab did not become selected: \(title).", file: file, line: line)

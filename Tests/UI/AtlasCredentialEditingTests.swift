@@ -5,6 +5,8 @@ import XCTest
 final class AtlasCredentialEditingTests: XCTestCase {
     private let session = UUID().uuidString
     private let syntheticSecret = "Synthetic-Only-Atlas-Secret-42!"
+    // There is no password offer before typing a secret or after a fresh relaunch.
+    private var mayOfferPasswordSave = false
     private var detailTitle: String?
 
     /// Evaluate immediately, then wait in read-only intervals within the original deadline.
@@ -21,15 +23,16 @@ final class AtlasCredentialEditingTests: XCTestCase {
         while true {
             var remaining = deadline - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return .timedOut }
-            if checkingPasswordPrompt {
-                _ = declineSystemPasswordSavePrompt(in: app, timeout: remaining)
-                remaining = deadline - ProcessInfo.processInfo.systemUptime
-                guard remaining > 0 else { return .timedOut }
+            if predicate.evaluate(with: element) {
+                return ProcessInfo.processInfo.systemUptime < deadline ? .completed : .timedOut
             }
-            let matches = predicate.evaluate(with: element)
             remaining = deadline - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return .timedOut }
-            if matches { return .completed }
+            if checkingPasswordPrompt && mayOfferPasswordSave {
+                _ = declineSystemPasswordSavePrompt(in: app, timeout: remaining)
+            }
+            remaining = deadline - ProcessInfo.processInfo.systemUptime
+            guard remaining > 0 else { return .timedOut }
             let condition = XCTNSPredicateExpectation(predicate: predicate, object: element)
             let result = XCTWaiter.wait(for: [condition], timeout: min(0.5, remaining))
             if result != .completed && result != .timedOut { return result }
@@ -46,6 +49,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
     /// This never handles authentication or saves a synthetic password to a system provider.
     @MainActor @discardableResult
     private func declineSystemPasswordSavePrompt(in app: XCUIApplication, timeout: TimeInterval = 8) -> Bool {
+        guard mayOfferPasswordSave else { return false }
         let deadline = ProcessInfo.processInfo.systemUptime + min(8, max(0, timeout))
         let title = "Save Password?"
         let message = "Securely store your password so it’s filled automatically the next time you need it."
@@ -99,6 +103,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
     @MainActor private func relaunch(_ app: XCUIApplication) {
         app.terminate()
+        mayOfferPasswordSave = false
         app.launchArguments.removeAll { $0 == "--atlas-test-reset" }
         app.launch()
         XCTAssertTrue(exists(app.buttons["atlas.add"].firstMatch, in: app, timeout: 15))
@@ -218,6 +223,7 @@ final class AtlasCredentialEditingTests: XCTestCase {
         let initial = field.value as? String ?? ""
         XCTAssertTrue(initial.isEmpty || initial == field.placeholderValue)
         declineSystemPasswordSavePrompt(in: app)
+        mayOfferPasswordSave = true
         field.typeText(syntheticSecret)
         declineSystemPasswordSavePrompt(in: app)
         dismissKeyboard(app)
@@ -226,10 +232,14 @@ final class AtlasCredentialEditingTests: XCTestCase {
 
     @MainActor private func save(_ app: XCUIApplication) {
         declineSystemPasswordSavePrompt(in: app)
-        let save = app.buttons["atlas.editor.save"].firstMatch
+        let bar = app.navigationBars["新建账户"].firstMatch
+        let save = bar.buttons["atlas.editor.save"].firstMatch
         XCTAssertTrue(save.isEnabled)
+        // A late system sheet can steal a tap between isHittable and event delivery.
+        // Recheck at the action boundary and never submit a second time.
+        declineSystemPasswordSavePrompt(in: app)
         tap(save, in: app)
-        let closed = waitForCondition(NSPredicate(format: "exists == false"), on: save, in: app, timeout: 10)
+        let closed = waitForCondition(NSPredicate(format: "exists == false"), on: app.buttons["atlas.editor.save"].firstMatch, in: app, timeout: 10)
         XCTAssertEqual(closed, .completed)
         XCTAssertTrue(exists(app.buttons["atlas.add"].firstMatch, in: app, timeout: 10))
     }
