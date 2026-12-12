@@ -1,0 +1,81 @@
+name: Atlas focused UI checks
+on:
+  push:
+    branches: ['test/atlas-focused-ui']
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: macos-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select and record toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p verification
+          test -d /Applications/Xcode_26.6.app
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version | tee verification/xcode-version.txt
+          xcodebuild -showsdks | tee verification/sdks.txt
+          xcrun --sdk iphoneos --show-sdk-version | tee verification/iphoneos-sdk.txt
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version | tee verification/xcodegen-version.txt
+          python3 -c 'from pathlib import Path; import re; value=Path("verification/xcodegen-version.txt").read_text(); assert re.search(r"\b2\.49\.0\b", value), "XcodeGen version changed; review before updating the pinned baseline"'
+
+      - name: Verification tool regression tests
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/verification/tests -v 2>&1 | tee verification/tool-tests.log
+          python3 tools/verification/record_environment.py --output verification/environment.json
+
+      - name: Generate project
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild -list -project Atlas.xcodeproj | tee verification/project-schemes.txt
+
+      - name: Select isolated simulators
+        run: |
+          set -euo pipefail
+          xcrun simctl list -j > verification/available-simulators.json
+          python3 tools/verification/select_simulators.py verification/simulators.json
+
+      - name: Run password and inline phone regressions
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          ATLAS_STANDARD_SIM=$(python3 -c 'import json; print(json.load(open("verification/simulators.json"))["standard"]["udid"])')
+          xcrun simctl boot "$ATLAS_STANDARD_SIM"
+          xcrun simctl bootstatus "$ATLAS_STANDARD_SIM" -b
+          xcodebuild test -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
+            -destination "id=$ATLAS_STANDARD_SIM" -derivedDataPath test-build -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            -only-testing:AtlasUITests/AtlasCredentialEditingTests \
+            -only-testing:AtlasUITests/AtlasProgressiveInteractionTests/testInlinePhoneDiscardLeavesNoRecordThenSavePersists \
+            -resultBundlePath verification/standard.xcresult 2>&1 | tee verification/standard-test.log
+          xcrun simctl shutdown "$ATLAS_STANDARD_SIM"
+
+          python3 - <<'PYTHON'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,"tools/verification")
+          from verify_test_results import verify
+          required=[x for x in json.load(open("tools/verification/required_tests.json"))["standard"] if x.startswith("AtlasCredentialEditingTests/") or x.endswith("/testInlinePhoneDiscardLeavesNoRecordThenSavePersists")]
+          assert len(required)==3
+          result=verify(Path("verification/standard-test.log").read_text(),required)
+          print(result)
+          assert result["status"]=="passed"
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: focused-ui
+          path: verification/
+          retention-days: 3
