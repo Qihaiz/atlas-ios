@@ -7,7 +7,7 @@ permissions:
 jobs:
   focused:
     runs-on: macos-latest
-    timeout-minutes: 22
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
 
@@ -46,14 +46,22 @@ jobs:
           xcrun simctl list -j > verification/available-simulators.json
           python3 tools/verification/select_simulators.py verification/simulators.json
 
-      - name: Run password and inline phone regressions
-        timeout-minutes: 16
+      - name: Build tests and boot simulator
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           ATLAS_STANDARD_SIM=$(python3 -c 'import json; print(json.load(open("verification/simulators.json"))["standard"]["udid"])')
           xcrun simctl boot "$ATLAS_STANDARD_SIM"
           xcrun simctl bootstatus "$ATLAS_STANDARD_SIM" -b
-          xcodebuild test -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
+          xcodebuild build-for-testing -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
+            -destination "id=$ATLAS_STANDARD_SIM" -derivedDataPath test-build \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-
+          echo "ATLAS_STANDARD_SIM=$ATLAS_STANDARD_SIM" >> "$GITHUB_ENV"
+      - name: Run password and inline phone regressions
+        timeout-minutes: 13
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building -project Atlas.xcodeproj -scheme Atlas -configuration Debug \
             -destination "id=$ATLAS_STANDARD_SIM" -derivedDataPath test-build -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \

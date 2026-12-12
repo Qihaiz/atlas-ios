@@ -313,8 +313,18 @@ final class AtlasCredentialEditingTests: XCTestCase {
         let app = launch()
         let username = "credential-retained-42"
         let originalMask = beginAccount(username, in: app)
+        // Finish the native password interaction before opening a new keyboard.
+        // This also checks that collapsing and reopening details preserves the draft.
+        let more = app.buttons["atlas.editor.more"].firstMatch
+        reach(more, in: app, towardsTop: true)
+        tap(more, in: app)
+        let password = app.secureTextFields["atlas.account.secret"].firstMatch
+        XCTAssertEqual(waitForCondition(NSPredicate(format: "exists == false"), on: password,
+                                        in: app, timeout: 8), .completed)
         fill("atlas.account.platformName", with: "Changed Provider", in: app, towardsTop: true)
         dismissKeyboard(app)
+        reach(more, in: app)
+        tap(more, in: app)
         choose("Apple 登录", for: "登录方式", in: app)
         choose("1Password", for: "保存位置", in: app)
         XCTAssertEqual(maskedValue(app), originalMask, "Changing platform, login method, or storage must not empty the current draft password.")
